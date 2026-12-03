@@ -6,6 +6,7 @@ namespace EugeneErg\RegularExpression;
 
 use EugeneErg\PegParser\Exceptions\ParseException;
 use EugeneErg\PegParser\Parser;
+use EugeneErg\RegularExpression\Generation\StringGenerator;
 use EugeneErg\RegularExpression\Syntax\Nodes\Pattern;
 use EugeneErg\RegularExpression\Syntax\PcreGrammar;
 use EugeneErg\RegularExpression\Syntax\SyntaxTreeBuilder;
@@ -84,6 +85,16 @@ final readonly class RegularExpressionInformation implements Stringable
             $this->regularExpression->closeDelimiter,
             $this->regularExpression->modifiers,
         );
+    }
+
+    /**
+     * A random string the whole pattern matches; see StringGenerator for how and its limits.
+     *
+     * @throws RegularExpressionException no such string was found
+     */
+    public function generate(StringGenerator|null $generator = null): string
+    {
+        return ($generator ?? new StringGenerator())->generate($this);
     }
 
     /**
