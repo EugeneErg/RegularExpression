@@ -23,6 +23,7 @@ use const JSON_THROW_ON_ERROR;
 use const JSON_UNESCAPED_SLASHES;
 use const PCRE_VERSION;
 use const PREG_UNMATCHED_AS_NULL;
+use const STDERR;
 
 /**
  * The syntax tree against PCRE itself, on the patterns of the PCRE2 test suite (see Fixtures/README.md):
