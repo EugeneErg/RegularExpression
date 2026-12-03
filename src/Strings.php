@@ -6,7 +6,9 @@ namespace EugeneErg\RegularExpression;
 
 class Strings
 {
-    /** @var string[] */
+    /**
+     * @var string[]
+     */
     public readonly array $items;
 
     public function __construct(string ...$values)

@@ -5,20 +5,20 @@ declare(strict_types=1);
 namespace EugeneErg\RegularExpression;
 
 /**
- * @template TValue
+ * One replacement callback per pattern of RegularExpressions.
  */
 readonly class Callables
 {
-    /** @var TValue[] */
+    /**
+     * @var list<callable(array<int|string, OffsetCapture|string>): string>
+     */
     public array $items;
 
     /**
-     * @param TValue[] $callables
-     * @phpstan-ignore-next-line
+     * @param callable(array<int|string, OffsetCapture|string>): string ...$callables
      */
     public function __construct(callable ...$callables)
     {
-        /** @var TValue[] $callables */
-        $this->items = $callables;
+        $this->items = array_values($callables);
     }
 }
