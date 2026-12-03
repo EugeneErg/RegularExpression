@@ -1,0 +1,13 @@
+# pcre2-testdata.jsonl
+
+The patterns of the PCRE2 test suite (`testdata/testinput*` of
+[PCRE2Project/pcre2](https://github.com/PCRE2Project/pcre2), 10.50-DEV, commit 094dc28) whose options PHP can
+express, each with the subject lines that follow it there. One JSON object per line:
+`{"pattern": …, "flags": "…", "subjects": [ … ]}`; a string is `{"t": "text"}`, or `{"b": "base64"}` when it is
+not UTF-8.
+
+`PcreConformanceTest` reads every pattern the installed PCRE compiles and checks the syntax tree against PCRE
+itself: the groups, and that the pattern written back from the tree matches the same as the original.
+
+PCRE2's licence (LICENCE.md) says the data in its testdata directory is not copyrighted and is in the
+public domain.
