@@ -8,6 +8,7 @@ use EugeneErg\RegularExpression\RegularExpression;
 use EugeneErg\RegularExpression\RegularExpressionInformation;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use Throwable;
 
 use function array_slice;
 use function count;
@@ -20,6 +21,7 @@ use const FILE_SKIP_EMPTY_LINES;
 use const JSON_INVALID_UTF8_SUBSTITUTE;
 use const JSON_THROW_ON_ERROR;
 use const JSON_UNESCAPED_SLASHES;
+use const PCRE_VERSION;
 use const PREG_UNMATCHED_AS_NULL;
 
 /**
@@ -103,7 +105,11 @@ final class PcreConformanceTest extends TestCase
                     continue;
                 }
 
-                $problem = $this->check($pattern, $flags . $extra, $subjects);
+                try {
+                    $problem = $this->check($pattern, $flags . $extra, $subjects);
+                } catch (Throwable $exception) {
+                    $problem = $exception::class . ': ' . $exception->getMessage();
+                }
 
                 if ($problem === false) {
                     continue;
@@ -118,7 +124,7 @@ final class PcreConformanceTest extends TestCase
         }
 
         $this->assertGreaterThan(5000, $checked);
-        $this->assertSame([], array_slice($problems, 0, 20), count($problems) . ' problems');
+        $this->assertSame([], array_slice($problems, 0, 20), count($problems) . ' problems with PCRE ' . PCRE_VERSION);
     }
 
     /**

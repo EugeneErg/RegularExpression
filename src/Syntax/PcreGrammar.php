@@ -93,6 +93,18 @@ final class PcreGrammar
 
     public const CONDITION = 'condition';
 
+    public const EXTENDED_CLASS = 'extended class';
+
+    /**
+     * spaces and tabs PCRE2 10.43+ allows inside braces: \x{ 41 }, \p{ L }.
+     */
+    private const SPACE = '[\\t ]*+';
+
+    /**
+     * groups listed in (*scs:(1,'name',-2)…) and returned by (?1(2,<name>)).
+     */
+    private const GROUP_LIST = '(?:[+-]?\\d++|<[^>]*+>|\'[^\']*+\')(?:,(?:[+-]?\\d++|<[^>]*+>|\'[^\']*+\'))*+';
+
     /**
      * @var array<string, Grammar>
      */
@@ -241,15 +253,21 @@ final class PcreGrammar
                     self::GROUP,
                     Peg::token(self::OPEN, Peg::pattern(
                         '\\((?:\\?(?:(?<kind>[:|>=!*]|<[=!*])|P?<(?<name>' . $name . ')>|\'(?<name>' . $name . ')\')'
-                        . '|\\*(?<alpha>[a-z_]++):)?',
+                        . '|\\*(?<alpha>[a-z_]++):(?:\\((?<list>' . self::GROUP_LIST . ')\\))?)?',
                         'J',
                     )),
                     Peg::ref('body ' . $mode),
                     ')',
                 ),
-                // recursion and subroutine calls: (?R) (?1) (?-1) (?&name) (?P>name)
+                // a Perl extended class (PCRE2 10.45): kept as written
+                Peg::token(self::EXTENDED_CLASS, Peg::pattern(
+                    '\\(\\?\\[(?<body>(?:[^\\[\\]\\\\]++|\\\\.|(?<set>\\[(?:[^\\[\\]\\\\]++|\\\\.|(?&set))*+\\]))*+)\\]\\)',
+                    's',
+                )),
+                // recursion and subroutine calls: (?R) (?1) (?-1) (?&name) (?P>name), (?1(2,<n>)) returning groups
                 Peg::token(self::SUBROUTINE, Peg::pattern(
-                    '\\(\\?(?:(?<recursion>R)|(?<number>[+-]?\\d++)|&(?<name>' . $name . ')|P>(?<name>' . $name . '))\\)',
+                    '\\(\\?(?:(?<recursion>R)|(?<number>[+-]?\\d++)|&(?<name>' . $name . ')|P>(?<name>' . $name . '))'
+                    . '(?:\\((?<list>' . self::GROUP_LIST . ')\\))?\\)',
                     'J',
                 )),
                 Peg::token(self::BACKREFERENCE, Peg::pattern('\\(\\?P=(?<name>' . $name . ')\\)')),
@@ -288,8 +306,9 @@ final class PcreGrammar
                 Peg::token(self::QUOTE, Peg::pattern('\\\\Q(?<text>.*?)(?:\\\\E|$)', 's')),
                 Peg::token(self::NUMBER, Peg::pattern('\\\\(?<digits>[1-9]\\d*+)')),
                 Peg::token(self::BACKREFERENCE, Peg::pattern(
-                    '\\\\g(?:\\{(?<number>[+-]?\\d++)\\}|(?<number>[+-]?\\d++)|\\{(?<name>' . $name . ')\\})'
-                    . '|\\\\k(?:<(?<name>' . $name . ')>|\'(?<name>' . $name . ')\'|\\{(?<name>' . $name . ')\\})',
+                    '\\\\g(?:\\{' . self::SPACE . '(?<number>[+-]?\\d++)' . self::SPACE . '\\}|(?<number>[+-]?\\d++)'
+                    . '|\\{' . self::SPACE . '(?<name>' . $name . ')' . self::SPACE . '\\})'
+                    . '|\\\\k(?:<(?<name>' . $name . ')>|\'(?<name>' . $name . ')\'|\\{' . self::SPACE . '(?<name>' . $name . ')' . self::SPACE . '\\})',
                     'J',
                 )),
                 Peg::token(self::SUBROUTINE, Peg::pattern(
@@ -305,16 +324,19 @@ final class PcreGrammar
                 Peg::token(self::QUOTE, Peg::pattern('\\\\Q(?<text>.*?)(?:\\\\E|$)', 's')),
                 Peg::token(self::NOTHING, '\\E'),
                 Peg::token(self::TYPE, Peg::pattern('\\\\(?<type>[dDhHsSvVwWC]|N(?!\\{U\\+))')),
-                Peg::token(self::PROPERTY, Peg::pattern('\\\\(?<letter>[pP])(?:\\{(?<negative>\\^)?(?<name>[^}]++)\\}|(?<name>[A-Za-z]))', 'J')),
+                Peg::token(self::PROPERTY, Peg::pattern(
+                    '\\\\(?<letter>[pP])(?:\\{' . self::SPACE . '(?<negative>\\^)?(?<name>[^}]*?)' . self::SPACE . '\\}|(?<name>[A-Za-z]))',
+                    'J',
+                )),
                 Peg::ref('char escape'),
             ),
 
             // escapes that stand for one character
             'char escape' => Peg::choice(
                 Peg::token(self::CONTROL, Peg::pattern('\\\\(?:(?<letter>[aefnrtb])|c(?<char>[\\x20-\\x7E]))')),
-                Peg::token(self::OCTAL, Peg::pattern('\\\\(?:(?<digits>0[0-7]{0,2})|o\\{(?<digits>[0-7]++)\\})', 'J')),
-                Peg::token(self::HEX, Peg::pattern('\\\\x(?:\\{(?<digits>[0-9a-fA-F]++)\\}|(?<digits>[0-9a-fA-F]{0,2}))', 'J')),
-                Peg::token(self::CODE_POINT, Peg::pattern('\\\\N\\{U\\+(?<digits>[0-9a-fA-F]++)\\}')),
+                Peg::token(self::OCTAL, Peg::pattern('\\\\(?:(?<digits>0[0-7]{0,2})|o\\{' . self::SPACE . '(?<digits>[0-7]++)' . self::SPACE . '\\})', 'J')),
+                Peg::token(self::HEX, Peg::pattern('\\\\x(?:\\{' . self::SPACE . '(?<digits>[0-9a-fA-F]++)' . self::SPACE . '\\}|(?<digits>[0-9a-fA-F]{0,2}))', 'J')),
+                Peg::token(self::CODE_POINT, Peg::pattern('\\\\N\\{' . self::SPACE . 'U\\+(?<digits>[0-9a-fA-F]++)' . self::SPACE . '\\}')),
                 Peg::token(self::NUMBER, Peg::pattern('\\\\(?<digits>[1-9]\\d*+)')),
                 Peg::token(self::ESCAPED, Peg::pattern('\\\\(?<char>[^a-zA-Z0-9])', 's')),
             ),
@@ -349,18 +371,24 @@ final class PcreGrammar
      */
     private static function settingPattern(string $from, string $to, string $end): string
     {
-        $flags = '(?<on>(?<reset>\\^)?[imnsxJU]*+)(?:-(?<off>[imnsxJU]*+))?' . $end;
-        $noX = '(?![imnsJU]*+x)';
+        // letters: i m n s x xx J U r, a with D S W P T (PCRE2 10.43+)
+        $letters = '[imnsxJUraDSWPT]*+';
+        $flags = '(?<on>(?<reset>\\^)?' . $letters . ')(?:-(?<off>' . $letters . '))?' . $end;
+        // looked at from just after "(?": x before the hyphen, xx before it, x after it
+        $onX = '(?=\\^?[^-):]*?x)';
+        $onXX = '(?=\\^?[^-):]*?xx)';
+        $offX = '(?=[^-):]*+-[^):]*?x)';
         $condition = match ($to) {
-            self::MODE_EXTENDED_MORE => '\\^?(?=[imnsxJU]*?xx)',
-            self::MODE_EXTENDED => '\\^?(?![imnsxJU]*?xx)(?=[imnsJU]*+x)',
-            // reset with no x, or x switched off and not on
-            default => '(?:\\^' . $noX . '|' . $noX . '[imnsJU]*+-(?=[imnsJU]*+x))',
+            // a letter both before and after the hyphen is unset
+            self::MODE_EXTENDED_MORE => $onXX . '(?!' . substr($offX, 3, -1) . ')',
+            self::MODE_EXTENDED => $onX . '(?!' . substr($onXX, 3, -1) . ')(?!' . substr($offX, 3, -1) . ')',
+            // ^ without x unsets x, as does x after the hyphen
+            default => '(?:(?=\\^)(?!\\^[^-):]*?x)|' . $offX . ')',
         };
         // the same mode: no ^ and no x at all
-        $same = '(?!\\^)(?![imnsJU]*+(?:-[imnsJU]*+)?x)';
+        $same = '(?!\\^)(?![^-):]*?x)(?!' . substr($offX, 3, -1) . ')';
 
-        return '\\(\\?' . ($from === $to ? '(?:(?=' . $condition . ')|' . $same . ')' : '(?=' . $condition . ')') . $flags;
+        return '\\(\\?' . ($from === $to ? '(?:' . $condition . '|' . $same . ')' : $condition) . $flags;
     }
 
     private static function quantifier(bool $modernBraces): string

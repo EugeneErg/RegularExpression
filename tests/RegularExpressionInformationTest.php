@@ -20,6 +20,8 @@ use PHPUnit\Framework\TestCase;
 
 use function ord;
 
+use const PCRE_VERSION;
+
 /**
  * @internal
  */
@@ -163,6 +165,33 @@ final class RegularExpressionInformationTest extends TestCase
         yield 'bytes' => ["/\xe9/", '/\\xe9/'];
 
         yield 'utf' => ['/é\\x{2028}/u', '/é\\x{2028}/u'];
+    }
+
+    #[Test]
+    #[DataProvider('provideReadsTheSyntaxOfNewerPcreCases')]
+    public function readsTheSyntaxOfNewerPcre(string $version, string $pattern, string $expected): void
+    {
+        if (version_compare(explode(' ', PCRE_VERSION)[0], $version, '<')) {
+            self::markTestSkipped('PCRE2 ' . $version . ' is needed, ' . PCRE_VERSION . ' is installed.');
+        }
+
+        $this->assertSame($expected, (string) RegularExpressionInformation::fromPattern($pattern)->toRegularExpression());
+    }
+
+    /**
+     * @return iterable<string, array{string, string, string}>
+     */
+    public static function provideReadsTheSyntaxOfNewerPcreCases(): iterable
+    {
+        yield 'spaces in braces' => ['10.43', '/\\x{ 41 }\\p{ ^L }a{ 1 , 2 }b{,3}/', '/A\\P{L}a{1,2}b{0,3}/'];
+
+        yield 'option letters' => ['10.43', '/(?aT)\\d(?r)a(?x-x) b/', '/(?aT)\\d(?r)a(?x-x)\\ b/'];
+
+        yield 'scan substring' => ['10.45', "/(a)(?<n>b)(*scs:(1,'n',-1)ab)/", '/(a)(?<n>b)(*scs:(1,<n>,2)ab)/'];
+
+        yield 'extended class' => ['10.45', '/(?[ [a-z] - [aeiou] ])x/', '/(?[ [a-z] - [aeiou] ])x/'];
+
+        yield 'returned groups' => ['10.47', '/(a)(?1(1,+1))(b)/', '/(a)(?1(1,2))(b)/'];
     }
 
     #[Test]

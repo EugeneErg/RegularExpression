@@ -14,6 +14,7 @@ use EugeneErg\RegularExpression\Syntax\Nodes\CharacterClass;
 use EugeneErg\RegularExpression\Syntax\Nodes\CharacterType;
 use EugeneErg\RegularExpression\Syntax\Nodes\ClassItem;
 use EugeneErg\RegularExpression\Syntax\Nodes\Conditional;
+use EugeneErg\RegularExpression\Syntax\Nodes\ExtendedCharacterClass;
 use EugeneErg\RegularExpression\Syntax\Nodes\Group;
 use EugeneErg\RegularExpression\Syntax\Nodes\Literal;
 use EugeneErg\RegularExpression\Syntax\Nodes\OptionSetting;
@@ -63,6 +64,8 @@ final class SyntaxTreeBuilder
         'script_run' => Group::SCRIPT_RUN,
         'asr' => Group::ATOMIC_SCRIPT_RUN,
         'atomic_script_run' => Group::ATOMIC_SCRIPT_RUN,
+        'scs' => Group::SCAN_SUBSTRING,
+        'scan_substring' => Group::SCAN_SUBSTRING,
     ];
 
     private const KINDS = [
@@ -241,7 +244,11 @@ final class SyntaxTreeBuilder
             PcreGrammar::QUOTE => $this->quote($atom),
             PcreGrammar::NUMBER => $this->number($atom->groups['digits'] ?? '', false),
             PcreGrammar::BACKREFERENCE => [new Backreference($this->reference($atom->groups))],
-            PcreGrammar::SUBROUTINE => [new Subroutine(isset($atom->groups['recursion']) ? 0 : $this->reference($atom->groups))],
+            PcreGrammar::SUBROUTINE => [new Subroutine(
+                isset($atom->groups['recursion']) ? 0 : $this->reference($atom->groups),
+                $this->groupList($atom->groups['list'] ?? ''),
+            )],
+            PcreGrammar::EXTENDED_CLASS => [new ExtendedCharacterClass($atom->groups['body'] ?? '')],
             PcreGrammar::NOTHING => [],
             default => [$this->syntaxNode($this->classItem($atom))],
         };
@@ -347,6 +354,12 @@ final class SyntaxTreeBuilder
             default => Group::NON_CAPTURING,
         };
 
+        if ($kind === Group::SCAN_SUBSTRING) {
+            $list = $this->groupList($groups['list'] ?? '');
+
+            return new Group($kind, $this->body($children), groups: $list);
+        }
+
         if ($kind !== Group::CAPTURING) {
             return new Group($kind, $this->body($children, $kind === Group::BRANCH_RESET));
         }
@@ -422,6 +435,25 @@ final class SyntaxTreeBuilder
             '+' => $this->count + (int) $number,
             default => (int) $number,
         };
+    }
+
+    /**
+     * 1,<name>,'name',-2: names, and numbers with the relative ones resolved.
+     *
+     * @return list<int|string>
+     */
+    private function groupList(string $list): array
+    {
+        if ($list === '') {
+            return [];
+        }
+
+        return array_map(
+            fn (string $item): int|string => $item[0] === '<' || $item[0] === "'"
+                ? substr($item, 1, -1)
+                : $this->reference(['number' => $item]),
+            explode(',', $list),
+        );
     }
 
     private function characterClass(Node $class): CharacterClass

@@ -36,6 +36,11 @@ final readonly class Group implements SyntaxNode
 
     public const ATOMIC_SCRIPT_RUN = 'atomic script run';
 
+    /**
+     * (*scs:(1)…), PCRE2 10.45: matches the pattern against what a group captured.
+     */
+    public const SCAN_SUBSTRING = 'scan substring';
+
     private const OPENINGS = [
         self::ATOMIC => '(?>',
         self::BRANCH_RESET => '(?|',
@@ -50,12 +55,13 @@ final readonly class Group implements SyntaxNode
     ];
 
     /**
-     * @param self::ATOMIC|self::ATOMIC_SCRIPT_RUN|self::BRANCH_RESET|self::CAPTURING|self::LOOKAHEAD|self::LOOKBEHIND|self::NEGATIVE_LOOKAHEAD|self::NEGATIVE_LOOKBEHIND|self::NON_ATOMIC_LOOKAHEAD|self::NON_ATOMIC_LOOKBEHIND|self::NON_CAPTURING|self::SCRIPT_RUN $kind
+     * @param self::ATOMIC|self::ATOMIC_SCRIPT_RUN|self::BRANCH_RESET|self::CAPTURING|self::LOOKAHEAD|self::LOOKBEHIND|self::NEGATIVE_LOOKAHEAD|self::NEGATIVE_LOOKBEHIND|self::NON_ATOMIC_LOOKAHEAD|self::NON_ATOMIC_LOOKBEHIND|self::NON_CAPTURING|self::SCAN_SUBSTRING|self::SCRIPT_RUN $kind
      * @param int|null $number the number of a capturing group
      * @param string|null $name the name of a capturing group
      * @param string $on options switched on inside a non-capturing group: (?i:…)
      * @param string $off options switched off: (?-i:…)
      * @param bool $reset (?^…:…): the options are reset first
+     * @param list<int|string> $groups the groups a scan substring looks at, numbers or names
      */
     public function __construct(
         public string $kind,
@@ -65,6 +71,7 @@ final readonly class Group implements SyntaxNode
         public string $on = '',
         public string $off = '',
         public bool $reset = false,
+        public array $groups = [],
     ) {
     }
 
@@ -73,6 +80,7 @@ final readonly class Group implements SyntaxNode
         $opening = match ($this->kind) {
             self::CAPTURING => $this->name === null ? '(' : '(?<' . $this->name . '>',
             self::NON_CAPTURING => '(?' . OptionSetting::flags($this->on, $this->off, $this->reset) . ':',
+            self::SCAN_SUBSTRING => '(*scs:(' . Subroutine::groupList($this->groups) . ')',
             default => self::OPENINGS[$this->kind],
         };
 
@@ -88,6 +96,7 @@ final readonly class Group implements SyntaxNode
             self::NEGATIVE_LOOKBEHIND,
             self::NON_ATOMIC_LOOKAHEAD,
             self::NON_ATOMIC_LOOKBEHIND,
+            self::SCAN_SUBSTRING,
         ], true);
     }
 
