@@ -11,11 +11,16 @@ use EugeneErg\RegularExpression\RegularExpressions;
 use EugeneErg\RegularExpression\ResultCount;
 use EugeneErg\RegularExpression\ResultsCount;
 use EugeneErg\RegularExpression\Strings;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
-class RegularExpressionsTest extends TestCase
+/**
+ * @internal
+ */
+final class RegularExpressionsTest extends TestCase
 {
-    public function testReplaceSuccess(): void
+    #[Test]
+    public function replaceSuccess(): void
     {
         $actual = (new RegularExpressions(
             RegularExpression::fromPattern('{.}'),
@@ -25,7 +30,8 @@ class RegularExpressionsTest extends TestCase
         $this->assertEquals(new ResultCount(4, 'QQsQ'), $actual);
     }
 
-    public function testReplaceSuccessReplacements(): void
+    #[Test]
+    public function replaceSuccessReplacements(): void
     {
         $actual = (new RegularExpressions(
             RegularExpression::fromPattern('{.}'),
@@ -35,7 +41,8 @@ class RegularExpressionsTest extends TestCase
         $this->assertEquals(new ResultCount(4, ''), $actual);
     }
 
-    public function testReplaceSuccessFilterReplacements(): void
+    #[Test]
+    public function replaceSuccessFilterReplacements(): void
     {
         $actual = (new RegularExpressions(
             RegularExpression::fromPattern('{.}'),
@@ -45,48 +52,49 @@ class RegularExpressionsTest extends TestCase
         $this->assertEquals(new ResultCount(4, ''), $actual);
     }
 
-    public function testReplaceCallbackSuccess(): void
+    #[Test]
+    public function replaceCallbackSuccess(): void
     {
+        $step = 0;
+
         $actual = (new RegularExpressions(
-                RegularExpression::fromPattern('{.}'),
-                RegularExpression::fromPattern('{(.).}'),
-            ))->replaceCallback(
-                'test',
-                function (array $match): string {
-                    static $step = 0;
+            RegularExpression::fromPattern('{.}'),
+            RegularExpression::fromPattern('{(.).}'),
+        ))->replaceCallback(
+            'test',
+            function (array $match) use (&$step): string {
+                $this->assertEquals([['t'], ['e'], ['QQ', 'Q'], ['st', 's']][$step], $match);
+                ++$step;
 
-                    $this->assertEquals([['t'], ['e'], ['QQ', 'Q'], ['st', 's']][$step], $match);
-                    $step++;
-
-                    return 'Q';
-                },
-                2,
-            );
+                return 'Q';
+            },
+            2,
+        );
 
         $this->assertEquals(new ResultCount(4, 'QQ'), $actual);
     }
 
-    public function testReplaceCallbackSuccessReplacements(): void
+    #[Test]
+    public function replaceCallbackSuccessReplacements(): void
     {
+        $step = 0;
+        $second = 0;
+
         $actual = (new RegularExpressions(
             RegularExpression::fromPattern('{.}'),
             RegularExpression::fromPattern('{(.).}'),
         ))->replaceCallback(
             'test',
             new Callables(
-                function (array $match): string {
-                    static $step = 0;
-
+                function (array $match) use (&$step): string {
                     $this->assertEquals([['t'], ['e']][$step], $match);
-                    $step++;
+                    ++$step;
 
                     return 'Q';
                 },
-                function (array $match): string {
-                    static $step = 0;
-
-                    $this->assertEquals([['QQ', 'Q'], ['st', 's']][$step], $match);
-                    $step++;
+                function (array $match) use (&$second): string {
+                    $this->assertEquals([['QQ', 'Q'], ['st', 's']][$second], $match);
+                    ++$second;
 
                     return 'Z';
                 },
@@ -97,23 +105,24 @@ class RegularExpressionsTest extends TestCase
         $this->assertEquals(new ResultCount(4, 'ZZ'), $actual);
     }
 
-    public function testReplaceCallbackSuccessOffsetCapture(): void
+    #[Test]
+    public function replaceCallbackSuccessOffsetCapture(): void
     {
+        $step = 0;
+
         $actual = (new RegularExpressions(
             RegularExpression::fromPattern('{.}'),
             RegularExpression::fromPattern('{(.).}'),
         ))->replaceCallback(
             'test',
-            function (array $match): string {
-                static $step = 0;
-
+            function (array $match) use (&$step): string {
                 $this->assertEquals([
                     [new OffsetCapture('t', 0)],
                     [new OffsetCapture('e', 1)],
                     [new OffsetCapture('QQ', 0), new OffsetCapture('Q', 0)],
                     [new OffsetCapture('st', 2), new OffsetCapture('s', 2)],
                 ][$step], $match);
-                $step++;
+                ++$step;
 
                 return 'Q';
             },
@@ -124,33 +133,33 @@ class RegularExpressionsTest extends TestCase
         $this->assertEquals(new ResultCount(4, 'QQ'), $actual);
     }
 
-    public function testReplaceCallbackSuccessOffsetCaptureReplacements(): void
+    #[Test]
+    public function replaceCallbackSuccessOffsetCaptureReplacements(): void
     {
+        $step = 0;
+        $second = 0;
+
         $actual = (new RegularExpressions(
             RegularExpression::fromPattern('{.}'),
             RegularExpression::fromPattern('{(.).}'),
         ))->replaceCallback(
             'test',
             new Callables(
-                function (array $match): string {
-                    static $step = 0;
-
+                function (array $match) use (&$step): string {
                     $this->assertEquals([
                         [new OffsetCapture('t', 0)],
                         [new OffsetCapture('e', 1)],
                     ][$step], $match);
-                    $step++;
+                    ++$step;
 
                     return 'Q';
                 },
-                function (array $match): string {
-                    static $step = 0;
-
+                function (array $match) use (&$second): string {
                     $this->assertEquals([
                         [new OffsetCapture('QQ', 0), new OffsetCapture('Q', 0)],
                         [new OffsetCapture('st', 2), new OffsetCapture('s', 2)],
-                    ][$step], $match);
-                    $step++;
+                    ][$second], $match);
+                    ++$second;
 
                     return 'Z';
                 },
@@ -162,7 +171,8 @@ class RegularExpressionsTest extends TestCase
         $this->assertEquals(new ResultCount(4, 'ZZ'), $actual);
     }
 
-    public function testMultiReplaceSuccess(): void
+    #[Test]
+    public function multiReplaceSuccess(): void
     {
         $actual = (new RegularExpressions(
             RegularExpression::fromPattern('{.}'),
@@ -172,7 +182,8 @@ class RegularExpressionsTest extends TestCase
         $this->assertEquals(new ResultsCount(6, new Strings('QQ')), $actual);
     }
 
-    public function testMultiReplaceSuccessReplacements(): void
+    #[Test]
+    public function multiReplaceSuccessReplacements(): void
     {
         $actual = (new RegularExpressions(
             RegularExpression::fromPattern('{.}'),
@@ -182,7 +193,8 @@ class RegularExpressionsTest extends TestCase
         $this->assertEquals(new ResultsCount(6, new Strings('')), $actual);
     }
 
-    public function testMultiReplaceSuccessFilter(): void
+    #[Test]
+    public function multiReplaceSuccessFilter(): void
     {
         $actual = (new RegularExpressions(
             RegularExpression::fromPattern('{.}'),
@@ -192,7 +204,8 @@ class RegularExpressionsTest extends TestCase
         $this->assertEquals(new ResultsCount(4, new Strings('QQ')), $actual);
     }
 
-    public function testMultiReplaceSuccessFilterReplacements(): void
+    #[Test]
+    public function multiReplaceSuccessFilterReplacements(): void
     {
         $actual = (new RegularExpressions(
             RegularExpression::fromPattern('{.}'),
@@ -202,48 +215,49 @@ class RegularExpressionsTest extends TestCase
         $this->assertEquals(new ResultsCount(4, new Strings('')), $actual);
     }
 
-    public function testMultiReplaceCallbackSuccess(): void
+    #[Test]
+    public function multiReplaceCallbackSuccess(): void
     {
+        $step = 0;
+
         $actual = (new RegularExpressions(
             RegularExpression::fromPattern('{.}'),
             RegularExpression::fromPattern('{(.).}'),
         ))->multiReplaceCallback(
-                new Strings('test'),
-                function (array $match): string {
-                    static $step = 0;
+            new Strings('test'),
+            function (array $match) use (&$step): string {
+                $this->assertEquals([['t'], ['e'], ['QQ', 'Q'], ['st', 's']][$step], $match);
+                ++$step;
 
-                    $this->assertEquals([['t'], ['e'], ['QQ', 'Q'], ['st', 's']][$step], $match);
-                    $step++;
-
-                    return 'Q';
-                },
-                2,
-            );
+                return 'Q';
+            },
+            2,
+        );
 
         $this->assertEquals(new ResultsCount(4, new Strings('QQ')), $actual);
     }
 
-    public function testMultiReplaceCallbackSuccessReplacements(): void
+    #[Test]
+    public function multiReplaceCallbackSuccessReplacements(): void
     {
+        $step = 0;
+        $second = 0;
+
         $actual = (new RegularExpressions(
             RegularExpression::fromPattern('{.}'),
             RegularExpression::fromPattern('{(.).}'),
         ))->multiReplaceCallback(
             new Strings('test'),
             new Callables(
-                function (array $match): string {
-                    static $step = 0;
-
+                function (array $match) use (&$step): string {
                     $this->assertEquals([['t', 'e'][$step]], $match);
-                    $step++;
+                    ++$step;
 
                     return 'Q';
                 },
-                function (array $match): string {
-                    static $step = 0;
-
-                    $this->assertEquals([['QQ', 'Q'], ['st', 's']][$step], $match);
-                    $step++;
+                function (array $match) use (&$second): string {
+                    $this->assertEquals([['QQ', 'Q'], ['st', 's']][$second], $match);
+                    ++$second;
 
                     return 'Z';
                 },
@@ -254,23 +268,24 @@ class RegularExpressionsTest extends TestCase
         $this->assertEquals(new ResultsCount(4, new Strings('ZZ')), $actual);
     }
 
-    public function testMultiReplaceCallbackSuccessOffsetCapture(): void
+    #[Test]
+    public function multiReplaceCallbackSuccessOffsetCapture(): void
     {
+        $step = 0;
+
         $actual = (new RegularExpressions(
             RegularExpression::fromPattern('{.}'),
             RegularExpression::fromPattern('{(.).}'),
         ))->multiReplaceCallback(
             new Strings('test'),
-            function (array $match): string {
-                static $step = 0;
-
+            function (array $match) use (&$step): string {
                 $this->assertEquals([
                     [new OffsetCapture('t', 0)],
                     [new OffsetCapture('e', 1)],
                     [new OffsetCapture('QQ', 0), new OffsetCapture('Q', 0)],
                     [new OffsetCapture('st', 2), new OffsetCapture('s', 2)],
                 ][$step], $match);
-                $step++;
+                ++$step;
 
                 return 'Q';
             },
@@ -281,30 +296,31 @@ class RegularExpressionsTest extends TestCase
         $this->assertEquals(new ResultsCount(4, new Strings('QQ')), $actual);
     }
 
-    public function testMultiReplaceCallbackSuccessOffsetCaptureReplacements(): void
+    #[Test]
+    public function multiReplaceCallbackSuccessOffsetCaptureReplacements(): void
     {
+        $step = 0;
+        $second = 0;
+
         $actual = (new RegularExpressions(
             RegularExpression::fromPattern('{.}'),
             RegularExpression::fromPattern('{(.).}'),
         ))->multiReplaceCallback(
             new Strings('test'),
             new Callables(
-                function (array $match): string {
-                    static $step = 0;
-
+                // fn (): int => 12,
+                function (array $match) use (&$step): string {
                     $this->assertEquals([[new OffsetCapture('t', 0), new OffsetCapture('e', 1)][$step]], $match);
-                    $step++;
+                    ++$step;
 
                     return 'Q';
                 },
-                function (array $match): string {
-                    static $step = 0;
-
+                function (array $match) use (&$second): string {
                     $this->assertEquals([
                         [new OffsetCapture('QQ', 0), new OffsetCapture('Q', 0)],
                         [new OffsetCapture('st', 2), new OffsetCapture('s', 2)],
-                    ][$step], $match);
-                    $step++;
+                    ][$second], $match);
+                    ++$second;
 
                     return 'Z';
                 },

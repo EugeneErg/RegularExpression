@@ -10,129 +10,144 @@ use EugeneErg\RegularExpression\RegularExpressionException;
 use EugeneErg\RegularExpression\ResultCount;
 use EugeneErg\RegularExpression\ResultsCount;
 use EugeneErg\RegularExpression\Strings;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
-class RegularExpressionTest extends TestCase
+/**
+ * @internal
+ */
+final class RegularExpressionTest extends TestCase
 {
     /**
-     * @return void
      * @throws RegularExpressionException
      */
-    public function testFromPatternMirrorSuccess(): void
+    #[Test]
+    public function fromPatternMirrorSuccess(): void
     {
         $actual = RegularExpression::fromPattern('{test{2}/.}A');
 
         $this->assertEquals(
-            new RegularExpression('{', 'test{2}/.', '}',  RegularExpression::MODIFIER_MAPPING['A']),
+            new RegularExpression('{', 'test{2}/.', '}', RegularExpression::MODIFIER_MAPPING['A']),
             $actual,
         );
     }
 
     /**
-     * @return void
      * @throws RegularExpressionException
      */
-    public function testFromPatternSuccess(): void
+    #[Test]
+    public function fromPatternSuccess(): void
     {
-        $actual = RegularExpression::fromPattern('/test{2}\/./A');
+        $actual = RegularExpression::fromPattern('/test{2}\\/./A');
 
         $this->assertEquals(
-            new RegularExpression('/', 'test{2}/.', '/',  RegularExpression::MODIFIER_MAPPING['A']),
+            new RegularExpression('/', 'test{2}/.', '/', RegularExpression::MODIFIER_MAPPING['A']),
             $actual,
         );
     }
 
     /**
-     * @return void
      * @throws RegularExpressionException
      */
-    public function testFromPatternFail(): void
+    #[Test]
+    public function fromPatternFail(): void
     {
         $this->expectException(RegularExpressionException::class);
 
         RegularExpression::fromPattern('invalid pattern');
     }
 
-    public function testFromStringSuccess(): void
+    #[Test]
+    public function fromStringSuccess(): void
     {
         $actual = RegularExpression::fromString('/test{2}\\/./A');
 
-        $this->assertEquals(new RegularExpression('{',  '/test\\{2\\}\\\\/\\./A', '}'), $actual);
+        $this->assertEquals(new RegularExpression('{', '/test\\{2\\}\\\\/\\./A', '}'), $actual);
     }
 
-    public function testToStringSuccess(): void
+    #[Test]
+    public function toStringSuccess(): void
     {
         $actual = new RegularExpression('{', 'test{2}/.', '}', RegularExpression::MODIFIER_MAPPING['A']);
 
-        $this->assertEquals('{test{2}/.}A', (string) $actual);
+        $this->assertSame('{test{2}/.}A', (string) $actual);
     }
 
-    public function testMatchSuccess(): void
+    #[Test]
+    public function matchSuccess(): void
     {
         $actual = RegularExpression::fromPattern('{.}')->match('test', 2);
 
         $this->assertEquals(['s'], $actual);
     }
 
-    public function testMatchOffsetCaptureSuccess(): void
+    #[Test]
+    public function matchOffsetCaptureSuccess(): void
     {
         $actual = RegularExpression::fromPattern('{.}')->matchOffsetCapture('test', 2);
 
         $this->assertEquals([new OffsetCapture('s', 2)], $actual);
     }
 
-    public function testMatchAllSuccess(): void
+    #[Test]
+    public function matchAllSuccess(): void
     {
         $actual = RegularExpression::fromPattern('{.}')->matchAll('test', 2);
 
         $this->assertEquals([['s', 't']], $actual);
     }
 
-    public function testMatchAllSuccessSetOrder(): void
+    #[Test]
+    public function matchAllSuccessSetOrder(): void
     {
         $actual = RegularExpression::fromPattern('{.}')->matchAll('test', 2, true);
 
         $this->assertEquals([['s'], ['t']], $actual);
     }
 
-    public function testMatchOffsetCaptureAllSuccess(): void
+    #[Test]
+    public function matchOffsetCaptureAllSuccess(): void
     {
         $actual = RegularExpression::fromPattern('{.}')->matchOffsetCaptureAll('test', 2);
 
         $this->assertEquals([[new OffsetCapture('s', 2), new OffsetCapture('t', 3)]], $actual);
     }
 
-    public function testMatchOffsetCaptureAllSuccessSetOrder(): void
+    #[Test]
+    public function matchOffsetCaptureAllSuccessSetOrder(): void
     {
         $actual = RegularExpression::fromPattern('{.}')->matchOffsetCaptureAll('test', 2, true);
 
         $this->assertEquals([[new OffsetCapture('s', 2)], [new OffsetCapture('t', 3)]], $actual);
     }
 
-    public function testReplaceSuccess(): void
+    #[Test]
+    public function replaceSuccess(): void
     {
         $actual = RegularExpression::fromPattern('{.}')->replace('test', 'Q', 2);
 
         $this->assertEquals(new ResultCount(2, 'QQst'), $actual);
     }
 
-    public function testReplaceSuccessFilter(): void
+    #[Test]
+    public function replaceSuccessFilter(): void
     {
         $actual = RegularExpression::fromPattern('{^.$}')->replace('test', 'Q', 2, true);
 
-        $this->assertEquals(null, $actual);
+        $this->assertNull($actual);
     }
 
-    public function testReplaceCallbackSuccess(): void
+    #[Test]
+    public function replaceCallbackSuccess(): void
     {
+        $step = 0;
+
         $actual = RegularExpression::fromPattern('{.}')
             ->replaceCallback(
                 'test',
-                function (array $match): string {
-                    static $step = 0;
-
+                function (array $match) use (&$step): string {
                     $this->assertEquals([['t', 'e'][$step]], $match);
-                    $step++;
+                    ++$step;
 
                     return 'Q';
                 },
@@ -142,16 +157,17 @@ class RegularExpressionTest extends TestCase
         $this->assertEquals(new ResultCount(2, 'QQst'), $actual);
     }
 
-    public function testReplaceCallbackSuccessOffsetCapture(): void
+    #[Test]
+    public function replaceCallbackSuccessOffsetCapture(): void
     {
+        $step = 0;
+
         $actual = RegularExpression::fromPattern('{.}')
             ->replaceCallback(
                 'test',
-                function (array $match): string {
-                    static $step = 0;
-
+                function (array $match) use (&$step): string {
                     $this->assertEquals([[new OffsetCapture('t', 0), new OffsetCapture('e', 1)][$step]], $match);
-                    $step++;
+                    ++$step;
 
                     return 'Q';
                 },
@@ -162,7 +178,8 @@ class RegularExpressionTest extends TestCase
         $this->assertEquals(new ResultCount(2, 'QQst'), $actual);
     }
 
-    public function testMultiReplaceSuccess(): void
+    #[Test]
+    public function multiReplaceSuccess(): void
     {
         $actual = RegularExpression::fromPattern('{.}')
             ->multiReplace(new Strings('test'), 'Q', 2);
@@ -170,24 +187,26 @@ class RegularExpressionTest extends TestCase
         $this->assertEquals(new ResultsCount(2, new Strings('QQst')), $actual);
     }
 
-    public function testMultiReplaceSuccessFilter(): void
+    #[Test]
+    public function multiReplaceSuccessFilter(): void
     {
         $actual = RegularExpression::fromPattern('{^.$}')
             ->multiReplace(new Strings('test'), 'Q', 2, true);
 
-        $this->assertEquals(new ResultsCount(0, new Strings), $actual);
+        $this->assertEquals(new ResultsCount(0, new Strings()), $actual);
     }
 
-    public function testMultiReplaceCallbackSuccess(): void
+    #[Test]
+    public function multiReplaceCallbackSuccess(): void
     {
+        $step = 0;
+
         $actual = RegularExpression::fromPattern('{.}')
             ->multiReplaceCallback(
                 new Strings('test'),
-                function (array $match): string {
-                    static $step = 0;
-
+                function (array $match) use (&$step): string {
                     $this->assertEquals([['t', 'e'][$step]], $match);
-                    $step++;
+                    ++$step;
 
                     return 'Q';
                 },
@@ -197,16 +216,17 @@ class RegularExpressionTest extends TestCase
         $this->assertEquals(new ResultsCount(2, new Strings('QQst')), $actual);
     }
 
-    public function testMultiReplaceCallbackSuccessOffsetCapture(): void
+    #[Test]
+    public function multiReplaceCallbackSuccessOffsetCapture(): void
     {
+        $step = 0;
+
         $actual = RegularExpression::fromPattern('{.}')
             ->multiReplaceCallback(
                 new Strings('test'),
-                function (array $match): string {
-                    static $step = 0;
-
+                function (array $match) use (&$step): string {
                     $this->assertEquals([[new OffsetCapture('t', 0), new OffsetCapture('e', 1)][$step]], $match);
-                    $step++;
+                    ++$step;
 
                     return 'Q';
                 },
@@ -217,51 +237,58 @@ class RegularExpressionTest extends TestCase
         $this->assertEquals(new ResultsCount(2, new Strings('QQst')), $actual);
     }
 
-    public function testSplitSuccess(): void
+    #[Test]
+    public function splitSuccess(): void
     {
-        $actual = RegularExpression::fromPattern('{(.)}')->split('test',2);
+        $actual = RegularExpression::fromPattern('{(.)}')->split('test', 2);
 
         $this->assertEquals(['', 'est'], $actual);
     }
 
-    public function testSplitSuccessWithoutEmpty(): void
+    #[Test]
+    public function splitSuccessWithoutEmpty(): void
     {
-        $actual = RegularExpression::fromPattern('{(.)}')->split('test',2, true);
+        $actual = RegularExpression::fromPattern('{(.)}')->split('test', 2, true);
 
         $this->assertEquals([], $actual);
     }
 
-    public function testSplitSuccessDelimiterCapture(): void
+    #[Test]
+    public function splitSuccessDelimiterCapture(): void
     {
-        $actual = RegularExpression::fromPattern('{(.)}')->split('test',2, false, true);
+        $actual = RegularExpression::fromPattern('{(.)}')->split('test', 2, false, true);
 
         $this->assertEquals(['', 't', 'est'], $actual);
     }
 
-    public function testSplitSuccessWithoutEmptyDelimiterCapture(): void
+    #[Test]
+    public function splitSuccessWithoutEmptyDelimiterCapture(): void
     {
-        $actual = RegularExpression::fromPattern('{(.)}')->split('test',2, true, true);
+        $actual = RegularExpression::fromPattern('{(.)}')->split('test', 2, true, true);
 
         $this->assertEquals(['t', 'e', 's', 't'], $actual);
     }
 
-    public function testSplitOffsetCaptureSuccess(): void
+    #[Test]
+    public function splitOffsetCaptureSuccess(): void
     {
-        $actual = RegularExpression::fromPattern('{(.)}')->splitOffsetCapture('test',2);
+        $actual = RegularExpression::fromPattern('{(.)}')->splitOffsetCapture('test', 2);
 
         $this->assertEquals([new OffsetCapture('', 0), new OffsetCapture('est', 1)], $actual);
     }
 
-    public function testSplitOffsetCaptureSuccessWithoutEmpty(): void
+    #[Test]
+    public function splitOffsetCaptureSuccessWithoutEmpty(): void
     {
-        $actual = RegularExpression::fromPattern('{(.)}')->splitOffsetCapture('test',2, true);
+        $actual = RegularExpression::fromPattern('{(.)}')->splitOffsetCapture('test', 2, true);
 
         $this->assertEquals([], $actual);
     }
 
-    public function testSplitOffsetCaptureSuccessDelimiterCapture(): void
+    #[Test]
+    public function splitOffsetCaptureSuccessDelimiterCapture(): void
     {
-        $actual = RegularExpression::fromPattern('{(.)}')->splitOffsetCapture('test',2, false, true);
+        $actual = RegularExpression::fromPattern('{(.)}')->splitOffsetCapture('test', 2, false, true);
 
         $this->assertEquals([
             new OffsetCapture('', 0),
@@ -270,9 +297,10 @@ class RegularExpressionTest extends TestCase
         ], $actual);
     }
 
-    public function testSplitOffsetCaptureSuccessWithoutEmptyDelimiterCapture(): void
+    #[Test]
+    public function splitOffsetCaptureSuccessWithoutEmptyDelimiterCapture(): void
     {
-        $actual = RegularExpression::fromPattern('{(.)}')->splitOffsetCapture('test',2, true, true);
+        $actual = RegularExpression::fromPattern('{(.)}')->splitOffsetCapture('test', 2, true, true);
 
         $this->assertEquals([
             new OffsetCapture('t', 0),
@@ -282,17 +310,53 @@ class RegularExpressionTest extends TestCase
         ], $actual);
     }
 
-    public function testGrepSuccess(): void
+    #[Test]
+    public function grepSuccess(): void
     {
         $actual = RegularExpression::fromPattern('{.}')->grep(new Strings('test'));
 
         $this->assertEquals(['test'], $actual);
     }
 
-    public function testGrepSuccessInvert(): void
+    #[Test]
+    public function grepSuccessInvert(): void
     {
         $actual = RegularExpression::fromPattern('{.}')->grep(new Strings('test'), true);
 
         $this->assertEquals([], $actual);
+    }
+
+    #[Test]
+    public function invalidPatternThrows(): void
+    {
+        $this->expectException(RegularExpressionException::class);
+
+        new RegularExpression('/', 'a(', '/');
+    }
+
+    #[Test]
+    public function delimiterIsEscapedOnlyWhereItIsNot(): void
+    {
+        // a/b\/c\\/d: a plain delimiter, an escaped one, and one after an escaped backslash
+        $pattern = 'a/b\\/c\\\\/d';
+
+        $this->assertSame('/a\\/b\\/c\\\\\\/d/', (string) new RegularExpression('/', $pattern, '/'));
+    }
+
+    #[Test]
+    public function modifiers(): void
+    {
+        $actual = RegularExpression::fromPattern('/(a)(?<b>b)/nJSX');
+
+        $this->assertSame('/(a)(?<b>b)/SXJn', (string) $actual);
+        $this->assertSame(['ab', 'b' => 'b', 1 => 'b'], $actual->match('ab'));
+    }
+
+    #[Test]
+    public function patternWithLineBreaks(): void
+    {
+        $actual = RegularExpression::fromPattern("/a # comment\n b/x");
+
+        $this->assertSame("a # comment\n b", $actual->pattern);
     }
 }
