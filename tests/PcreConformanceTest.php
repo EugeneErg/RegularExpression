@@ -106,6 +106,7 @@ final class PcreConformanceTest extends TestCase
                 }
 
                 try {
+                    fwrite(STDERR, 'TRACE ' . base64_encode($pattern) . ' ' . $flags . $extra . "\n");
                     $problem = $this->check($pattern, $flags . $extra, $subjects);
                 } catch (Throwable $exception) {
                     $problem = $exception::class . ': ' . $exception->getMessage();
