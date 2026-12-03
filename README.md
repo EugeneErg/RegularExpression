@@ -67,6 +67,32 @@ callouts, start-of-pattern options, comments, and the `x`/`xx` modes — also sw
 - `{,3}` and spaces inside braces are quantifiers since PCRE2 10.43 and text before: the installed version
   decides, or pass one: `fromRegularExpression($re, '10.43')`.
 
+## Generating strings
+
+```php
+use EugeneErg\RegularExpression\Generation\StringGenerator;
+use EugeneErg\RegularExpression\RegularExpressionInformation;
+
+RegularExpressionInformation::fromPattern('/[A-Z]\d{2,4}-(?<w>[a-z]+)=\k<w>/')->generate();   // "K738-qix=qix"
+
+$generator = new StringGenerator(
+    maxRepetition: 3,                                        // a+ gives 1 to 4 letters
+    randomizer: new Random\Randomizer(new Random\Engine\Mt19937(42)),   // the same strings every run
+);
+RegularExpressionInformation::fromPattern('/\p{Cyrillic}+/u')->generate($generator);
+```
+
+A string the whole pattern matches: the tree is walked with random choices (a branch, a repeat count, a
+character of a class), backreferences repeat what their group made, subroutine calls and recursion make the
+group again, conditionals follow their condition. Characters come from printable ASCII first, then from the
+rest of Latin-1 or Unicode when a class (`\p{Linear_B}`, `[^\x00-\x7f]`) allows none of those.
+
+Lookarounds, `\b`, `^` and `$` are checked where they stand, and a sequence that breaks one is made again;
+every string is matched against the whole pattern before it is returned. A pattern no string matches as a
+whole (`a^b`, `(?<=a)b`, endless recursion) throws `RegularExpressionException` after `attempts` tries, and one
+longer than `maxLength` at once. On the PCRE2 test suite, a string is found for more than 99% of the patterns
+that some subject of the suite matches as a whole.
+
 ### Checked against PCRE
 
 `PcreConformanceTest` reads the 3 000+ patterns of the PCRE2 test suite (see `tests/Fixtures`) as normal and as
