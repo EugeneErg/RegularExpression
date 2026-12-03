@@ -172,7 +172,8 @@ final class RegularExpressionInformationTest extends TestCase
     public function readsTheSyntaxOfNewerPcre(string $version, string $pattern, string $expected): void
     {
         if (version_compare(explode(' ', PCRE_VERSION)[0], $version, '<')) {
-            self::markTestSkipped('PCRE2 ' . $version . ' is needed, ' . PCRE_VERSION . ' is installed.');
+            // an older PCRE does not know the syntax
+            $this->expectException(RegularExpressionException::class);
         }
 
         $this->assertSame($expected, (string) RegularExpressionInformation::fromPattern($pattern)->toRegularExpression());
