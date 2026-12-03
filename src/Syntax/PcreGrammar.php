@@ -323,9 +323,10 @@ final class PcreGrammar
             'class escape' => Peg::choice(
                 Peg::token(self::QUOTE, Peg::pattern('\\\\Q(?<text>.*?)(?:\\\\E|$)', 's')),
                 Peg::token(self::NOTHING, '\\E'),
-                Peg::token(self::TYPE, Peg::pattern('\\\\(?<type>[dDhHsSvVwWC]|N(?!\\{U\\+))')),
+                Peg::token(self::TYPE, Peg::pattern('\\\\(?<type>[dDhHsSvVwWC]|N(?!\\{' . self::SPACE . 'U\\+))')),
                 Peg::token(self::PROPERTY, Peg::pattern(
-                    '\\\\(?<letter>[pP])(?:\\{' . self::SPACE . '(?<negative>\\^)?(?<name>[^}]*?)' . self::SPACE . '\\}|(?<name>[A-Za-z]))',
+                    '\\\\(?<letter>[pP])(?:\\{' . self::SPACE . '(?<negative>\\^)?' . self::SPACE . '(?<name>[^}]*?)' . self::SPACE . '\\}'
+                    . '|(?<name>[A-Za-z]))',
                     'J',
                 )),
                 Peg::ref('char escape'),
@@ -341,8 +342,8 @@ final class PcreGrammar
                 Peg::token(self::ESCAPED, Peg::pattern('\\\\(?<char>[^a-zA-Z0-9])', 's')),
             ),
 
-            // in a class \g is the letter g
-            'class letter escape' => Peg::token(self::ESCAPED, Peg::pattern('\\\\(?<char>g)')),
+            // in a class \g is the letter g, and since PCRE2 10.47 \k the letter k
+            'class letter escape' => Peg::token(self::ESCAPED, Peg::pattern('\\\\(?<char>[gk])')),
         ];
     }
 

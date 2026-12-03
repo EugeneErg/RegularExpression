@@ -12,6 +12,7 @@ use Throwable;
 
 use function array_slice;
 use function count;
+use function ini_get;
 use function is_int;
 use function is_string;
 use function strlen;
@@ -23,7 +24,6 @@ use const JSON_THROW_ON_ERROR;
 use const JSON_UNESCAPED_SLASHES;
 use const PCRE_VERSION;
 use const PREG_UNMATCHED_AS_NULL;
-use const STDERR;
 
 /**
  * The syntax tree against PCRE itself, on the patterns of the PCRE2 test suite (see Fixtures/README.md):
@@ -99,7 +99,9 @@ final class PcreConformanceTest extends TestCase
     {
         $problems = [];
         $checked = 0;
-        // TEMP experiment: does the crash come from the JIT?
+        // the JIT of PCRE2 10.47 crashes PHP on some patterns of the suite, such as (a(?R(1)))*+b;
+        // the test is about the syntax, so it runs without the JIT
+        $jit = (string) ini_get('pcre.jit');
         ini_set('pcre.jit', '0');
 
         foreach (self::patterns() as [$pattern, $flags, $subjects]) {
@@ -109,7 +111,6 @@ final class PcreConformanceTest extends TestCase
                 }
 
                 try {
-                    fwrite(STDERR, 'TRACE ' . base64_encode($pattern) . ' ' . $flags . $extra . "\n");
                     $problem = $this->check($pattern, $flags . $extra, $subjects);
                 } catch (Throwable $exception) {
                     $problem = $exception::class . ': ' . $exception->getMessage();
@@ -126,6 +127,8 @@ final class PcreConformanceTest extends TestCase
                 }
             }
         }
+
+        ini_set('pcre.jit', $jit);
 
         $this->assertGreaterThan(5000, $checked);
         $this->assertSame([], array_slice($problems, 0, 20), count($problems) . ' problems with PCRE ' . PCRE_VERSION);

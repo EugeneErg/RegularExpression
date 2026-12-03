@@ -556,7 +556,8 @@ final class SyntaxTreeBuilder
             PcreGrammar::CODE_POINT => new Literal(self::code(hexdec($groups['digits'] ?? '0')), $this->utf),
             PcreGrammar::TYPE => new CharacterType($groups['type'] ?? ''),
             PcreGrammar::PROPERTY => new UnicodeProperty(
-                $groups['name'] ?? '',
+                // PCRE ignores spaces in a property name: \p{ L u } is \p{Lu}
+                str_replace([' ', "\t"], '', $groups['name'] ?? ''),
                 (($groups['letter'] ?? 'p') === 'P') !== isset($groups['negative']),
             ),
             PcreGrammar::POSIX => new PosixClass($groups['name'] ?? '', isset($groups['negative'])),
