@@ -99,6 +99,8 @@ final class PcreConformanceTest extends TestCase
     {
         $problems = [];
         $checked = 0;
+        // TEMP experiment: does the crash come from the JIT?
+        ini_set('pcre.jit', '0');
 
         foreach (self::patterns() as [$pattern, $flags, $subjects]) {
             foreach (['', 'x'] as $extra) {
