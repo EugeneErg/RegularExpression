@@ -153,6 +153,17 @@ $re->syntaxTree();    // Syntax\Nodes\Pattern, read once
 $re->normalize();     // the pattern written back from the tree: /(?<year>\d{4})-(\d\d)?/
 ```
 
+`explain()` reads the pattern out in plain English, one part per line:
+
+```php
+echo $re->explain();
+// - group 1 "year":
+//   - a digit — 4 times
+// - "-"
+// - optional group 2:
+//   - a digit — 2 times
+```
+
 The tree is made of immutable nodes (`Syntax\Nodes`): `Alternation` of `Sequence`s of `Literal`, `CharacterType`
 (`\d`, `.`, `\R` …), `UnicodeProperty`, `CharacterClass` (with `Range`, `PosixClass`), `Quantified`, `Group`
 (capturing with number and name, non-capturing with options, atomic, branch reset, lookarounds, script runs),

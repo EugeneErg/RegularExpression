@@ -7,6 +7,7 @@ namespace EugeneErg\RegularExpression;
 use EugeneErg\PegParser\Exceptions\ParseException;
 use EugeneErg\PegParser\Parser;
 use EugeneErg\RegularExpression\Generation\StringGenerator;
+use EugeneErg\RegularExpression\Syntax\Explainer;
 use EugeneErg\RegularExpression\Syntax\Nodes\Pattern;
 use EugeneErg\RegularExpression\Syntax\PcreGrammar;
 use EugeneErg\RegularExpression\Syntax\SyntaxTreeBuilder;
@@ -404,6 +405,23 @@ final class RegularExpression implements JsonSerializable, Stringable
     public function normalize(): self
     {
         return new self((string) $this->syntaxTree(), $this->modifiers, $this->openDelimiter);
+    }
+
+    /**
+     * The pattern in plain English, one part per line:
+     *
+     *     RegularExpression::fromPattern('/(?<year>\d{4})-(\d\d)?/')->explain();
+     *     // - group 1 "year":
+     *     //   - a digit, 4 times
+     *     // - "-"
+     *     // - optional group 2:
+     *     //   - a digit, 2 times
+     *
+     * @throws RegularExpressionException
+     */
+    public function explain(): string
+    {
+        return (new Explainer())->explain($this->syntaxTree(), $this->modifiers);
     }
 
     /**
