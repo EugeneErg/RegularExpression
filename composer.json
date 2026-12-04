@@ -1,6 +1,6 @@
 {
   "name": "eugene-erg/regular-expression",
-  "description": "PCRE patterns as objects: match, replace and split, and a syntax tree of a pattern (groups, lengths, round trip)",
+  "description": "Random strings from PCRE patterns for tests: matching ones, of a given length, and near misses; plus patterns as objects (match, replace, split with exceptions) and their syntax tree",
   "type": "library",
   "license": "MIT",
   "autoload": {
@@ -51,6 +51,10 @@
     "pcre",
     "preg",
     "parser",
-    "syntax-tree"
+    "syntax-tree",
+    "generator",
+    "reverse-regex",
+    "test-data",
+    "fuzzing"
   ]
 }

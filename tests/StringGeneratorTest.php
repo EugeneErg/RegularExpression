@@ -382,6 +382,15 @@ final class StringGeneratorTest extends TestCase
     }
 
     #[Test]
+    public function nonMatchingStringsOfABytePatternAreValidUtf8(): void
+    {
+        // no byte beyond ASCII is made up without the u modifier
+        foreach (RegularExpression::fromPattern('/[a-z]+é\\d/')->generateMany(50, matching: false, generator: self::generator()) as $string) {
+            $this->assertTrue(mb_check_encoding($string, 'UTF-8'), bin2hex($string));
+        }
+    }
+
+    #[Test]
     public function givesUpOnAPatternThatMatchesEverything(): void
     {
         $this->expectException(RegularExpressionException::class);

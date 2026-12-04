@@ -502,7 +502,8 @@ final class StringGenerator
      */
     private function split(string $string): array
     {
-        return $this->utf ? mb_str_split($string, 1, 'UTF-8') : str_split($string);
+        // a string of bytes that is valid UTF-8 is changed a character at a time, so it stays valid
+        return $this->utf || mb_check_encoding($string, 'UTF-8') ? mb_str_split($string, 1, 'UTF-8') : str_split($string);
     }
 
     /**
@@ -548,8 +549,9 @@ final class StringGenerator
     }
 
     /**
-     * A character written in the pattern, a printable ASCII or white space one, now and then one
-     * beyond ASCII.
+     * A character written in the pattern, a printable ASCII or white space one, in UTF mode now and
+     * then one beyond ASCII. Without UTF mode no byte beyond ASCII is made up: the string stays valid
+     * UTF-8 if the pattern is.
      */
     private function randomCharacter(): string
     {
@@ -559,7 +561,7 @@ final class StringGenerator
             return $this->alphabet[$this->randomizer->getInt(0, count($this->alphabet) - 1)];
         }
 
-        if ($kind === 9) {
+        if ($kind === 9 && $this->utf) {
             $more = self::moreCharacters($this->utf)[0];
 
             return $more[$this->randomizer->getInt(0, count($more) - 1)];
@@ -630,7 +632,10 @@ final class StringGenerator
         $this->captures = [];
         $this->calls = [];
         $this->pattern = $regex->syntaxTree()->body;
-        $this->alphabet = array_values(array_unique($this->split($regex->pattern)));
+        // the characters of the pattern, whole: é is one even without UTF mode
+        $this->alphabet = array_values(array_unique(
+            mb_check_encoding($regex->pattern, 'UTF-8') ? mb_str_split($regex->pattern, 1, 'UTF-8') : str_split($regex->pattern),
+        ));
         $this->groups = [];
         $this->names = [];
         $this->numbered = [];

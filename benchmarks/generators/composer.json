@@ -1,0 +1,10 @@
+{
+  "description": "Other string generators, for the comparison in README.md",
+  "minimum-stability": "RC",
+  "prefer-stable": true,
+  "require": {
+    "php-regex/regex-generator": "2.0.0-RC1",
+    "ilario-pierbattista/reverse-regex": "0.8.0",
+    "niklongstone/regex-reverse": "0.4.0"
+  }
+}

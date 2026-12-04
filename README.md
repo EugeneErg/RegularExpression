@@ -1,12 +1,90 @@
 # regular-expression
 
-PCRE patterns as objects: match, replace, filter and split with exceptions instead of `preg_*`'s silent
-`false` and `null`, and what a pattern consists of — its syntax tree, its groups, the lengths it can match —
-and random strings that match it, or not.
+Random strings from PCRE patterns, for tests: strings a pattern matches, of the length you ask for, and
+strings it does not match — near misses that find the bugs in validation. It reads the whole PCRE2 syntax
+PHP uses (lookarounds, backreferences, recursion, conditionals, verbs) and finds a string for every
+pattern of the PCRE2 test suite that has one. Around it, patterns as objects: matching, replacing and
+splitting with exceptions instead of `preg_*`'s silent `false` and `null`, and the syntax tree of a pattern.
+
+**Documentation:** https://eugeneerg.github.io/regular-expression-docs/ — guides, recipes and a comparison
+with composer/pcre, spatie/regex, T-Regx, PHPRegex and ReverseRegex.
 
 ```bash
 composer require eugene-erg/regular-expression
 ```
+
+```php
+use EugeneErg\RegularExpression\RegularExpression;
+
+$username = RegularExpression::fromPattern('/[a-z][a-z0-9_]{2,15}/');
+
+$username->generate();                            // e.g. "efehgezbxr5615ph"
+$username->generate(minLength: 3, maxLength: 3);  // e.g. "efe"
+$username->generateMany(5, matching: false);      // e.g. ["_f2", "]1K", "hm07eJtajfl", …]: none is a username as a whole
+$username->matches('bob_42');                     // true
+```
+
+## Generating strings
+
+```php
+use EugeneErg\RegularExpression\Generation\StringGenerator;
+use EugeneErg\RegularExpression\RegularExpression;
+
+RegularExpression::fromPattern('/[A-Z]\d{2,4}-(?<w>[a-z]+)=\k<w>/')->generate();   // "K738-qix=qix"
+
+$generator = new StringGenerator(
+    maxRepetition: 3,                                        // a+ gives 1 to 4 letters
+    randomizer: new Random\Randomizer(new Random\Engine\Mt19937(42)),   // the same strings every run
+);
+RegularExpression::fromPattern('/\p{Cyrillic}+/u')->generate(generator: $generator);
+```
+
+A string the whole pattern matches: the tree is walked with random choices (a branch, a repeat count, a
+character of a class), backreferences repeat what their group made, subroutine calls and recursion make the
+group again, conditionals follow their condition. Characters come from printable ASCII first, then from the
+rest of Latin-1 or Unicode when a class (`\p{Linear_B}`, `[^\x00-\x7f]`) allows none of those.
+
+Lookarounds, `\b`, `^` and `$` are checked where they stand, and a sequence that breaks one is made again;
+a positive lookbehind may also write its text over the end of what came before it, so `(?>.*)(?<=abcd)` or
+`([ab])...(?<=\1)z` is met at once. A branch with an end anchor that more text must follow (`(\s|$)` before
+`\w+`) is not taken. `(*ACCEPT)` ends the subroutine call or the match it is in. Every string is matched
+against the whole pattern before it is returned. A pattern no string matches as a whole (`a^b`, `(?<=a)b`,
+endless recursion) throws `RegularExpressionException` after `attempts` tries, and one longer than
+`maxLength` at once. On the PCRE2 test suite, a string is found for every one of the 1 378 patterns that some
+subject of the suite matches as a whole.
+
+### Length, several strings, strings that do not match
+
+```php
+$email = RegularExpression::fromPattern('/[a-z]+@[a-z]+\.com/');
+
+$email->generate(minLength: 12, maxLength: 12);              // "luhcy@pz.com"
+$email->generateMany(5);                                     // five different addresses
+$email->generateNonMatching();                               // "n\"bd@tjtr.ofm": an address, a little broken
+$email->generateMany(5, minLength: 10, matching: false);     // five different non-addresses of 10 or more characters
+```
+
+Lengths are in characters: code points in UTF mode, bytes otherwise. With a length the walk aims at it: a length
+is picked between the bounds, and branches and repeat counts are picked so the parts add up to it. Subroutine
+calls and backreferences count with the lengths of their groups, so `/(..)\1/` is known to make only 4
+characters and asking it for 3 throws at once. On the PCRE2 test suite, every length a pattern was seen to make
+was hit.
+
+A non-matching string is most often a matching one with a character taken out, put in, changed or moved —
+a near miss, the kind that finds bugs in validation — and sometimes a random one, made from characters of the
+pattern and printable ASCII. A pattern that matches every string (`/.*/s`) throws after `attempts` tries.
+
+`generateMany()` returns different strings; when `attempts` strings in a row repeat ones already found
+(`/a|b/` has only two), it throws and says how many it found.
+
+### Checked against PCRE
+
+`PcreConformanceTest` reads the 3 000+ patterns of the PCRE2 test suite (see `tests/Fixtures`) as normal and as
+extended patterns, and checks every one the installed PCRE compiles against PCRE itself: the groups are
+PCRE's; the pattern written back compiles, reads back to itself and matches each of the suite's 6 600
+subjects exactly as the original; every match is within the computed lengths.
+
+The grammar is a PEG grammar of [eugene-erg/peg-parser](https://github.com/EugeneErg/peg-parser).
 
 ## Matching and replacing
 
@@ -75,68 +153,6 @@ callouts, start-of-pattern options, comments, and the `x`/`xx` modes — also sw
   `\K` and `(*ACCEPT)` are not taken into account.
 - `{,3}` and spaces inside braces are quantifiers since PCRE2 10.43 and text before: the installed version
   decides, or pass one: `syntaxTree('10.43')`.
-
-## Generating strings
-
-```php
-use EugeneErg\RegularExpression\Generation\StringGenerator;
-use EugeneErg\RegularExpression\RegularExpression;
-
-RegularExpression::fromPattern('/[A-Z]\d{2,4}-(?<w>[a-z]+)=\k<w>/')->generate();   // "K738-qix=qix"
-
-$generator = new StringGenerator(
-    maxRepetition: 3,                                        // a+ gives 1 to 4 letters
-    randomizer: new Random\Randomizer(new Random\Engine\Mt19937(42)),   // the same strings every run
-);
-RegularExpression::fromPattern('/\p{Cyrillic}+/u')->generate(generator: $generator);
-```
-
-A string the whole pattern matches: the tree is walked with random choices (a branch, a repeat count, a
-character of a class), backreferences repeat what their group made, subroutine calls and recursion make the
-group again, conditionals follow their condition. Characters come from printable ASCII first, then from the
-rest of Latin-1 or Unicode when a class (`\p{Linear_B}`, `[^\x00-\x7f]`) allows none of those.
-
-Lookarounds, `\b`, `^` and `$` are checked where they stand, and a sequence that breaks one is made again;
-a positive lookbehind may also write its text over the end of what came before it, so `(?>.*)(?<=abcd)` or
-`([ab])...(?<=\1)z` is met at once. A branch with an end anchor that more text must follow (`(\s|$)` before
-`\w+`) is not taken. `(*ACCEPT)` ends the subroutine call or the match it is in. Every string is matched
-against the whole pattern before it is returned. A pattern no string matches as a whole (`a^b`, `(?<=a)b`,
-endless recursion) throws `RegularExpressionException` after `attempts` tries, and one longer than
-`maxLength` at once. On the PCRE2 test suite, a string is found for every one of the 1 378 patterns that some
-subject of the suite matches as a whole.
-
-### Length, several strings, strings that do not match
-
-```php
-$email = RegularExpression::fromPattern('/[a-z]+@[a-z]+\.com/');
-
-$email->generate(minLength: 12, maxLength: 12);              // "luhcy@pz.com"
-$email->generateMany(5);                                     // five different addresses
-$email->generateNonMatching();                               // "n\"bd@tjtr.ofm": an address, a little broken
-$email->generateMany(5, minLength: 10, matching: false);     // five different non-addresses of 10 or more characters
-```
-
-Lengths are in characters: code points in UTF mode, bytes otherwise. With a length the walk aims at it: a length
-is picked between the bounds, and branches and repeat counts are picked so the parts add up to it. Subroutine
-calls and backreferences count with the lengths of their groups, so `/(..)\1/` is known to make only 4
-characters and asking it for 3 throws at once. On the PCRE2 test suite, every length a pattern was seen to make
-was hit.
-
-A non-matching string is most often a matching one with a character taken out, put in, changed or moved —
-a near miss, the kind that finds bugs in validation — and sometimes a random one, made from characters of the
-pattern and printable ASCII. A pattern that matches every string (`/.*/s`) throws after `attempts` tries.
-
-`generateMany()` returns different strings; when `attempts` strings in a row repeat ones already found
-(`/a|b/` has only two), it throws and says how many it found.
-
-### Checked against PCRE
-
-`PcreConformanceTest` reads the 3 000+ patterns of the PCRE2 test suite (see `tests/Fixtures`) as normal and as
-extended patterns, and checks every one the installed PCRE compiles against PCRE itself: the groups are
-PCRE's; the pattern written back compiles, reads back to itself and matches each of the suite's 6 600
-subjects exactly as the original; every match is within the computed lengths.
-
-The grammar is a PEG grammar of [eugene-erg/peg-parser](https://github.com/EugeneErg/peg-parser).
 
 ## Upgrading from 1.x
 

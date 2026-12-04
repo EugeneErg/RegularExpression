@@ -1,0 +1,4 @@
+/vendor/
+/composer.lock
+/feasible.txt
+/result-*.txt
