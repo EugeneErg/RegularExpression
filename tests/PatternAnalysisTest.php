@@ -17,8 +17,10 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
+use function is_string;
 use function ord;
 
+use const JSON_THROW_ON_ERROR;
 use const PCRE_VERSION;
 
 /**
@@ -247,5 +249,98 @@ final class PatternAnalysisTest extends TestCase
     {
         $this->assertCount(1, RegularExpression::fromPattern('//')->syntaxTree()->body->branches);
         $this->assertSame(0, RegularExpression::fromPattern('//')->maxLength());
+    }
+
+    #[Test]
+    #[DataProvider('provideExplainsAPatternCases')]
+    public function explainsAPattern(string $pattern, string $explanation): void
+    {
+        $this->assertSame($explanation, RegularExpression::fromPattern($pattern)->explain());
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function provideExplainsAPatternCases(): iterable
+    {
+        yield 'groups and repeats' => ['/(?<year>\\d{4})-(\\d\\d)?/', <<<'EOD'
+            - group 1 "year":
+              - a digit — 4 times
+            - "-"
+            - optional group 2:
+              - a digit — 2 times
+            EOD];
+
+        yield 'classes and anchors' => ['/^[a-z][a-z0-9_]{2,15}$/i', <<<'EOD'
+            - the start of the string
+            - a character from "a"–"z"
+            - a character from "a"–"z", "0"–"9" or "_" — 2 to 15 times
+            - the end of the string, or before a line break at its end
+            EOD];
+
+        yield 'alternatives' => ['/cat|dog food|(?:x)/', <<<'EOD'
+            - one of:
+              - "cat"
+              - "dog food"
+              - "x"
+            EOD];
+
+        yield 'lookarounds' => ['/(?<=\\$)\\d+(?![\\d.])/', <<<'EOD'
+            - preceded by:
+              - "$"
+            - a digit — one or more times
+            - not followed by:
+              - a character from a digit or "."
+            EOD];
+
+        yield 'modes' => ['/^.(?s).$/m', <<<'EOD'
+            - the start of a line
+            - any character except a line break
+            - from here on: dot matches line breaks
+            - any character
+            - the end of a line
+            EOD];
+
+        yield 'recursion and conditions' => ['/(a)?(?(1)\\((?R)?\\)|\\p{Lu}\\p{Cyrillic})/u', <<<'EOD'
+            - optional group 1:
+              - "a"
+            - if group 1 has matched, then:
+              - "("
+              - the whole pattern again (recursion) — optional
+              - ")"
+            - else:
+              - an uppercase letter
+              - a character of the Cyrillic script
+            EOD];
+
+        yield 'quantifier modes' => ['/x{2,}?y*+z{3}/', <<<'EOD'
+            - "x" — 2 or more times, as few as possible
+            - "y" — any number of times, as many as possible, never given back
+            - "z" — 3 times
+            EOD];
+    }
+
+    #[Test]
+    public function explainsEveryPatternOfThePcreTestSuite(): void
+    {
+        $count = 0;
+
+        $lines = file(__DIR__ . '/Fixtures/pcre2-testdata.jsonl');
+
+        foreach ($lines === false ? [] : $lines as $line) {
+            /** @var array{pattern: array{t?: string, b?: string}, flags: string} $data */
+            $data = json_decode($line, true, flags: JSON_THROW_ON_ERROR);
+            $pattern = $data['pattern']['t'] ?? base64_decode($data['pattern']['b'] ?? '', true);
+
+            if (!is_string($pattern) || @preg_match("\x01" . $pattern . "\x01" . $data['flags'], '') === false) {
+                continue;
+            }
+
+            $explanation = (new RegularExpression($pattern, $data['flags'], "\x01"))->explain();
+            $this->assertMatchesRegularExpression('/^(?:(?: {2})*- .*\\n?)*$/u', $explanation, $pattern);
+            ++$count;
+        }
+
+        $this->assertGreaterThan(3000, $count);
     }
 }
