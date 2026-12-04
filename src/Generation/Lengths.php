@@ -8,6 +8,7 @@ use EugeneErg\RegularExpression\Syntax\Nodes\Alternation;
 use EugeneErg\RegularExpression\Syntax\Nodes\Backreference;
 use EugeneErg\RegularExpression\Syntax\Nodes\Conditional;
 use EugeneErg\RegularExpression\Syntax\Nodes\Group;
+use EugeneErg\RegularExpression\Syntax\Nodes\Pattern;
 use EugeneErg\RegularExpression\Syntax\Nodes\Quantified;
 use EugeneErg\RegularExpression\Syntax\Nodes\Sequence;
 use EugeneErg\RegularExpression\Syntax\Nodes\Subroutine;
@@ -123,6 +124,43 @@ final class Lengths
         }
 
         $this->minimums = new WeakMap();
+    }
+
+    /**
+     * The lengths of the parts of a pattern, its groups found in it.
+     */
+    public static function of(Pattern $pattern): self
+    {
+        $groups = [];
+        $names = [];
+        $numbered = [];
+        $collect = static function (SyntaxNode $node) use (&$collect, &$groups, &$names, &$numbered): void {
+            if ($node instanceof Group && $node->number !== null) {
+                $groups[$node->number] ??= $node;
+                $numbered[$node->number][] = $node;
+
+                if ($node->name !== null) {
+                    $groups[$node->name] ??= $node;
+                    $names[$node->name][] = $node->number;
+                }
+            }
+
+            $children = match (true) {
+                $node instanceof Alternation => $node->branches,
+                $node instanceof Sequence => $node->items,
+                $node instanceof Quantified => [$node->node],
+                $node instanceof Group => [$node->body],
+                $node instanceof Conditional => $node->condition instanceof Group ? [$node->condition, $node->body] : [$node->body],
+                default => [],
+            };
+
+            foreach ($children as $child) {
+                $collect($child);
+            }
+        };
+        $collect($pattern->body);
+
+        return new self($pattern->body, $groups, $names, $numbered);
     }
 
     private static function hasAccept(SyntaxNode $node): bool
