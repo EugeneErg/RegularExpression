@@ -183,6 +183,42 @@ runs them, with JIT off and the default backtrack limit. A repeat is reported on
 its own optimisations (a required character missing, auto-possessification) never raise a false alarm.
 An empty list is not a proof of safety; the search stops after `findReDoS(seconds: 5.0)`.
 
+## Linting and optimizing
+
+`lint()` finds the parts of a pattern that are most likely mistakes, and those that can be written plainer:
+
+```php
+foreach (RegularExpression::fromPattern('/^(?:jpe?g|png|gif)$|[A-z]+\.[jpg|png]/')->lint() as $finding) {
+    echo "$finding->severity $finding->rule: $finding->message ($finding->part → $finding->fix)\n";
+}
+// warning class.suspiciousRange: the range A-z takes the punctuation between letters and digits too (A-z → A-Za-z)
+// warning class.alternation: | in a class is a character like any other: … ([jpg|png] → (?:jpg|png))
+```
+
+- **Errors**: a character of several bytes in a class or repeated, without `u` — `[é]`, `é+`.
+- **Likely mistakes**: anchors that bind one branch (`^a|b|c$`), ranges across punctuation (`[A-z]`), words in a
+  class (`[jpg|png]`), parts that never match (`a^b`, `\1` before group 1), a lazy repeat ending the pattern,
+  a repeat of what can match nothing, a branch written twice, `{0}`, ReDoS.
+- **Simplifications** (`info`): `[0-9]` → `\d`, `\d\d\d\d` → `\d{4}`, `(?:a|b)` → `[ab]`, `(?:ab)c` → `abc`,
+  members a class has twice, `{1}`, a class of one member, modifiers that change nothing, a repeated group
+  that keeps only its last repetition.
+
+A rule says something only when it is sure. Tested on the PCRE2 test suite and on 671 patterns from real code:
+each part said never to match changes nothing when made `(*FAIL)`, and each simplification matches the same.
+
+`optimize()` makes the simplifications:
+
+```php
+$o = RegularExpression::fromPattern('/(?:[0-9][0-9][0-9][0-9])-(?:a|b)/i')->optimize();
+$o->optimized;   // /\d{4}-[ab]/i
+$o->changes;     // ['[0-9] becomes \d', '\d\d\d\d becomes \d{4}', …]
+```
+
+Every rewrite keeps what the pattern matches, groups and offsets included; PCRE checks it on strings made
+from both patterns and their near misses, and rewrites it disagrees with are dropped. It is a check, not a
+proof. The PHPStan extension reports the errors and likely mistakes of constant patterns; the
+simplifications with `parameters: regularExpression: {lintSimplifications: true}`, none with `lint: false`.
+
 ## PCRE versions
 
 PHP uses the PCRE2 it was built with: 10.42 in PHP 8.3, newer in PHP 8.4, the system's one in many

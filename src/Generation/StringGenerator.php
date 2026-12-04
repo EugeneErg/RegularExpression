@@ -439,7 +439,8 @@ final class StringGenerator
 
         $whole = $this->wholeMatch($regex);
         $lowest = $minLength ?? 0;
-        $highest = $maxLength ?? max($lowest, ($regex->maxLength() ?? $regex->minLength() + $this->maxRepetition) + 2);
+        // never longer than the generator makes: (a{1000}){1000} would ask for a million characters
+        $highest = $maxLength ?? max($lowest, min($this->maxLength, ($regex->maxLength() ?? $regex->minLength() + $this->maxRepetition) + 2));
         $this->start($regex);
 
         for ($attempt = 0; $attempt < $this->attempts; ++$attempt) {
