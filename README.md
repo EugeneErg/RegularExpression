@@ -270,7 +270,7 @@ $request->validate(['email' => 'required|regex:/^[jpg|png]$/D']);
 // error: Laravel validation rule regex /^[jpg: Laravel splits the rules of a field at every |; … write the rules as an array.
 #[Assert\Regex('/^(/')]
 // error: Symfony Regex constraint /^(/: invalid regular expression: … missing closing parenthesis at offset 2.
-#[Route('/user/{id}', requirements: ['id' => 'a\bb'])]
+#[Route('/user/{x}', requirements: ['x' => 'a\bb'])]
 // error: Symfony route requirement for {x} a\bb: \b between a and b is never true: this never matches, at \b.
 ```
 
