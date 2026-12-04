@@ -53,6 +53,21 @@ endless recursion) throws `RegularExpressionException` after `attempts` tries, a
 `maxLength` at once. On the PCRE2 test suite, a string is found for every one of the 1 378 patterns that some
 subject of the suite matches as a whole.
 
+### With Faker
+
+```php
+use EugeneErg\RegularExpression\Faker\RegularExpressionProvider;
+
+$faker->addProvider(new RegularExpressionProvider($faker));
+
+$faker->regex('/(?<w>[a-z]+)=\k<w>/');           // what regexify() cannot do
+$faker->regex('/\w+/', minLength: 12, maxLength: 12);
+$faker->regexNot('/[A-Z]{3}-\d{4}/');            // a near miss
+$faker->unique()->regex('/[a-z]{3}/');
+```
+
+`$faker->seed()` makes the strings repeat. `fakerphp/faker` is not a dependency: install it yourself.
+
 ### Length, several strings, strings that do not match
 
 ```php
