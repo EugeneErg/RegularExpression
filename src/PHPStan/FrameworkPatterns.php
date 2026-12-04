@@ -63,7 +63,9 @@ final class FrameworkPatterns
      */
     private static function laravelRoute(MethodCall $call, Scope $scope): array
     {
-        if (!$call->name instanceof Identifier || !in_array($call->name->toLowerString(), ['where', 'pattern', 'patterns'], true)) {
+        $method = $call->name;
+
+        if (!$method instanceof Identifier || !in_array($method->toLowerString(), ['where', 'pattern', 'patterns'], true)) {
             return [];
         }
 
@@ -71,7 +73,7 @@ final class FrameworkPatterns
 
         foreach ($classes as $class) {
             if (in_array($class, self::LARAVEL_ROUTES, true)) {
-                return self::requirements($call->getArgs(), $scope, sprintf('Laravel route %s()', $call->name->toString()));
+                return self::requirements($call->getArgs(), $scope, sprintf('Laravel route %s()', $method->toString()));
             }
         }
 
@@ -85,12 +87,14 @@ final class FrameworkPatterns
      */
     private static function laravelFacade(StaticCall $call, Scope $scope): array
     {
-        if (!$call->class instanceof Name || !$call->name instanceof Identifier || $scope->resolveName($call->class) !== self::LARAVEL_FACADE
-            || !in_array($call->name->toLowerString(), ['pattern', 'patterns'], true)) {
+        $method = $call->name;
+
+        if (!$call->class instanceof Name || !$method instanceof Identifier || $scope->resolveName($call->class) !== self::LARAVEL_FACADE
+            || !in_array($method->toLowerString(), ['pattern', 'patterns'], true)) {
             return [];
         }
 
-        return self::requirements($call->getArgs(), $scope, sprintf('Laravel Route::%s()', $call->name->toString()));
+        return self::requirements($call->getArgs(), $scope, sprintf('Laravel Route::%s()', $method->toString()));
     }
 
     /**
