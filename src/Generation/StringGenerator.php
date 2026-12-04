@@ -28,6 +28,7 @@ use WeakMap;
 use function count;
 use function in_array;
 use function is_int;
+use function is_string;
 use function strlen;
 
 use const PCRE_VERSION;
@@ -110,6 +111,16 @@ final class StringGenerator
      * the text the last positive lookbehind made.
      */
     private string $behind = '';
+
+    /**
+     * the text the last scan substring made: the scanned group must start with it.
+     */
+    private string $scanned = '';
+
+    /**
+     * @var array<int|string, int> where each captured text starts, in bytes
+     */
+    private array $offsets = [];
 
     /**
      * how deep in sequences the walk is.
@@ -619,6 +630,8 @@ final class StringGenerator
         $this->before = '';
         $this->following = 0;
         $this->behind = '';
+        $this->scanned = '';
+        $this->offsets = [];
         $this->depth = 0;
         $this->steps = 0;
         $this->captures = [];
@@ -651,7 +664,7 @@ final class StringGenerator
             $node instanceof Quantified => $this->quantified($node, $aim),
             $node instanceof Group => $this->group($node, $aim),
             $node instanceof Backreference => $this->captures[$this->captured($node->group)] ?? throw new Unsatisfiable(),
-            $node instanceof Subroutine => $this->call($node->group, $aim),
+            $node instanceof Subroutine => $this->call($node->group, $aim, $node->returns),
             $node instanceof Conditional => $this->conditional($node, $aim),
             $node instanceof Verb => match ($node->name) {
                 'FAIL', 'F' => throw new Unsatisfiable(),
@@ -806,6 +819,10 @@ final class StringGenerator
                         $result = $this->plant($outer, $result);
                     }
 
+                    if ($item instanceof Group && $item->kind === Group::SCAN_SUBSTRING) {
+                        $result = $this->scan($outer, $result, $item->groups);
+                    }
+
                     $made = $aim === null ? 0 : $this->length($result);
                 }
 
@@ -825,6 +842,49 @@ final class StringGenerator
             $this->before = $outer;
             $this->following = $following;
         }
+    }
+
+    /**
+     * Half the time, makes the group a scan substring looks at start with what the scan made, when
+     * the group's text is in this sequence's text: ([a-z]++)(#+)(*scs:(1)ab.) gets "abx…#".
+     *
+     * @param list<int|string> $groups
+     */
+    private function scan(string $outer, string $result, array $groups): string
+    {
+        $scanned = $this->scanned;
+
+        foreach ($groups as $group) {
+            $key = $this->captured($group);
+            $text = $this->captures[$key] ?? null;
+            $start = $this->offsets[$key] ?? null;
+
+            if ($text === null || $start === null) {
+                continue;
+            }
+
+            $whole = $outer . $result;
+
+            if (str_starts_with($text, $scanned) || $start < strlen($outer) || $start + strlen($text) > strlen($whole)
+                || $this->randomizer->getInt(0, 1) === 0) {
+                return $result;
+            }
+
+            $rest = $this->length($text) - $this->length($scanned);
+            $tail = $rest <= 0 ? '' : ($this->utf ? mb_substr($text, -$rest, null, 'UTF-8') : substr($text, -$rest));
+            $replaced = $scanned . $tail;
+            $whole = substr($whole, 0, $start) . $replaced . substr($whole, $start + strlen($text));
+            $this->captures[$key] = $replaced;
+            $name = is_int($key) ? ($this->groups[$key] ?? null)?->name : null;
+
+            if ($name !== null) {
+                $this->captures[$name] = $replaced;
+            }
+
+            return substr($whole, strlen($outer));
+        }
+
+        return $result;
     }
 
     /**
@@ -897,10 +957,12 @@ final class StringGenerator
         $result = '';
         $made = 0;
         $following = $this->following;
+        $before = $this->before;
 
         try {
             for ($i = 0; $i < $times; ++$i) {
                 $left = $times - $i - 1;
+                $this->before = $before . $result;
                 $this->following = min(Lengths::IMPOSSIBLE, $following + $left * $min);
 
                 try {
@@ -923,6 +985,7 @@ final class StringGenerator
             }
         } finally {
             $this->following = $following;
+            $this->before = $before;
         }
 
         return $result;
@@ -968,8 +1031,24 @@ final class StringGenerator
                 }
             }
 
+            if ($group->kind === Group::SCAN_SUBSTRING) {
+                // made like a lookahead; the sequence then makes the scanned group start with it
+                $following = $this->following;
+                $this->following = 0;
+
+                try {
+                    $this->scanned = $this->node($group->body);
+                } catch (Accepted $accepted) {
+                    $this->scanned = $accepted->text;
+                } finally {
+                    $this->following = $following;
+                }
+            }
+
             return '';
         }
+
+        $start = strlen($this->before);
 
         $options = [$this->caseless, $this->dotAll, $this->multiline];
 
@@ -981,26 +1060,25 @@ final class StringGenerator
             $result = $this->node($group->body, $aim);
         } catch (Accepted $accepted) {
             // the groups open at (*ACCEPT) capture what they made
-            $this->capture($group, $accepted->text);
+            $this->capture($group, $accepted->text, $start);
 
             throw $accepted;
         } finally {
             [$this->caseless, $this->dotAll, $this->multiline] = $options;
         }
 
-        $this->capture($group, $result);
+        $this->capture($group, $result, $start);
 
         return $result;
     }
 
-    private function capture(Group $group, string $text): void
+    private function capture(Group $group, string $text, int $start): void
     {
-        if ($group->number !== null) {
-            $this->captures[$group->number] = $text;
-        }
-
-        if ($group->name !== null) {
-            $this->captures[$group->name] = $text;
+        foreach ([$group->number, $group->name] as $key) {
+            if ($key !== null) {
+                $this->captures[$key] = $text;
+                $this->offsets[$key] = $start;
+            }
         }
     }
 
@@ -1008,7 +1086,10 @@ final class StringGenerator
      * @throws Accepted (*ACCEPT) was reached
      * @throws Unsatisfiable
      */
-    private function call(int|string $target, int|null $aim): string
+    /**
+     * @param list<int|string> $returns the groups whose values the call gives back (?1(2,3))
+     */
+    private function call(int|string $target, int|null $aim, array $returns = []): string
     {
         if (count($this->calls) >= self::DEPTH) {
             throw new Unsatisfiable();
@@ -1032,7 +1113,17 @@ final class StringGenerator
             return $accepted->text;
         } finally {
             array_pop($this->calls);
+            $inner = $this->captures;
             $this->captures = $captures;
+
+            foreach ($returns as $returned) {
+                foreach ([$returned, ...(is_string($returned) ? $this->names[$returned] ?? [] : [])] as $key) {
+                    if (isset($inner[$key])) {
+                        $this->captures[$key] = $inner[$key];
+                    }
+                }
+            }
+
             [$this->caseless, $this->dotAll, $this->multiline] = $options;
         }
     }
