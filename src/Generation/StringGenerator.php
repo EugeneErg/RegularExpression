@@ -28,6 +28,7 @@ use WeakMap;
 use function count;
 use function in_array;
 use function is_int;
+use function is_string;
 use function strlen;
 
 use const PCRE_VERSION;
@@ -99,6 +100,27 @@ final class StringGenerator
      * the text made before the part being made.
      */
     private string $before = '';
+
+    /**
+     * the fewest characters still to be made after the part being made: an end anchor cannot be
+     * followed by more than a newline.
+     */
+    private int $following = 0;
+
+    /**
+     * the text the last positive lookbehind made.
+     */
+    private string $behind = '';
+
+    /**
+     * the text the last scan substring made: the scanned group must start with it.
+     */
+    private string $scanned = '';
+
+    /**
+     * @var array<int|string, int> where each captured text starts, in bytes
+     */
+    private array $offsets = [];
 
     /**
      * how deep in sequences the walk is.
@@ -315,6 +337,9 @@ final class StringGenerator
                 $result = $this->node($information->tree->body, $aim ? $this->randomizer->getInt($lowest, $highest) : null);
             } catch (Unsatisfiable) {
                 continue;
+            } catch (Accepted $accepted) {
+                // (*ACCEPT) outside a call ends the match
+                $result = $accepted->text;
             }
 
             if ($this->fits($result, $minLength, $maxLength) && preg_match($whole, $result) === 1) {
@@ -502,6 +527,8 @@ final class StringGenerator
                 $result = $this->node($information->tree->body);
             } catch (Unsatisfiable) {
                 continue;
+            } catch (Accepted $accepted) {
+                $result = $accepted->text;
             }
 
             if (preg_match($whole, $result) === 1) {
@@ -601,6 +628,10 @@ final class StringGenerator
         $this->dotAll = ($modifiers&RegularExpression::PCRE_DOTALL) !== 0;
         $this->multiline = ($modifiers&RegularExpression::PCRE_MULTILINE) !== 0;
         $this->before = '';
+        $this->following = 0;
+        $this->behind = '';
+        $this->scanned = '';
+        $this->offsets = [];
         $this->depth = 0;
         $this->steps = 0;
         $this->captures = [];
@@ -617,6 +648,7 @@ final class StringGenerator
     /**
      * @param int|null $aim the length to make, in characters; null for any
      *
+     * @throws Accepted (*ACCEPT) was reached
      * @throws Unsatisfiable
      */
     private function node(SyntaxNode $node, int|null $aim = null): string
@@ -632,9 +664,13 @@ final class StringGenerator
             $node instanceof Quantified => $this->quantified($node, $aim),
             $node instanceof Group => $this->group($node, $aim),
             $node instanceof Backreference => $this->captures[$this->captured($node->group)] ?? throw new Unsatisfiable(),
-            $node instanceof Subroutine => $this->call($node->group, $aim),
+            $node instanceof Subroutine => $this->call($node->group, $aim, $node->returns),
             $node instanceof Conditional => $this->conditional($node, $aim),
-            $node instanceof Verb => $node->name === 'FAIL' || $node->name === 'F' ? throw new Unsatisfiable() : '',
+            $node instanceof Verb => match ($node->name) {
+                'FAIL', 'F' => throw new Unsatisfiable(),
+                'ACCEPT' => throw new Accepted(),
+                default => '',
+            },
             $node instanceof OptionSetting => $this->setOptions($node->on, $node->off, $node->reset),
             $node instanceof Assertion, $node instanceof Callout => '',
             // classes, types, properties, the dot: one character
@@ -643,11 +679,15 @@ final class StringGenerator
     }
 
     /**
+     * @throws Accepted (*ACCEPT) was reached
      * @throws Unsatisfiable
      */
     private function alternation(Alternation $alternation, int|null $aim): string
     {
         $branches = $alternation->branches;
+        // a branch with an end anchor that more text must follow can never match: (\s|$)x
+        $open = array_values(array_filter($branches, fn (Sequence $branch): bool => !$this->ended($branch)));
+        $branches = $open === [] ? $branches : $open;
 
         if ($aim !== null) {
             // the branches that can have the length, if any
@@ -659,6 +699,41 @@ final class StringGenerator
         }
 
         return $this->node($branches[$this->randomizer->getInt(0, count($branches) - 1)], $aim);
+    }
+
+    /**
+     * Whether an end anchor of the branch (\z, \Z, $ outside multiline mode) is surely followed by
+     * more than a line break (two characters, for \r\n): by the rest of the branch and what follows.
+     */
+    private function ended(Sequence $branch): bool
+    {
+        $after = $this->following;
+
+        for ($i = count($branch->items) - 1; $i >= 0; --$i) {
+            $item = $branch->items[$i];
+
+            if ($item instanceof OptionSetting) {
+                // (?m) changes what $ means: not judged
+                return false;
+            }
+
+            if ($item instanceof Assertion) {
+                $limit = match ($item->text) {
+                    '\\z' => 0,
+                    '\\Z' => 2,
+                    '$' => $this->multiline ? null : 2,
+                    default => null,
+                };
+
+                if ($limit !== null && $after > $limit) {
+                    return true;
+                }
+            }
+
+            $after = min(Lengths::IMPOSSIBLE, $after + $this->partLengths()->min($item));
+        }
+
+        return false;
     }
 
     /**
@@ -686,11 +761,13 @@ final class StringGenerator
      * inside a group only those that look back (lookbehinds, ^, \A), since what follows the group
      * is not made yet.
      *
+     * @throws Accepted (*ACCEPT) was reached
      * @throws Unsatisfiable
      */
     private function sequence(Sequence $sequence, int|null $aim): string
     {
         $outer = $this->before;
+        $following = $this->following;
         $top = $this->depth === 0 && $this->calls === [];
         $captures = $this->captures;
         $options = [$this->caseless, $this->dotAll, $this->multiline];
@@ -723,12 +800,30 @@ final class StringGenerator
                     }
 
                     $this->before = $outer . $result;
-                    $part = $this->node(
-                        $item,
-                        $aim === null ? null : $this->share($aim - $made, $this->partLengths()->min($item), $this->partLengths()->max($item), $restMin[$i], $restMax[$i]),
-                    );
+                    $this->following = min(Lengths::IMPOSSIBLE, $following + $restMin[$i]);
+
+                    try {
+                        $part = $this->node(
+                            $item,
+                            $aim === null ? null : $this->share($aim - $made, $this->partLengths()->min($item), $this->partLengths()->max($item), $restMin[$i], $restMax[$i]),
+                        );
+                    } catch (Accepted $accepted) {
+                        $accepted->text = $result . $accepted->text;
+
+                        throw $accepted;
+                    }
+
                     $result .= $part;
-                    $made += $aim === null ? 0 : $this->length($part);
+
+                    if ($item instanceof Group && in_array($item->kind, [Group::LOOKBEHIND, Group::NON_ATOMIC_LOOKBEHIND], true)) {
+                        $result = $this->plant($outer, $result);
+                    }
+
+                    if ($item instanceof Group && $item->kind === Group::SCAN_SUBSTRING) {
+                        $result = $this->scan($outer, $result, $item->groups);
+                    }
+
+                    $made = $aim === null ? 0 : $this->length($result);
                 }
 
                 if ($this->holds($outer . $result, $checks)) {
@@ -745,7 +840,68 @@ final class StringGenerator
         } finally {
             --$this->depth;
             $this->before = $outer;
+            $this->following = $following;
         }
+    }
+
+    /**
+     * Half the time, makes the group a scan substring looks at start with what the scan made, when
+     * the group's text is in this sequence's text: ([a-z]++)(#+)(*scs:(1)ab.) gets "abx…#".
+     *
+     * @param list<int|string> $groups
+     */
+    private function scan(string $outer, string $result, array $groups): string
+    {
+        $scanned = $this->scanned;
+
+        foreach ($groups as $group) {
+            $key = $this->captured($group);
+            $text = $this->captures[$key] ?? null;
+            $start = $this->offsets[$key] ?? null;
+
+            if ($text === null || $start === null) {
+                continue;
+            }
+
+            $whole = $outer . $result;
+
+            if (str_starts_with($text, $scanned) || $start < strlen($outer) || $start + strlen($text) > strlen($whole)
+                || $this->randomizer->getInt(0, 1) === 0) {
+                return $result;
+            }
+
+            $rest = $this->length($text) - $this->length($scanned);
+            $tail = $rest <= 0 ? '' : ($this->utf ? mb_substr($text, -$rest, null, 'UTF-8') : substr($text, -$rest));
+            $replaced = $scanned . $tail;
+            $whole = substr($whole, 0, $start) . $replaced . substr($whole, $start + strlen($text));
+            $this->captures[$key] = $replaced;
+            $name = is_int($key) ? ($this->groups[$key] ?? null)?->name : null;
+
+            if ($name !== null) {
+                $this->captures[$name] = $replaced;
+            }
+
+            return substr($whole, strlen($outer));
+        }
+
+        return $result;
+    }
+
+    /**
+     * Half the time, makes the text before a positive lookbehind end with what the lookbehind made:
+     * the end of this sequence's text is written over. (?>.*)(?<=abcd) is then met at once.
+     */
+    private function plant(string $outer, string $result): string
+    {
+        $behind = $this->behind;
+
+        if ($behind === '' || str_ends_with($outer . $result, $behind) || $this->randomizer->getInt(0, 1) === 0) {
+            return $result;
+        }
+
+        $keep = max(0, $this->length($result) - $this->length($behind));
+
+        return ($this->utf ? mb_substr($result, 0, $keep, 'UTF-8') : substr($result, 0, $keep)) . $behind;
     }
 
     /**
@@ -782,6 +938,7 @@ final class StringGenerator
     }
 
     /**
+     * @throws Accepted (*ACCEPT) was reached
      * @throws Unsatisfiable
      */
     private function quantified(Quantified $quantified, int|null $aim): string
@@ -799,19 +956,36 @@ final class StringGenerator
 
         $result = '';
         $made = 0;
+        $following = $this->following;
+        $before = $this->before;
 
-        for ($i = 0; $i < $times; ++$i) {
-            $left = $times - $i - 1;
-            $part = $this->node(
-                $node,
-                $aim === null ? null : $this->share($aim - $made, $min, $max, $left * $min, $max === null ? null : $left * $max),
-            );
-            $result .= $part;
-            $made += $aim === null ? 0 : $this->length($part);
+        try {
+            for ($i = 0; $i < $times; ++$i) {
+                $left = $times - $i - 1;
+                $this->before = $before . $result;
+                $this->following = min(Lengths::IMPOSSIBLE, $following + $left * $min);
 
-            if (strlen($result) > $this->maxLength) {
-                throw new Unsatisfiable();
+                try {
+                    $part = $this->node(
+                        $node,
+                        $aim === null ? null : $this->share($aim - $made, $min, $max, $left * $min, $max === null ? null : $left * $max),
+                    );
+                } catch (Accepted $accepted) {
+                    $accepted->text = $result . $accepted->text;
+
+                    throw $accepted;
+                }
+
+                $result .= $part;
+                $made += $aim === null ? 0 : $this->length($part);
+
+                if (strlen($result) > $this->maxLength) {
+                    throw new Unsatisfiable();
+                }
             }
+        } finally {
+            $this->following = $following;
+            $this->before = $before;
         }
 
         return $result;
@@ -834,6 +1008,7 @@ final class StringGenerator
     }
 
     /**
+     * @throws Accepted (*ACCEPT) was reached
      * @throws Unsatisfiable
      */
     private function group(Group $group, int|null $aim): string
@@ -843,11 +1018,37 @@ final class StringGenerator
             // A positive one is made all the same, without its text, so that its groups are set:
             // (?=(\w+))\1 then repeats what the lookahead captured.
             if (in_array($group->kind, [Group::LOOKAHEAD, Group::LOOKBEHIND, Group::NON_ATOMIC_LOOKAHEAD, Group::NON_ATOMIC_LOOKBEHIND], true)) {
-                $this->node($group->body);
+                $following = $this->following;
+                // what follows a lookaround's text is not known: no end anchor is ruled out
+                $this->following = 0;
+
+                try {
+                    $this->behind = $this->node($group->body);
+                } catch (Accepted $accepted) {
+                    $this->behind = $accepted->text;
+                } finally {
+                    $this->following = $following;
+                }
+            }
+
+            if ($group->kind === Group::SCAN_SUBSTRING) {
+                // made like a lookahead; the sequence then makes the scanned group start with it
+                $following = $this->following;
+                $this->following = 0;
+
+                try {
+                    $this->scanned = $this->node($group->body);
+                } catch (Accepted $accepted) {
+                    $this->scanned = $accepted->text;
+                } finally {
+                    $this->following = $following;
+                }
             }
 
             return '';
         }
+
+        $start = strlen($this->before);
 
         $options = [$this->caseless, $this->dotAll, $this->multiline];
 
@@ -855,24 +1056,40 @@ final class StringGenerator
             $this->setOptions($group->on, $group->off, $group->reset);
         }
 
-        $result = $this->node($group->body, $aim);
-        [$this->caseless, $this->dotAll, $this->multiline] = $options;
+        try {
+            $result = $this->node($group->body, $aim);
+        } catch (Accepted $accepted) {
+            // the groups open at (*ACCEPT) capture what they made
+            $this->capture($group, $accepted->text, $start);
 
-        if ($group->number !== null) {
-            $this->captures[$group->number] = $result;
+            throw $accepted;
+        } finally {
+            [$this->caseless, $this->dotAll, $this->multiline] = $options;
         }
 
-        if ($group->name !== null) {
-            $this->captures[$group->name] = $result;
-        }
+        $this->capture($group, $result, $start);
 
         return $result;
     }
 
+    private function capture(Group $group, string $text, int $start): void
+    {
+        foreach ([$group->number, $group->name] as $key) {
+            if ($key !== null) {
+                $this->captures[$key] = $text;
+                $this->offsets[$key] = $start;
+            }
+        }
+    }
+
     /**
+     * @throws Accepted (*ACCEPT) was reached
      * @throws Unsatisfiable
      */
-    private function call(int|string $target, int|null $aim): string
+    /**
+     * @param list<int|string> $returns the groups whose values the call gives back (?1(2,3))
+     */
+    private function call(int|string $target, int|null $aim, array $returns = []): string
     {
         if (count($this->calls) >= self::DEPTH) {
             throw new Unsatisfiable();
@@ -891,14 +1108,28 @@ final class StringGenerator
 
         try {
             return $this->node($node instanceof Group ? $node->body : $node, $aim);
+        } catch (Accepted $accepted) {
+            // (*ACCEPT) ends the call, with what it made so far
+            return $accepted->text;
         } finally {
             array_pop($this->calls);
+            $inner = $this->captures;
             $this->captures = $captures;
+
+            foreach ($returns as $returned) {
+                foreach ([$returned, ...(is_string($returned) ? $this->names[$returned] ?? [] : [])] as $key) {
+                    if (isset($inner[$key])) {
+                        $this->captures[$key] = $inner[$key];
+                    }
+                }
+            }
+
             [$this->caseless, $this->dotAll, $this->multiline] = $options;
         }
     }
 
     /**
+     * @throws Accepted (*ACCEPT) was reached
      * @throws Unsatisfiable
      */
     private function conditional(Conditional $conditional, int|null $aim): string
@@ -915,7 +1146,7 @@ final class StringGenerator
             $condition instanceof Group => $this->randomizer->getInt(0, 1) === 0,
             is_int($condition) => isset($this->captures[$condition]),
             $condition === 'R' => $this->calls !== [],
-            str_starts_with($condition, 'R&') => end($this->calls) === substr($condition, 2),
+            str_starts_with($condition, 'R&') => $this->recursingInto(substr($condition, 2)),
             preg_match('{^R(\\d++)$}', $condition, $match) === 1 => end($this->calls) === (int) $match[1],
             str_starts_with($condition, 'VERSION') => self::version($condition),
             default => isset($this->captures[$condition]),
@@ -931,6 +1162,7 @@ final class StringGenerator
     /**
      * One character the part allows: classes, types, properties, the dot.
      *
+     * @throws Accepted (*ACCEPT) was reached
      * @throws Unsatisfiable
      */
     private function character(SyntaxNode $node): string
@@ -975,6 +1207,16 @@ final class StringGenerator
         $this->multiline = (str_contains($on, 'm') || $this->multiline) && !str_contains($off, 'm');
 
         return '';
+    }
+
+    /**
+     * Whether the innermost call is to a group of the name: (?4) calls a group named A as well.
+     */
+    private function recursingInto(string $name): bool
+    {
+        $last = end($this->calls);
+
+        return $last === $name || (is_int($last) && in_array($last, $this->names[$name] ?? [], true));
     }
 
     /**

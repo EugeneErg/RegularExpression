@@ -21,6 +21,7 @@ use function strlen;
 use const FILE_IGNORE_NEW_LINES;
 use const FILE_SKIP_EMPTY_LINES;
 use const JSON_THROW_ON_ERROR;
+use const PCRE_VERSION;
 use const PHP_INT_MAX;
 
 /**
@@ -97,7 +98,7 @@ final class StringGeneratorTest extends TestCase
         ini_set('pcre.jit', $jit);
 
         $this->assertGreaterThan(400, $feasible);
-        $this->assertLessThan(0.03 * $feasible, count($missed), implode("\n", $missed));
+        $this->assertLessThan(0.01 * $feasible, count($missed), implode("\n", $missed));
     }
 
     #[Test]
@@ -144,6 +145,51 @@ final class StringGeneratorTest extends TestCase
         yield 'lookaround checked at the end' => ['/\\w+(?<=x)!/'];
 
         yield 'extended mode' => ["/a b # comment\n c/x"];
+
+        yield 'lookbehind after anything' => ['/(?>.*)(?<=(abcd)|(xyz))/'];
+
+        yield 'lookbehind with a backreference' => ['/([ab])...(?<=\\1)z/'];
+
+        yield 'an end anchor that cannot be taken' => ['/(?:\\d+(?:\\s|$)){30}\\w+/'];
+
+        yield 'recursion into a named group' => ['/(?<A>a) (b)(c)  (?<A>d  (?(R&A)$ | (?4)) )/Jx'];
+
+        yield 'accept ends a call' => ['/(?1)c(?(DEFINE)((*ACCEPT)b))/'];
+
+        yield 'accept in the middle of a call' => ['/(?1)b(?(DEFINE)(a(*ACCEPT)x))/'];
+    }
+
+    #[Test]
+    #[DataProvider('provideGeneratesForTheSyntaxOfPcre1047Cases')]
+    public function generatesForTheSyntaxOfPcre1047(string $pattern): void
+    {
+        if (version_compare(explode(' ', PCRE_VERSION)[0], '10.47', '<')) {
+            // an older PCRE does not know the syntax
+            $this->expectException(RegularExpressionException::class);
+        }
+
+        $information = RegularExpressionInformation::fromPattern($pattern);
+        $string = $information->generate(self::generator());
+
+        $this->assertSame(1, preg_match('/\\A(?:' . $information->tree->body . ')\\z/', $string), $string);
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function provideGeneratesForTheSyntaxOfPcre1047Cases(): iterable
+    {
+        yield 'scan substring' => ['/([a-z])([a-z]++)(#+)(*scs:(2)(ab.))/'];
+
+        yield 'scan substring that captures' => ['/^([a-z]++)#(*scs:(1)a|ab|abc|abcd|abcde|abcdef|(abcdefg))\\2/'];
+
+        yield 'a call that returns a group' => ['/^(?1(2))\\2(?(DEFINE)(a(.)b(.)c))/'];
+
+        yield 'nested calls that return groups' => ['/^(?1)(?(DEFINE)(<(?2(3,4))><\\4\\3>)((..)(..)))/'];
+
+        yield 'relative call and return' => ['/(?+1(+2)),\\2(?(DEFINE)((Sat)urday))/'];
+
+        yield 'two returned groups' => ['/(?(DEFINE)((Sat)(urday)))(?1(2,3)),\\2,\\3/'];
     }
 
     #[Test]
