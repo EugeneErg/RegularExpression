@@ -1,0 +1,111 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests;
+
+use EugeneErg\RegularExpression\Analysis\Vulnerability;
+use EugeneErg\RegularExpression\RegularExpression;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\TestCase;
+
+use function ini_get;
+
+use const PREG_BACKTRACK_LIMIT_ERROR;
+
+/**
+ * @internal
+ */
+final class ReDoSTest extends TestCase
+{
+    #[Test]
+    #[DataProvider('provideFindsAndProvesReDoSCases')]
+    public function findsAndProvesReDoS(string $pattern, string $part, string $kind): void
+    {
+        $vulnerabilities = RegularExpression::fromPattern($pattern)->findReDoS();
+
+        $this->assertNotSame([], $vulnerabilities);
+        $this->assertSame($part, $vulnerabilities[0]->part);
+        $this->assertSame($kind, $vulnerabilities[0]->kind);
+        $this->assertNotSame('', $vulnerabilities[0]->reason);
+
+        // the input really makes PCRE give up, and the possessive repeat does not
+        $jit = (string) ini_get('pcre.jit');
+        ini_set('pcre.jit', '0');
+
+        try {
+            $this->assertFalse(@preg_match($pattern, $vulnerabilities[0]->attack));
+            $this->assertSame(PREG_BACKTRACK_LIMIT_ERROR, preg_last_error());
+            $fixed = str_replace($part, $vulnerabilities[0]->fix, $pattern);
+            $this->assertNotFalse(@preg_match($fixed, $vulnerabilities[0]->attack), $fixed);
+        } finally {
+            ini_set('pcre.jit', $jit);
+        }
+    }
+
+    /**
+     * @return iterable<string, array{string, string, string}>
+     */
+    public static function provideFindsAndProvesReDoSCases(): iterable
+    {
+        yield 'nested repeats' => ['/^(a+)+$/', '(a+)+', Vulnerability::EXPONENTIAL];
+
+        yield 'overlapping alternatives' => ['/(\\w|\\d)+$/', '(\\w|\\d)+', Vulnerability::EXPONENTIAL];
+
+        yield 'alternatives of different lengths' => ['/^(a|aa)+$/', '(a|aa)+', Vulnerability::EXPONENTIAL];
+
+        yield 'words and optional spaces' => ['/^(\\w+\\s?)*$/', '(\\w+\\s?)*', Vulnerability::EXPONENTIAL];
+
+        yield 'a required character after' => ['/(x+x+)+y/', '(x+x+)+', Vulnerability::EXPONENTIAL];
+
+        yield 'inside an atomic group' => ['/(?>(a+)+b)/', '(a+)+', Vulnerability::EXPONENTIAL];
+
+        yield 'an e-mail pattern from the wild' => [
+            '/^([a-zA-Z0-9])(([\\-.]|[_]+)?([a-zA-Z0-9]+))*(@){1}[a-z0-9]+[.]{1}(([a-z]{2,3})|([a-z]{2,3}[.]{1}[a-z]{2,3}))$/',
+            '(([\\-.]|[_]+)?([a-zA-Z0-9]+))*',
+            Vulnerability::EXPONENTIAL,
+        ];
+
+        yield 'repeats next to each other' => ['/a.*.*.*=.*/', '.*', Vulnerability::POLYNOMIAL];
+    }
+
+    #[Test]
+    #[DataProvider('provideLeavesSafePatternsAloneCases')]
+    public function leavesSafePatternsAlone(string $pattern): void
+    {
+        $this->assertSame([], RegularExpression::fromPattern($pattern)->findReDoS());
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function provideLeavesSafePatternsAloneCases(): iterable
+    {
+        yield 'no nesting' => ['/^[a-z]+@[a-z]+\\.com$/'];
+
+        yield 'possessive' => ['/(a+)++$/'];
+
+        yield 'separated repeats' => ['/^(?:\\s*,\\s*\\w+)*$/'];
+
+        yield 'a required character PCRE finds missing' => ['/\\d+\\d+x/'];
+
+        yield 'bounded' => ['/^\d{3}-\d{2,40}$/'];
+    }
+
+    #[Test]
+    public function stopsInTime(): void
+    {
+        $this->assertSame([], RegularExpression::fromPattern('/^(a+)+$/')->findReDoS(0.0));
+    }
+
+    #[Test]
+    public function restoresThePcreSettings(): void
+    {
+        $jit = ini_get('pcre.jit');
+        $limit = ini_get('pcre.backtrack_limit');
+        RegularExpression::fromPattern('/^(a+)+$/')->findReDoS();
+
+        $this->assertSame([$jit, $limit], [ini_get('pcre.jit'), ini_get('pcre.backtrack_limit')]);
+    }
+}
