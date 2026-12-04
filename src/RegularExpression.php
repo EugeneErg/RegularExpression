@@ -6,6 +6,10 @@ namespace EugeneErg\RegularExpression;
 
 use EugeneErg\PegParser\Exceptions\ParseException;
 use EugeneErg\PegParser\Parser;
+use EugeneErg\RegularExpression\Analysis\Finding;
+use EugeneErg\RegularExpression\Analysis\Linter;
+use EugeneErg\RegularExpression\Analysis\Optimization;
+use EugeneErg\RegularExpression\Analysis\Optimizer;
 use EugeneErg\RegularExpression\Analysis\ReDoSDetector;
 use EugeneErg\RegularExpression\Analysis\Vulnerability;
 use EugeneErg\RegularExpression\Generation\StringGenerator;
@@ -453,6 +457,37 @@ final class RegularExpression implements JsonSerializable, Stringable
     public function findReDoS(float $seconds = 5.0): array
     {
         return (new ReDoSDetector())->find($this, $seconds);
+    }
+
+    /**
+     * The parts of the pattern that are most likely mistakes, and those that can be written plainer:
+     *
+     *     RegularExpression::fromPattern('/^a|b$/')->lint()[0]->fix;   // "^(?:a|b)$"
+     *
+     * @param float $reDoSSeconds time for the ReDoS search; 0 leaves it out
+     *
+     * @return list<Finding>
+     *
+     * @throws RegularExpressionException
+     */
+    public function lint(float $reDoSSeconds = 1.0): array
+    {
+        return (new Linter())->lint($this, $reDoSSeconds);
+    }
+
+    /**
+     * The same pattern written shorter, with what was changed:
+     *
+     *     RegularExpression::fromPattern('/(?:[0-9][0-9][0-9][0-9])|(?:a|b)/')->optimize()->optimized;   // /\d{4}|[ab]/
+     *
+     * Only rewrites that keep every match the same are made, groups and offsets included; PCRE
+     * checks it on strings made from both patterns, and a rewrite it disagrees with is dropped.
+     *
+     * @throws RegularExpressionException
+     */
+    public function optimize(): Optimization
+    {
+        return (new Optimizer())->optimize($this);
     }
 
     /**

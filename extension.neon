@@ -6,18 +6,23 @@
 #
 # For patterns written as constant strings — new RegularExpression('…'), RegularExpression::fromPattern('…'),
 # literal(), withModifiers() — it reports patterns that do not compile, group('…') of a group the pattern
-# does not have, and ReDoS with the input that proves it; and match(), matchAll(), group() and the
+# does not have, likely mistakes the linter finds (lintSimplifications: true adds what can be written
+# plainer), and ReDoS with the input that proves it; and match(), matchAll(), group() and the
 # callback of replace() get types that know the groups.
 
 parameters:
     regularExpression:
         reDoS: true
         reDoSSeconds: 1.0
+        lint: true
+        lintSimplifications: false
 
 parametersSchema:
     regularExpression: structure([
         reDoS: bool()
         reDoSSeconds: float()
+        lint: bool()
+        lintSimplifications: bool()
     ])
 
 services:
@@ -38,6 +43,12 @@ services:
         arguments:
             enabled: %regularExpression.reDoS%
             seconds: %regularExpression.reDoSSeconds%
+        tags: [phpstan.rules.rule]
+    -
+        class: EugeneErg\RegularExpression\PHPStan\LintRule
+        arguments:
+            enabled: %regularExpression.lint%
+            simplifications: %regularExpression.lintSimplifications%
         tags: [phpstan.rules.rule]
 
 rules:
