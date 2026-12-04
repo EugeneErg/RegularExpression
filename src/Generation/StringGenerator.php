@@ -15,12 +15,15 @@ use EugeneErg\RegularExpression\Syntax\Nodes\Conditional;
 use EugeneErg\RegularExpression\Syntax\Nodes\Group;
 use EugeneErg\RegularExpression\Syntax\Nodes\Literal;
 use EugeneErg\RegularExpression\Syntax\Nodes\OptionSetting;
+use EugeneErg\RegularExpression\Syntax\Nodes\Pattern;
 use EugeneErg\RegularExpression\Syntax\Nodes\Quantified;
 use EugeneErg\RegularExpression\Syntax\Nodes\Sequence;
 use EugeneErg\RegularExpression\Syntax\Nodes\Subroutine;
 use EugeneErg\RegularExpression\Syntax\Nodes\SyntaxNode;
 use EugeneErg\RegularExpression\Syntax\Nodes\Verb;
+use LogicException;
 use Random\Randomizer;
+use WeakMap;
 
 use function count;
 use function in_array;
@@ -28,6 +31,7 @@ use function is_int;
 use function strlen;
 
 use const PCRE_VERSION;
+use const PHP_INT_MAX;
 
 /**
  * Random strings a pattern matches as a whole.
@@ -75,6 +79,13 @@ final class StringGenerator
 
     private Randomizer $randomizer;
 
+    /**
+     * @var WeakMap<Pattern, Lengths> the lengths of the parts of each pattern seen
+     */
+    private WeakMap $patternLengths;
+
+    private Lengths|null $lengths = null;
+
     // the state of one walk
     private bool $utf = false;
 
@@ -117,9 +128,19 @@ final class StringGenerator
     private Alternation|null $pattern = null;
 
     /**
+     * @var list<string> the characters written in the pattern: changing a string with them makes near misses
+     */
+    private array $alphabet = [];
+
+    /**
      * @var array<string, list<int>> the numbers of the groups of each name
      */
     private array $names = [];
+
+    /**
+     * @var array<int, non-empty-list<Group>> all the groups of each number
+     */
+    private array $numbered = [];
 
     /**
      * @param int<0, max> $maxRepetition how many repeats past the minimum an unlimited quantifier may add
@@ -135,6 +156,7 @@ final class StringGenerator
         private readonly int $maxLength = 100_000,
     ) {
         $this->randomizer = $randomizer ?? new Randomizer();
+        $this->patternLengths = new WeakMap();
     }
 
     private static function version(string $condition): bool
@@ -245,23 +267,235 @@ final class StringGenerator
     }
 
     /**
+     * @throws RegularExpressionException
+     */
+    private static function checkLengths(int|null $minLength, int|null $maxLength): void
+    {
+        if (($minLength ?? 0) < 0 || ($maxLength ?? 0) < 0) {
+            throw new RegularExpressionException('A length cannot be negative.', 0);
+        }
+    }
+
+    private static function described(int|null $minLength, int|null $maxLength): string
+    {
+        return match (true) {
+            $minLength === null && $maxLength === null => '',
+            $minLength === $maxLength => ' of length ' . $minLength,
+            $maxLength === null => ' of length ' . $minLength . ' or more',
+            $minLength === null => ' of length ' . $maxLength . ' or less',
+            default => ' of length ' . $minLength . ' to ' . $maxLength,
+        };
+    }
+
+    /**
      * A string the whole pattern matches.
      *
-     * @throws RegularExpressionException no string was found in $attempts tries
+     *     $generator->generate(RegularExpressionInformation::fromPattern('/\w+/'), minLength: 8, maxLength: 12);
+     *
+     * With a length the walk aims at it: a length is chosen between the bounds, and branches and
+     * repeat counts are chosen so that the parts add up to it. Where the length of a part is not
+     * known beforehand (backreferences, recursion) the aim may be missed, and the string is made again.
+     *
+     * @param int<0, max>|null $minLength the fewest characters (code points in UTF mode, bytes otherwise)
+     * @param int<0, max>|null $maxLength the most characters
+     *
+     * @throws RegularExpressionException no string was found in $attempts tries, or none can have that length
      */
-    public function generate(RegularExpressionInformation $information): string
+    public function generate(RegularExpressionInformation $information, int|null $minLength = null, int|null $maxLength = null): string
     {
-        $regularExpression = $information->regularExpression;
+        self::checkLengths($minLength, $maxLength);
         $whole = self::wholeMatch($information);
+        [$lowest, $highest] = $this->lengths($information, $minLength, $maxLength);
+        $aim = $minLength !== null || $maxLength !== null;
 
-        if ($information->getMinLength() > $this->maxLength) {
+        for ($attempt = 0; $attempt < $this->attempts; ++$attempt) {
+            $this->start($information);
+
+            try {
+                $result = $this->node($information->tree->body, $aim ? $this->randomizer->getInt($lowest, $highest) : null);
+            } catch (Unsatisfiable) {
+                continue;
+            }
+
+            if ($this->fits($result, $minLength, $maxLength) && preg_match($whole, $result) === 1) {
+                return $result;
+            }
+        }
+
+        throw new RegularExpressionException(
+            'No string matching ' . $information->regularExpression . self::described($minLength, $maxLength)
+            . ' was found in ' . $this->attempts . ' attempts.',
+            0,
+        );
+    }
+
+    /**
+     * A string the whole pattern does not match: most often a matching string with a character
+     * taken out, put in, changed or moved, so it misses the pattern only just; sometimes a random one.
+     *
+     * @param int<0, max>|null $minLength the fewest characters
+     * @param int<0, max>|null $maxLength the most characters
+     *
+     * @throws RegularExpressionException no such string was found in $attempts tries (/.*\/s matches every string)
+     */
+    public function generateNonMatching(RegularExpressionInformation $information, int|null $minLength = null, int|null $maxLength = null): string
+    {
+        self::checkLengths($minLength, $maxLength);
+
+        if ($minLength !== null && $maxLength !== null && $minLength > $maxLength) {
+            throw new RegularExpressionException('The minimum length ' . $minLength . ' is greater than the maximum ' . $maxLength . '.', 0);
+        }
+
+        $whole = self::wholeMatch($information);
+        $lowest = $minLength ?? 0;
+        $highest = $maxLength ?? max($lowest, ($information->getMaxLength() ?? $information->getMinLength() + $this->maxRepetition) + 2);
+        $this->start($information);
+
+        for ($attempt = 0; $attempt < $this->attempts; ++$attempt) {
+            $characters = $this->randomizer->getInt(0, 3) === 0 ? null : $this->nearMatch($information);
+            $characters ??= $this->randomCharacters($this->randomizer->getInt($lowest, $highest));
+            $result = implode('', $this->mutate($characters, $lowest, $highest));
+
+            // an error (a broken UTF-8 subject) is not a miss
+            if ($this->fits($result, $minLength, $maxLength) && preg_match($whole, $result) === 0) {
+                return $result;
+            }
+        }
+
+        throw new RegularExpressionException(
+            'No string that ' . $information->regularExpression . ' does not match' . self::described($minLength, $maxLength)
+            . ' was found in ' . $this->attempts . ' attempts.',
+            0,
+        );
+    }
+
+    /**
+     * Different strings, all matching the pattern, or all not matching it.
+     *
+     * @param int $count how many, at least one
+     * @param int<0, max>|null $minLength the fewest characters
+     * @param int<0, max>|null $maxLength the most characters
+     *
+     * @return non-empty-list<string>
+     *
+     * @throws RegularExpressionException fewer were found: $attempts strings in a row were ones found before
+     *                                    (/a|b/ has only two strings)
+     */
+    public function generateMany(
+        RegularExpressionInformation $information,
+        int $count,
+        int|null $minLength = null,
+        int|null $maxLength = null,
+        bool $matching = true,
+    ): array {
+        if ($count < 1) {
+            throw new RegularExpressionException('At least one string must be wanted.', 0);
+        }
+
+        $found = [];
+        $repeats = 0;
+
+        while (count($found) < $count) {
+            $string = $matching
+                ? $this->generate($information, $minLength, $maxLength)
+                : $this->generateNonMatching($information, $minLength, $maxLength);
+
+            if (isset($found[$string])) {
+                if (++$repeats >= $this->attempts) {
+                    throw new RegularExpressionException(
+                        'Only ' . count($found) . ' different strings ' . ($matching ? 'matching' : 'not matching') . ' '
+                        . $information->regularExpression . self::described($minLength, $maxLength) . ' were found, '
+                        . $count . ' were wanted.',
+                        0,
+                    );
+                }
+
+                continue;
+            }
+
+            $found[$string] = true;
+            $repeats = 0;
+        }
+
+        return array_map(strval(...), array_keys($found));
+    }
+
+    /**
+     * The lengths to aim at: the wanted ones within those the pattern can have.
+     *
+     * @return array{int<0, max>, int<0, max>}
+     *
+     * @throws RegularExpressionException no string of the pattern can have a wanted length
+     */
+    private function lengths(RegularExpressionInformation $information, int|null $minLength, int|null $maxLength): array
+    {
+        $this->start($information);
+        $patternMin = $this->partLengths()->min($information->tree->body);
+        // a pattern that never ends is left to the attempts to find out
+        $patternMin = $patternMin === Lengths::IMPOSSIBLE ? $information->getMinLength() : $patternMin;
+        $patternMax = $this->partLengths()->max($information->tree->body);
+        $lowest = max($minLength ?? 0, $patternMin);
+        $highest = $maxLength ?? max($lowest, ($patternMax ?? $patternMin) + $this->maxRepetition);
+        $highest = $patternMax === null ? $highest : min($highest, $patternMax);
+
+        if ($patternMin > $this->maxLength) {
             throw new RegularExpressionException(
-                'Every string matching ' . $regularExpression . ' is longer than ' . $this->maxLength . '.',
+                'Every string matching ' . $information->regularExpression . ' is longer than ' . $this->maxLength . '.',
                 0,
             );
         }
 
-        for ($attempt = 0; $attempt < $this->attempts; ++$attempt) {
+        if ($lowest > $highest) {
+            throw new RegularExpressionException(
+                'No string matching ' . $information->regularExpression . self::described($minLength, $maxLength)
+                . ' can exist: its strings have ' . $patternMin . ' to ' . ($patternMax ?? 'any number of') . ' characters.',
+                0,
+            );
+        }
+
+        return [$lowest, $highest];
+    }
+
+    private function partLengths(): Lengths
+    {
+        return $this->lengths ?? throw new LogicException('The generator has not started on a pattern.');
+    }
+
+    private function fits(string $string, int|null $minLength, int|null $maxLength): bool
+    {
+        $length = $this->length($string);
+
+        return $length >= ($minLength ?? 0) && ($maxLength === null || $length <= $maxLength);
+    }
+
+    /**
+     * Characters, not bytes, in UTF mode.
+     *
+     * @return int<0, max>
+     */
+    private function length(string $string): int
+    {
+        return $this->utf ? mb_strlen($string, 'UTF-8') : strlen($string);
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function split(string $string): array
+    {
+        return $this->utf ? mb_str_split($string, 1, 'UTF-8') : str_split($string);
+    }
+
+    /**
+     * The characters of a string the pattern matches, or null if none was found quickly.
+     *
+     * @return list<string>|null
+     */
+    private function nearMatch(RegularExpressionInformation $information): array|null
+    {
+        $whole = self::wholeMatch($information);
+
+        for ($try = 0; $try < 5; ++$try) {
             $this->start($information);
 
             try {
@@ -271,14 +505,91 @@ final class StringGenerator
             }
 
             if (preg_match($whole, $result) === 1) {
-                return $result;
+                return $this->split($result);
             }
         }
 
-        throw new RegularExpressionException(
-            'No string matching ' . $regularExpression . ' was found in ' . $this->attempts . ' attempts.',
-            0,
-        );
+        return null;
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function randomCharacters(int $length): array
+    {
+        $result = [];
+
+        for ($i = 0; $i < $length; ++$i) {
+            $result[] = $this->randomCharacter();
+        }
+
+        return $result;
+    }
+
+    /**
+     * A character written in the pattern, a printable ASCII or white space one, now and then one
+     * beyond ASCII.
+     */
+    private function randomCharacter(): string
+    {
+        $kind = $this->randomizer->getInt(0, 9);
+
+        if ($kind < 3 && $this->alphabet !== []) {
+            return $this->alphabet[$this->randomizer->getInt(0, count($this->alphabet) - 1)];
+        }
+
+        if ($kind === 9) {
+            $more = self::moreCharacters($this->utf)[0];
+
+            return $more[$this->randomizer->getInt(0, count($more) - 1)];
+        }
+
+        $basic = self::basicCharacters();
+
+        return $basic[$this->randomizer->getInt(0, count($basic) - 1)];
+    }
+
+    /**
+     * One small change, sometimes two or three: a character taken out, put in, changed, or two swapped; then the
+     * length brought within the bounds.
+     *
+     * @param list<string> $characters
+     *
+     * @return list<string>
+     */
+    private function mutate(array $characters, int $lowest, int $highest): array
+    {
+        // mostly one change: the string misses the pattern only just
+        $roll = $this->randomizer->getInt(0, 9);
+
+        for ($i = $roll < 6 ? 1 : ($roll < 9 ? 2 : 3); $i > 0; --$i) {
+            $count = count($characters);
+            $at = $this->randomizer->getInt(0, $count);
+            $kind = $count === 0 ? 1 : $this->randomizer->getInt(0, 3);
+
+            if ($kind === 0 || $kind === 2 || $kind === 3) {
+                $at = min($at, $count - 1);
+            }
+
+            match ($kind) {
+                0 => array_splice($characters, $at, 1),
+                1 => array_splice($characters, $at, 0, [$this->randomCharacter()]),
+                2 => $characters[$at] = $this->randomCharacter(),
+                default => $at + 1 < $count
+                    ? [$characters[$at], $characters[$at + 1]] = [$characters[$at + 1], $characters[$at]]
+                    : $characters[$at] = $this->randomCharacter(),
+            };
+        }
+
+        while (count($characters) > $highest) {
+            array_splice($characters, $this->randomizer->getInt(0, count($characters) - 1), 1);
+        }
+
+        while (count($characters) < $lowest) {
+            array_splice($characters, $this->randomizer->getInt(0, count($characters)), 0, [$this->randomCharacter()]);
+        }
+
+        return array_values($characters);
     }
 
     private function start(RegularExpressionInformation $information): void
@@ -295,29 +606,34 @@ final class StringGenerator
         $this->captures = [];
         $this->calls = [];
         $this->pattern = $information->tree->body;
+        $this->alphabet = array_values(array_unique($this->split($information->regularExpression->pattern)));
         $this->groups = [];
         $this->names = [];
+        $this->numbered = [];
         $this->collectGroups($information->tree->body);
+        $this->lengths = $this->patternLengths[$information->tree] ??= new Lengths($information->tree->body, $this->groups, $this->names, $this->numbered);
     }
 
     /**
+     * @param int|null $aim the length to make, in characters; null for any
+     *
      * @throws Unsatisfiable
      */
-    private function node(SyntaxNode $node): string
+    private function node(SyntaxNode $node, int|null $aim = null): string
     {
         if (++$this->steps > self::STEPS) {
             throw new Unsatisfiable();
         }
 
         return match (true) {
-            $node instanceof Alternation => $this->alternation($node),
-            $node instanceof Sequence => $this->sequence($node),
+            $node instanceof Alternation => $this->alternation($node, $aim),
+            $node instanceof Sequence => $this->sequence($node, $aim),
             $node instanceof Literal => $this->literal($node),
-            $node instanceof Quantified => $this->quantified($node),
-            $node instanceof Group => $this->group($node),
+            $node instanceof Quantified => $this->quantified($node, $aim),
+            $node instanceof Group => $this->group($node, $aim),
             $node instanceof Backreference => $this->captures[$this->captured($node->group)] ?? throw new Unsatisfiable(),
-            $node instanceof Subroutine => $this->call($node->group),
-            $node instanceof Conditional => $this->conditional($node),
+            $node instanceof Subroutine => $this->call($node->group, $aim),
+            $node instanceof Conditional => $this->conditional($node, $aim),
             $node instanceof Verb => $node->name === 'FAIL' || $node->name === 'F' ? throw new Unsatisfiable() : '',
             $node instanceof OptionSetting => $this->setOptions($node->on, $node->off, $node->reset),
             $node instanceof Assertion, $node instanceof Callout => '',
@@ -329,16 +645,41 @@ final class StringGenerator
     /**
      * @throws Unsatisfiable
      */
-    private function alternation(Alternation $alternation): string
+    private function alternation(Alternation $alternation, int|null $aim): string
     {
         $branches = $alternation->branches;
 
-        return $this->node($branches[$this->randomizer->getInt(0, count($branches) - 1)]);
+        if ($aim !== null) {
+            // the branches that can have the length, if any
+            $fitting = array_values(array_filter(
+                $branches,
+                fn (Sequence $branch): bool => $this->partLengths()->min($branch) <= $aim && ($this->partLengths()->max($branch) ?? $aim) >= $aim,
+            ));
+            $branches = $fitting === [] ? $branches : $fitting;
+        }
+
+        return $this->node($branches[$this->randomizer->getInt(0, count($branches) - 1)], $aim);
     }
 
     /**
-     * @throws Unsatisfiable
+     * A length for one part among others: within what the part can have, leaving the rest what
+     * they need. Out of reach, the nearest.
+     *
+     * @param int|null $max null for no limit
+     * @param int|null $restMax null for no limit
      */
+    private function share(int $aim, int $min, int|null $max, int $restMin, int|null $restMax): int
+    {
+        $low = max($min, $restMax === null ? $min : $aim - $restMax);
+        $high = min($max ?? PHP_INT_MAX, $aim - $restMin);
+
+        if ($low > $high) {
+            return max($min, min($max ?? PHP_INT_MAX, $aim - $restMin));
+        }
+
+        return $this->randomizer->getInt($low, $high);
+    }
+
     /**
      * The items one after another. Assertions are checked here, where the text around them is
      * known, and a sequence that breaks one is made again: in the whole pattern every assertion,
@@ -347,26 +688,47 @@ final class StringGenerator
      *
      * @throws Unsatisfiable
      */
-    private function sequence(Sequence $sequence): string
+    private function sequence(Sequence $sequence, int|null $aim): string
     {
         $outer = $this->before;
         $top = $this->depth === 0 && $this->calls === [];
         $captures = $this->captures;
         $options = [$this->caseless, $this->dotAll, $this->multiline];
+        $items = $sequence->items;
+        // the fewest and the most characters of the items after each one
+        $restMin = [];
+        $restMax = [];
+        $min = 0;
+        $max = 0;
+
+        for ($i = count($items) - 1; $i >= 0; --$i) {
+            $restMin[$i] = $min;
+            $restMax[$i] = $max;
+            $min = min(Lengths::IMPOSSIBLE, $min + $this->partLengths()->min($items[$i]));
+            $itemMax = $this->partLengths()->max($items[$i]);
+            $max = $max === null || $itemMax === null ? null : $max + $itemMax;
+        }
+
         ++$this->depth;
 
         try {
             for ($try = 0;; ++$try) {
                 $result = '';
+                $made = 0;
                 $checks = [];
 
-                foreach ($sequence->items as $item) {
+                foreach ($items as $i => $item) {
                     if (self::checkable($item, $top)) {
                         $checks[] = [strlen($outer . $result), $item, $this->flags()];
                     }
 
                     $this->before = $outer . $result;
-                    $result .= $this->node($item);
+                    $part = $this->node(
+                        $item,
+                        $aim === null ? null : $this->share($aim - $made, $this->partLengths()->min($item), $this->partLengths()->max($item), $restMin[$i], $restMax[$i]),
+                    );
+                    $result .= $part;
+                    $made += $aim === null ? 0 : $this->length($part);
                 }
 
                 if ($this->holds($outer . $result, $checks)) {
@@ -422,14 +784,30 @@ final class StringGenerator
     /**
      * @throws Unsatisfiable
      */
-    private function quantified(Quantified $quantified): string
+    private function quantified(Quantified $quantified, int|null $aim): string
     {
-        $max = $quantified->max ?? $quantified->min + $this->maxRepetition;
-        $times = $this->randomizer->getInt($quantified->min, max($quantified->min, $max));
+        $node = $quantified->node;
+        $min = $this->partLengths()->min($node);
+        $max = $this->partLengths()->max($node);
+
+        if ($aim === null || $max === 0) {
+            $aim = null;
+            $times = $this->randomizer->getInt($quantified->min, max($quantified->min, $quantified->max ?? $quantified->min + $this->maxRepetition));
+        } else {
+            $times = $this->times($quantified, $aim, $min, $max);
+        }
+
         $result = '';
+        $made = 0;
 
         for ($i = 0; $i < $times; ++$i) {
-            $result .= $this->node($quantified->node);
+            $left = $times - $i - 1;
+            $part = $this->node(
+                $node,
+                $aim === null ? null : $this->share($aim - $made, $min, $max, $left * $min, $max === null ? null : $left * $max),
+            );
+            $result .= $part;
+            $made += $aim === null ? 0 : $this->length($part);
 
             if (strlen($result) > $this->maxLength) {
                 throw new Unsatisfiable();
@@ -440,9 +818,25 @@ final class StringGenerator
     }
 
     /**
+     * A repeat count with which the repeats can add up to the length; out of reach, the nearest.
+     */
+    private function times(Quantified $quantified, int $aim, int $min, int|null $max): int
+    {
+        $low = max($quantified->min, $max === null ? ($aim > 0 ? 1 : 0) : intdiv($aim + $max - 1, $max));
+        $high = $min > 0 ? intdiv($aim, $min) : $low + $this->maxRepetition;
+        $high = min($high, $quantified->max ?? PHP_INT_MAX);
+
+        if ($low <= $high) {
+            return $this->randomizer->getInt($low, $high);
+        }
+
+        return max($quantified->min, min($quantified->max ?? PHP_INT_MAX, $low));
+    }
+
+    /**
      * @throws Unsatisfiable
      */
-    private function group(Group $group): string
+    private function group(Group $group, int|null $aim): string
     {
         if ($group->isAssertion()) {
             // a lookaround consumes nothing; whether it holds is checked by the sequence and at the end.
@@ -461,7 +855,7 @@ final class StringGenerator
             $this->setOptions($group->on, $group->off, $group->reset);
         }
 
-        $result = $this->node($group->body);
+        $result = $this->node($group->body, $aim);
         [$this->caseless, $this->dotAll, $this->multiline] = $options;
 
         if ($group->number !== null) {
@@ -478,7 +872,7 @@ final class StringGenerator
     /**
      * @throws Unsatisfiable
      */
-    private function call(int|string $target): string
+    private function call(int|string $target, int|null $aim): string
     {
         if (count($this->calls) >= self::DEPTH) {
             throw new Unsatisfiable();
@@ -496,7 +890,7 @@ final class StringGenerator
         $options = [$this->caseless, $this->dotAll, $this->multiline];
 
         try {
-            return $this->node($node instanceof Group ? $node->body : $node);
+            return $this->node($node instanceof Group ? $node->body : $node, $aim);
         } finally {
             array_pop($this->calls);
             $this->captures = $captures;
@@ -507,7 +901,7 @@ final class StringGenerator
     /**
      * @throws Unsatisfiable
      */
-    private function conditional(Conditional $conditional): string
+    private function conditional(Conditional $conditional, int|null $aim): string
     {
         $condition = $conditional->condition;
         $branches = $conditional->body->branches;
@@ -528,10 +922,10 @@ final class StringGenerator
         };
 
         if ($holds) {
-            return $this->node($branches[0]);
+            return $this->node($branches[0], $aim);
         }
 
-        return isset($branches[1]) ? $this->node($branches[1]) : '';
+        return isset($branches[1]) ? $this->node($branches[1], $aim) : '';
     }
 
     /**
@@ -615,6 +1009,7 @@ final class StringGenerator
 
         if ($node instanceof Group && $node->number !== null) {
             $this->groups[$node->number] ??= $node;
+            $this->numbered[$node->number][] = $node;
 
             if ($node->name !== null) {
                 // with duplicate names (J), a call goes to the first group of the name
