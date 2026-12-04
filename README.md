@@ -114,7 +114,11 @@ $date->filter(['2026-12', 'none']);                              // [0 => '2026-
 - Every `preg_*` error — the backtrack limit, broken UTF-8 — throws `RegularExpressionException`; it is never
   taken for "no match".
 - An invalid pattern or modifier throws when the object is created.
-- `RegularExpression::literal('a.b')` is a pattern that matches exactly that text.
+- `RegularExpression::literal('a.b')` is a pattern that matches exactly that text; `quote()` gives the escaped text.
+- `RegularExpression::template('^{{user}}@{{domain}}$', ['user' => $input, 'domain' => 'example.com'])` puts values
+  from users into a pattern as plain text — escaped for every mode, the `x` modifier and character classes
+  included; a list of values matches any one of them. A placeholder without a value, or a value without a
+  placeholder, throws.
 - `RegularExpressions` applies several patterns one after another, with one replacement for all or one each
   (strings and callbacks mixed).
 
