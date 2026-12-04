@@ -9,6 +9,10 @@
 # does not have, likely mistakes the linter finds (lintSimplifications: true adds what can be written
 # plainer), and ReDoS with the input that proves it; and match(), matchAll(), group() and the
 # callback of replace() get types that know the groups.
+#
+# The same checks run on the patterns Laravel and Symfony keep in strings (frameworks: false to switch
+# them off): route where() and pattern(), the regex: and not_regex: validation rules, the Regex
+# constraint, route requirements. The frameworks need not be installed for that.
 
 parameters:
     regularExpression:
@@ -16,6 +20,7 @@ parameters:
         reDoSSeconds: 1.0
         lint: true
         lintSimplifications: false
+        frameworks: true
 
 parametersSchema:
     regularExpression: structure([
@@ -23,6 +28,7 @@ parametersSchema:
         reDoSSeconds: float()
         lint: bool()
         lintSimplifications: bool()
+        frameworks: bool()
     ])
 
 services:
@@ -49,6 +55,16 @@ services:
         arguments:
             enabled: %regularExpression.lint%
             simplifications: %regularExpression.lintSimplifications%
+        tags: [phpstan.rules.rule]
+
+    -
+        class: EugeneErg\RegularExpression\PHPStan\FrameworkPatternRule
+        arguments:
+            enabled: %regularExpression.frameworks%
+            lint: %regularExpression.lint%
+            simplifications: %regularExpression.lintSimplifications%
+            reDoS: %regularExpression.reDoS%
+            reDoSSeconds: %regularExpression.reDoSSeconds%
         tags: [phpstan.rules.rule]
 
 rules:
