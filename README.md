@@ -197,13 +197,16 @@ foreach (RegularExpression::fromPattern('/^(?:jpe?g|png|gif)$|[A-z]+\.[jpg|png]/
 
 - **Errors**: a character of several bytes in a class or repeated, without `u` — `[é]`, `é+`.
 - **Likely mistakes**: anchors that bind one branch (`^a|b|c$`), ranges across punctuation (`[A-z]`), words in a
-  class (`[jpg|png]`), parts that never match (`a^b`, `\1` before group 1), a lazy repeat ending the pattern,
-  a repeat of what can match nothing, a branch written twice, `{0}`, ReDoS.
-- **Simplifications** (`info`): `[0-9]` → `\d`, `\d\d\d\d` → `\d{4}`, `(?:a|b)` → `[ab]`, `(?:ab)c` → `abc`,
-  members a class has twice, `{1}`, a class of one member, modifiers that change nothing, a repeated group
-  that keeps only its last repetition.
+  class (`[jpg|png]`), `\1` in a class (a character, not a reference), `\p{L}` without `u`; parts that never
+  match — `a^b`, `a$b`, `a\bb`, `\1` before group 1, `a*+a`, `(?=a)b`, `(?:dog|dogs)` at the end; a lazy repeat
+  ending the pattern, a repeat of what can match nothing, a repeated assertion, `(.|\n)`, a branch written
+  twice, `{0}`, ReDoS.
+- **Notes** (`info`): `[0-9]` → `\d`, `\d\d\d\d` → `\d{4}`, `(?:a|b)` → `[ab]`, `(?:ab)c` → `abc`, `(?:ab|)` →
+  `(?:ab)?`, members a class has twice, `[a-a]`, `{1}`, a class of one member, modifiers that change nothing or
+  are on already, a repeated group that keeps only its last repetition, a group that only captures nothing,
+  invisible characters written as they are, and `^…$` letting a final line break through (`\z` does not).
 
-A rule says something only when it is sure. Tested on the PCRE2 test suite and on 671 patterns from real code:
+35 rules in all. A rule says something only when it is sure. Tested on the PCRE2 test suite and on 671 patterns from real code:
 each part said never to match changes nothing when made `(*FAIL)`, and each simplification matches the same.
 
 `optimize()` makes the simplifications:
@@ -217,7 +220,7 @@ $o->changes;     // ['[0-9] becomes \d', '\d\d\d\d becomes \d{4}', …]
 Every rewrite keeps what the pattern matches, groups and offsets included; PCRE checks it on strings made
 from both patterns and their near misses, and rewrites it disagrees with are dropped. It is a check, not a
 proof. The PHPStan extension reports the errors and likely mistakes of constant patterns; the
-simplifications with `parameters: regularExpression: {lintSimplifications: true}`, none with `lint: false`.
+notes with `parameters: regularExpression: {lintSimplifications: true}`, none with `lint: false`.
 
 ## PCRE versions
 

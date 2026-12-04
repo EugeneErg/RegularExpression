@@ -183,6 +183,54 @@ final class LinterTest extends TestCase
         yield 'm without anchors' => ['/a.b/m', 'modifier.unused', 'm', ''];
 
         yield 'ReDoS' => ['/^(a+)+$/', 'redos', '(a+)+', '(a+)++'];
+
+        yield 'a possessive repeat before its own character' => ['/a*+a/', 'quantifier.possessiveImpossible', 'a*+', null];
+
+        yield 'a possessive dot' => ['/.*+x/', 'quantifier.possessiveImpossible', '.*+', null];
+
+        yield 'a possessive class with i' => ['/[a-z]*+B/i', 'quantifier.possessiveImpossible', '[a-z]*+', null];
+
+        yield 'a lookahead against what follows' => ['/(?=a)b/', 'lookaround.impossible', '(?=a)', null];
+
+        yield 'a negative lookahead against what follows' => ['/(?!\\d)5/', 'lookaround.impossible', '(?!\\d)', null];
+
+        yield 'a lookbehind against what precedes' => ['/x(?<=b)/', 'lookaround.impossible', '(?<=b)', null];
+
+        yield '\\b between letters' => ['/a\\bb/', 'anchor.impossibleBoundary', '\\b', null];
+
+        yield '\\B between a letter and punctuation' => ['/a\\B!/', 'anchor.impossibleBoundary', '\\B', null];
+
+        yield '$ before a letter' => ['/a$b/', 'anchor.impossible', '$', null];
+
+        yield '^ after a letter in m mode' => ['/a^b/m', 'anchor.impossible', '^', null];
+
+        yield 'a shorter branch first' => ['/(?:dog|dogs)/', 'alternation.unreachable', 'dogs', null];
+
+        yield 'any character as a choice' => ['/(.|\\n)+/', 'alternation.dotNewline', '.|\\n', '[\\s\\S]'];
+
+        yield 'a repeated assertion' => ['/(?=a)+a/', 'quantifier.assertion', '(?=a)+', '(?=a)'];
+
+        yield 'an optional assertion' => ['/(?=a)?b/', 'quantifier.assertion', '(?=a)?', ''];
+
+        yield 'a property without u' => ['/\\p{L}+/', 'unicode.propertyWithoutU', '\\p{L}', null];
+
+        yield 'a reference in a class' => ['/[\\1a]/', 'class.octalReference', '\\1', null];
+
+        yield 'x without spaces' => ['/a+b/x', 'modifier.unused', 'x', ''];
+
+        yield 'an option already on' => ['/(?i)a/i', 'modifier.redundant', '(?i)', null];
+
+        yield '$ that lets a line break through' => ['/^\\d+$/', 'anchor.dollarNewline', '$', '\\z'];
+
+        yield 'an empty branch' => ['/x(?:ab|)/', 'alternation.empty', '(?:ab|)', '(?:ab)?'];
+
+        yield 'an empty branch first' => ['/x(?:|a)/', 'alternation.empty', '(?:|a)', 'a??'];
+
+        yield 'a range of one' => ['/[a-ax]/', 'class.singleRange', 'a-a', 'a'];
+
+        yield 'an empty capture' => ['/x()y/', 'group.emptyCapture', '()', null];
+
+        yield 'an invisible character' => ["/a\u{200B}b/u", 'literal.invisible', '\\x{200b}', '\\x{200b}'];
     }
 
     #[Test]
@@ -263,6 +311,38 @@ final class LinterTest extends TestCase
         yield 'a capture repeated once at most' => ['/(a)?/'];
 
         yield 'different branches' => ['/(?:ab|c)d/'];
+
+        yield 'a possessive repeat before another character' => ['/a*+b/'];
+
+        yield 'a bounded possessive repeat' => ['/a{1,3}+a/'];
+
+        yield 'a possessive dot before a line break' => ['/.*+\\n/'];
+
+        yield 'a lookahead that agrees' => ['/(?=a)a/'];
+
+        yield 'a lookahead with i' => ['/(?=a)A/i'];
+
+        yield 'a negative lookahead that agrees' => ['/(?!a)b/'];
+
+        yield '\\b between a letter and a space' => ['/a\\b /'];
+
+        yield '$ before a line break in m mode' => ['/a$\\n/m'];
+
+        yield '^ after a line break' => ['/a\\n^b/m'];
+
+        yield 'the longer branch first' => ['/(?:dogs|dog)/'];
+
+        yield 'a shorter branch with more after' => ['/(?:dog|dogs)!/'];
+
+        yield 'a property with u' => ['/\\p{L}+/u'];
+
+        yield 'x with spaces' => ['/a + b/x'];
+
+        yield 'an option switched' => ['/(?i)a/'];
+
+        yield '$ with D' => ['/^\\d+$/D'];
+
+        yield 'an empty capture for a condition' => ['/()?(?(1)a|b)/'];
     }
 
     #[Test]
@@ -305,9 +385,9 @@ final class LinterTest extends TestCase
             $before = null;
 
             foreach ($findings as $finding) {
-                $never = in_array($finding->rule, ['anchor.impossible', 'backreference.unset'], true);
+                $never = in_array($finding->rule, ['anchor.impossible', 'anchor.impossibleBoundary', 'backreference.unset', 'quantifier.possessiveImpossible', 'lookaround.impossible'], true);
                 $same = $finding->fix !== null && ($finding->severity === Finding::INFO || $finding->rule === 'quantifier.zero')
-                    && !in_array($finding->rule, ['modifier.unused', 'group.quantifiedCapture'], true);
+                    && !in_array($finding->rule, ['modifier.unused', 'group.quantifiedCapture', 'anchor.dollarNewline'], true);
 
                 // a part written twice cannot be told apart in the text
                 if (!$never && !$same || substr_count($canonical, $finding->part) !== 1) {

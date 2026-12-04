@@ -25,19 +25,26 @@ use EugeneErg\RegularExpression\Syntax\Nodes\Subroutine;
 use EugeneErg\RegularExpression\Syntax\Nodes\SyntaxNode;
 use EugeneErg\RegularExpression\Syntax\Nodes\UnicodeProperty;
 
+use function array_map;
 use function array_slice;
+use function array_unique;
 use function chr;
 use function count;
+use function end;
 use function implode;
 use function in_array;
 use function is_int;
 use function max;
+use function mb_ord;
 use function min;
 use function preg_match;
+use function preg_match_all;
 use function sprintf;
 use function str_contains;
 use function str_replace;
+use function str_starts_with;
 use function strlen;
+use function strtolower;
 
 /**
  * Finds the parts of a pattern that are most likely mistakes, and those that can be written
@@ -80,6 +87,18 @@ final class Linter
     private bool $utf = false;
 
     private bool $dollarEndOnly = false;
+
+    private bool $dotAll = false;
+
+    /**
+     * a start option chose the line breaks: (*CRLF), (*ANY) ….
+     */
+    private bool $newlines = false;
+
+    /**
+     * the pattern has conditions: an empty group may be a flag for them.
+     */
+    private bool $conditions = false;
 
     /**
      * the pattern calls groups, or resets group numbers: where a part runs is not where it stands.
@@ -411,6 +430,23 @@ final class Linter
     }
 
     /**
+     * The one character a part surely starts with, when it is a plain character: a, a+, a{2}.
+     */
+    private static function firstCharacter(SyntaxNode|null $node): SyntaxNode|null
+    {
+        if ($node instanceof Quantified && $node->min > 0) {
+            $node = $node->node;
+        }
+
+        return $node instanceof Literal ? $node : null;
+    }
+
+    private static function lastCharacter(SyntaxNode|null $node): SyntaxNode|null
+    {
+        return self::firstCharacter($node);
+    }
+
+    /**
      * @return list<Finding>
      *
      * @throws RegularExpressionException
@@ -424,6 +460,14 @@ final class Linter
         $this->multiline = str_contains($regex->modifiers, 'm');
         $this->dollarEndOnly = str_contains($regex->modifiers, 'D');
         $this->ungreedy = str_contains($regex->modifiers, 'U');
+        $this->dotAll = str_contains($regex->modifiers, 's');
+        $this->newlines = false;
+
+        foreach ($tree->options as $option) {
+            $this->newlines = $this->newlines || in_array($option->name, ['CR', 'LF', 'CRLF', 'ANYCRLF', 'ANY', 'NUL'], true);
+        }
+
+        $this->conditions = self::has($tree->body, static fn (SyntaxNode|ClassItem $node): bool => $node instanceof Conditional);
         $this->calls = self::calls($tree->body);
         $this->opened = [];
         $this->names = [];
@@ -436,6 +480,8 @@ final class Linter
 
         $this->alternation($tree->body, [], [], false, false);
         $this->unusedModifiers($regex, $tree);
+        $this->sourceRules($regex, $tree);
+        $this->dollarNewline($regex, $tree);
 
         if ($reDoSSeconds > 0) {
             foreach ($regex->findReDoS($reDoSSeconds) as $vulnerability) {
@@ -466,6 +512,12 @@ final class Linter
         $this->anchoredBranches($alternation);
         $this->duplicateBranches($alternation);
         $this->characterBranches($alternation, $ancestors);
+        $this->dotOrNewline($alternation);
+        $this->emptyBranch($alternation, $ancestors);
+
+        if (!$lookaround && !$this->calls && self::endsThePattern($path, $ancestors)) {
+            $this->unreachableBranches($alternation);
+        }
 
         foreach ($alternation->branches as $branch) {
             $this->sequence($branch, $path, [...$ancestors, $alternation], $lookaround, $repeated);
@@ -483,9 +535,14 @@ final class Linter
 
         foreach ($sequence->items as $index => $item) {
             if ($item instanceof OptionSetting) {
+                $this->redundantOptions($item->on, $item->off, $item->reset, (string) $item);
                 $this->switch($item->on, $item->off, $item->reset);
 
                 continue;
+            }
+
+            if (!$this->calls) {
+                $this->neighbours($sequence->items, $index);
             }
 
             $this->node($item, [...$path, [$sequence, $index]], [...$ancestors, $sequence], $lookaround, $repeated);
@@ -521,10 +578,20 @@ final class Linter
             $this->plainGroup($group, $parent);
         }
 
-        $modes = [$this->caseless, $this->multiline, $this->ungreedy];
+        $modes = [$this->caseless, $this->multiline, $this->ungreedy, $this->dotAll];
+        $this->redundantOptions($group->on, $group->off, $group->reset, (string) $group);
         $this->switch($group->on, $group->off, $group->reset);
         $this->alternation($group->body, $path, [...$ancestors, $group], $lookaround || $group->isAssertion(), $repeated);
-        [$this->caseless, $this->multiline, $this->ungreedy] = $modes;
+        [$this->caseless, $this->multiline, $this->ungreedy, $this->dotAll] = $modes;
+
+        if ($group->kind === Group::CAPTURING && !$this->conditions && $group->body->getMaxLength() === 0) {
+            $this->report(
+                'group.emptyCapture',
+                Finding::INFO,
+                sprintf('group %s can only capture an empty string', $group->name ?? (string) $group->number),
+                (string) $group,
+            );
+        }
 
         // set when it closes: inside itself, the group has not matched yet
         if ($group->kind === Group::CAPTURING && $group->number !== null) {
@@ -579,6 +646,18 @@ final class Linter
     {
         $node = $quantified->node;
         $many = $quantified->max === null || $quantified->max > 1;
+
+        if ($node instanceof Assertion || ($node instanceof Group && $node->isAssertion())) {
+            $this->report(
+                'quantifier.assertion',
+                Finding::WARNING,
+                $quantified->min === 0
+                    ? 'an assertion that may be skipped checks nothing'
+                    : 'an assertion matches no characters: repeating it checks the same thing again',
+                (string) $quantified,
+                self::captures($node) ? null : ($quantified->min === 0 ? '' : (string) $node),
+            );
+        }
 
         if ($quantified->min === 1 && $quantified->max === 1 && ($quantified->mode !== Quantified::POSSESSIVE || self::isAtom($node))) {
             $this->report('quantifier.redundant', Finding::INFO, '{1} repeats once: it can be left out', (string) $quantified, (string) $node);
@@ -715,6 +794,12 @@ final class Linter
     {
         $this->multibyteClass($class);
         $this->suspiciousRanges($class);
+
+        foreach ($class->items as $item) {
+            if ($item instanceof Range && $item->from->codePoint === $item->to->codePoint) {
+                $this->report('class.singleRange', Finding::INFO, 'a range of one character is the character', $item->toClassString(), $item->from->toClassString());
+            }
+        }
 
         if (!$this->barInClass($class)) {
             $this->duplicateMembers($class);
@@ -1082,12 +1167,335 @@ final class Linter
         }
     }
 
+    /**
+     * Two neighbours that cannot both match: a*+a, (?=a)b, a\bb, $a, a^.
+     *
+     * @param list<SyntaxNode> $items
+     */
+    private function neighbours(array $items, int $index): void
+    {
+        $item = $items[$index];
+        $next = self::firstCharacter($items[$index + 1] ?? null);
+        $previous = self::lastCharacter($items[$index - 1] ?? null);
+
+        // a*+a: the repeat takes every a and gives none back
+        if ($item instanceof Quantified && $item->mode === Quantified::POSSESSIVE && $item->max === null
+            && self::isCharacter($item->node) && $next instanceof Literal
+            && CharacterSets::surelyMatches($item->node, $next->codePoint, $this->caseless, $this->dotAll)) {
+            $this->report(
+                'quantifier.possessiveImpossible',
+                Finding::WARNING,
+                sprintf('%s takes every %s and gives none back, so nothing is left for what follows: this never matches', $item, $next),
+                (string) $item,
+            );
+        }
+
+        if ($item instanceof Group && in_array($item->kind, [Group::LOOKAHEAD, Group::NEGATIVE_LOOKAHEAD], true) && $next instanceof Literal) {
+            $this->lookaheadAgainst($item, $next);
+        }
+
+        if ($item instanceof Group && in_array($item->kind, [Group::LOOKBEHIND, Group::NEGATIVE_LOOKBEHIND], true) && $previous instanceof Literal) {
+            $this->lookbehindAgainst($item, $previous);
+        }
+
+        if ($item instanceof Assertion && $previous instanceof Literal && $next instanceof Literal && in_array($item->text, ['\\b', '\\B'], true)) {
+            $word = [CharacterSets::isWord($previous->codePoint), CharacterSets::isWord($next->codePoint)];
+            $known = (CharacterSets::isWord($previous->codePoint) || CharacterSets::isNonWord($previous->codePoint))
+                && (CharacterSets::isWord($next->codePoint) || CharacterSets::isNonWord($next->codePoint));
+
+            if ($known && ($item->text === '\\b') === ($word[0] === $word[1])) {
+                $this->report(
+                    'anchor.impossibleBoundary',
+                    Finding::WARNING,
+                    sprintf('%s between %s and %s is never true: this never matches', $item->text, $previous, $next),
+                    (string) $item,
+                );
+            }
+        }
+
+        if ($this->newlines || !$item instanceof Assertion) {
+            return;
+        }
+
+        // without m, ^ and $ with D are the rule about the whole subject's
+        if (in_array($item->text, ['$', '\\Z'], true) && !($item->text === '$' && $this->dollarEndOnly && !$this->multiline)
+            && $next instanceof Literal && !CharacterSets::isLineBreak($next->codePoint)) {
+            $this->report(
+                'anchor.impossible',
+                Finding::WARNING,
+                sprintf('%s is the end of a line, but %s comes after it here: this never matches', $item->text, $next),
+                (string) $item,
+            );
+        } elseif ($item->text === '^' && $this->multiline && $previous instanceof Literal && !CharacterSets::isLineBreak($previous->codePoint)) {
+            $this->report(
+                'anchor.impossible',
+                Finding::WARNING,
+                sprintf('^ is the start of a line, but %s comes before it here: this never matches', $previous),
+                (string) $item,
+            );
+        }
+    }
+
+    private function lookaheadAgainst(Group $lookahead, Literal $next): void
+    {
+        $branches = $lookahead->body->branches;
+
+        if ($lookahead->kind === Group::LOOKAHEAD) {
+            foreach ($branches as $branch) {
+                $first = self::firstCharacter($branch->items[0] ?? null);
+
+                if (!$first instanceof Literal || !CharacterSets::surelyMisses($first, $next->codePoint, $this->caseless)) {
+                    return;
+                }
+            }
+
+            $message = sprintf('%s wants another character than the %s that follows: this never matches', $lookahead, $next);
+        } else {
+            $hit = false;
+
+            foreach ($branches as $branch) {
+                $hit = $hit || (count($branch->items) === 1 && self::isCharacter($branch->items[0])
+                    && CharacterSets::surelyMatches($branch->items[0], $next->codePoint, $this->caseless, $this->dotAll));
+            }
+
+            if (!$hit) {
+                return;
+            }
+
+            $message = sprintf('%s forbids the %s that follows: this never matches', $lookahead, $next);
+        }
+
+        $this->report('lookaround.impossible', Finding::WARNING, $message, (string) $lookahead);
+    }
+
+    private function lookbehindAgainst(Group $lookbehind, Literal $previous): void
+    {
+        $branches = $lookbehind->body->branches;
+
+        if ($lookbehind->kind === Group::LOOKBEHIND) {
+            foreach ($branches as $branch) {
+                $last = self::lastCharacter($branch->items[count($branch->items) - 1] ?? null);
+
+                if (!$last instanceof Literal || !CharacterSets::surelyMisses($last, $previous->codePoint, $this->caseless)) {
+                    return;
+                }
+            }
+
+            $message = sprintf('%s wants another character than the %s before it: this never matches', $lookbehind, $previous);
+        } else {
+            $hit = false;
+
+            foreach ($branches as $branch) {
+                $hit = $hit || (count($branch->items) === 1 && self::isCharacter($branch->items[0])
+                    && CharacterSets::surelyMatches($branch->items[0], $previous->codePoint, $this->caseless, $this->dotAll));
+            }
+
+            if (!$hit) {
+                return;
+            }
+
+            $message = sprintf('%s forbids the %s before it: this never matches', $lookbehind, $previous);
+        }
+
+        $this->report('lookaround.impossible', Finding::WARNING, $message, (string) $lookbehind);
+    }
+
+    /**
+     * (?i) when i is on already.
+     */
+    private function redundantOptions(string $on, string $off, bool $reset, string $text): void
+    {
+        if ($reset) {
+            return;
+        }
+
+        $state = ['i' => $this->caseless, 'm' => $this->multiline, 's' => $this->dotAll, 'U' => $this->ungreedy];
+        $same = [];
+
+        foreach ($state as $letter => $isOn) {
+            if (str_contains($on, $letter) && $isOn || str_contains($off, $letter) && !$isOn) {
+                $same[] = $letter;
+            }
+        }
+
+        if ($same !== []) {
+            $this->report(
+                'modifier.redundant',
+                Finding::INFO,
+                sprintf('%s sets %s as it already is', $text, implode(', ', $same)),
+                $text,
+            );
+        }
+    }
+
+    /**
+     * (.|\n): any character, slowly.
+     */
+    private function dotOrNewline(Alternation $alternation): void
+    {
+        $texts = array_map(strval(...), $alternation->branches);
+
+        if (count($texts) === 2 && in_array('.', $texts, true) && in_array('\\n', $texts, true)) {
+            $this->report(
+                'alternation.dotNewline',
+                Finding::WARNING,
+                'any character, written as a choice: one branch tried after another, for every character',
+                (string) $alternation,
+                '[\\s\\S]',
+            );
+        }
+    }
+
+    /**
+     * (?:a|): an optional part.
+     *
+     * @param list<SyntaxNode> $ancestors
+     */
+    private function emptyBranch(Alternation $alternation, array $ancestors): void
+    {
+        $branches = $alternation->branches;
+        $group = end($ancestors);
+
+        if (count($branches) !== 2 || !$group instanceof Group || $group->kind !== Group::NON_CAPTURING
+            || $group->on !== '' || $group->off !== '' || ($branches[0]->items === []) === ($branches[1]->items === [])) {
+            return;
+        }
+
+        $full = $branches[0]->items === [] ? $branches[1] : $branches[0];
+        $inner = count($full->items) === 1 && self::isAtom($full->items[0]) ? (string) $full : '(?:' . $full . ')';
+
+        $this->report(
+            'alternation.empty',
+            Finding::INFO,
+            'a branch of nothing makes the other one optional',
+            (string) $group,
+            $inner . ($branches[0]->items === [] ? '??' : '?'),
+        );
+    }
+
+    /**
+     * (?:a|ab) at the end: a always wins, ab is never tried.
+     */
+    private function unreachableBranches(Alternation $alternation): void
+    {
+        $texts = [];
+
+        foreach ($alternation->branches as $branch) {
+            $text = '';
+
+            foreach ($branch->items as $item) {
+                if (!$item instanceof Literal || $item->codePoint >= 0x80 && $this->caseless) {
+                    $text = null;
+
+                    break;
+                }
+
+                $text .= $this->caseless ? strtolower($item->value()) : $item->value();
+            }
+
+            foreach ($texts as $earlier) {
+                // an empty match is tried again for a longer one by preg_match_all() and preg_replace()
+                if ($text !== null && $earlier !== null && $earlier !== '' && $earlier !== $text && str_starts_with($text, $earlier)) {
+                    $this->report(
+                        'alternation.unreachable',
+                        Finding::WARNING,
+                        'an earlier branch matches the start of this one, and nothing follows: this branch never matches; put the longer one first',
+                        (string) $branch,
+                    );
+
+                    break;
+                }
+            }
+
+            $texts[] = $text;
+        }
+    }
+
+    /**
+     * Rules about how the pattern is written, not what it means.
+     */
+    private function sourceRules(RegularExpression $regex, Pattern $tree): void
+    {
+        $source = $regex->pattern;
+
+        // \1 in a class: a character, not a reference
+        if (preg_match('{(?<!\\\\)(?:\\\\\\\\)*\\[(?:[^\\]\\\\]|\\\\.)*?(\\\\[1-7])(?![0-9])}', $source, $match) === 1) {
+            $this->report(
+                'class.octalReference',
+                Finding::WARNING,
+                sprintf('%s in a class is the character with code %s, not a reference to a group: references do not work in a class', $match[1], $match[1][1]),
+                $match[1],
+            );
+        }
+
+        // characters that cannot be seen
+        if (preg_match_all('{[\\x{00A0}\\x{00AD}\\x{1680}\\x{180E}\\x{2000}-\\x{200F}\\x{2028}-\\x{202F}\\x{205F}-\\x{206F}\\x{3000}\\x{FEFF}]}u', $source, $found) > 0) {
+            foreach (array_unique($found[0]) as $char) {
+                $code = sprintf('\\x{%x}', mb_ord($char, 'UTF-8'));
+                $this->report('literal.invisible', Finding::INFO, sprintf('a character that cannot be seen, %s, written as it is', $code), $code, $code);
+            }
+        }
+
+        if (str_contains($regex->modifiers, 'x') && preg_match('{[\\s#]}', $source) !== 1) {
+            $this->report('modifier.unused', Finding::INFO, 'the x modifier changes nothing in this pattern', 'x', '');
+        }
+
+        if (!$this->utf) {
+            $property = null;
+            self::has($tree->body, static function (SyntaxNode|ClassItem $node) use (&$property): bool {
+                if ($node instanceof UnicodeProperty) {
+                    $property ??= $node;
+
+                    return true;
+                }
+
+                return false;
+            });
+
+            if ($property !== null) {
+                $this->report(
+                    'unicode.propertyWithoutU',
+                    Finding::WARNING,
+                    'a Unicode property without the u modifier reads bytes: é is two bytes, and neither is a letter',
+                    (string) $property,
+                );
+            }
+        }
+    }
+
+    /**
+     * ^…$ for checking input: $ lets a line break through at the end.
+     */
+    private function dollarNewline(RegularExpression $regex, Pattern $tree): void
+    {
+        $branches = $tree->body->branches;
+
+        if (count($branches) !== 1 || $this->dollarEndOnly || str_contains($regex->modifiers, 'm') || $this->newlines) {
+            return;
+        }
+
+        $items = $branches[0]->items;
+        $first = $items[0] ?? null;
+        $last = $items[count($items) - 1] ?? null;
+
+        if ($first instanceof Assertion && in_array($first->text, ['^', '\\A'], true) && $last instanceof Assertion && $last->text === '$') {
+            $this->report(
+                'anchor.dollarNewline',
+                Finding::INFO,
+                '$ at the end also matches before a final line break: "abc\\n" passes a check of "abc"; \\z or the D modifier does not let it through',
+                '$',
+                '\\z',
+            );
+        }
+    }
+
     private function switch(string $on, string $off, bool $reset): void
     {
         if ($reset) {
-            $this->caseless = $this->multiline = $this->ungreedy = false;
+            $this->caseless = $this->multiline = $this->ungreedy = $this->dotAll = false;
         }
 
+        $this->dotAll = ($this->dotAll || str_contains($on, 's')) && !str_contains($off, 's');
         $this->ungreedy = ($this->ungreedy || str_contains($on, 'U')) && !str_contains($off, 'U');
         $this->caseless = ($this->caseless || str_contains($on, 'i')) && !str_contains($off, 'i');
         $this->multiline = ($this->multiline || str_contains($on, 'm')) && !str_contains($off, 'm');
