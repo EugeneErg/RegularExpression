@@ -153,6 +153,28 @@ $re->syntaxTree();    // Syntax\Nodes\Pattern, read once
 $re->normalize();     // the pattern written back from the tree: /(?<year>\d{4})-(\d\d)?/
 ```
 
+## ReDoS
+
+`findReDoS()` finds the repeats that make PCRE backtrack without end, and proves each one with an input:
+
+```php
+$v = RegularExpression::fromPattern('/^(\w+\s?)*$/')->findReDoS()[0];
+
+$v->kind;     // "exponential": a few dozen characters are enough ("polynomial": thousands are)
+$v->part;     // "(\w+\s?)*"
+$v->reason;   // "it repeats a part that repeats itself: a run of text can be split between the two in very many ways"
+$v->attack;   // "5i5i5i…5i!": preg_match() on it exhausts the backtrack limit
+$v->fix;      // "(\w+\s?)*+": the repeat made possessive — check the pattern still matches what it should
+```
+
+Every repeat that can run long is a suspect. For each, inputs are built the way ReDoS inputs are — text
+leading to the repeat, a piece it matches, many times, an ending that breaks the match — and PCRE itself
+runs them, with JIT off and the default backtrack limit. A repeat is reported only when PCRE gives up, so
+its own optimisations (a required character missing, auto-possessification) never raise a false alarm.
+An empty list is not a proof of safety; the search stops after `findReDoS(seconds: 5.0)`.
+
+## Explaining
+
 `explain()` reads the pattern out in plain English, one part per line:
 
 ```php

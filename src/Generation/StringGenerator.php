@@ -304,6 +304,15 @@ final class StringGenerator
     }
 
     /**
+     * $count × $length, no more than Lengths::IMPOSSIBLE: a length that cannot be is never multiplied
+     * into a float.
+     */
+    private static function multiplied(int $count, int $length): int
+    {
+        return $length > 0 && $count > intdiv(Lengths::IMPOSSIBLE, $length) ? Lengths::IMPOSSIBLE : $count * $length;
+    }
+
+    /**
      * A string the whole pattern matches.
      *
      *     $generator->generate(RegularExpression::fromPattern('/\w+/'), minLength: 8, maxLength: 12);
@@ -961,12 +970,12 @@ final class StringGenerator
             for ($i = 0; $i < $times; ++$i) {
                 $left = $times - $i - 1;
                 $this->before = $before . $result;
-                $this->following = min(Lengths::IMPOSSIBLE, $following + $left * $min);
+                $this->following = min(Lengths::IMPOSSIBLE, $following + self::multiplied($left, $min));
 
                 try {
                     $part = $this->node(
                         $node,
-                        $aim === null ? null : $this->share($aim - $made, $min, $max, $left * $min, $max === null ? null : $left * $max),
+                        $aim === null ? null : $this->share($aim - $made, $min, $max, self::multiplied($left, $min), $max === null ? null : self::multiplied($left, $max)),
                     );
                 } catch (Accepted $accepted) {
                     $accepted->text = $result . $accepted->text;

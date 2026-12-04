@@ -6,6 +6,8 @@ namespace EugeneErg\RegularExpression;
 
 use EugeneErg\PegParser\Exceptions\ParseException;
 use EugeneErg\PegParser\Parser;
+use EugeneErg\RegularExpression\Analysis\ReDoSDetector;
+use EugeneErg\RegularExpression\Analysis\Vulnerability;
 use EugeneErg\RegularExpression\Generation\StringGenerator;
 use EugeneErg\RegularExpression\Syntax\Explainer;
 use EugeneErg\RegularExpression\Syntax\Nodes\Pattern;
@@ -405,6 +407,25 @@ final class RegularExpression implements JsonSerializable, Stringable
     public function normalize(): self
     {
         return new self((string) $this->syntaxTree(), $this->modifiers, $this->openDelimiter);
+    }
+
+    /**
+     * The repeats that make PCRE backtrack without end (ReDoS), each with an input that proves it:
+     *
+     *     RegularExpression::fromPattern('/^(\w+\s?)*$/')->findReDoS()[0]->attack;   // "axaxax…ax!"
+     *
+     * A repeat is reported only when PCRE itself exhausts the backtrack limit on the input built for
+     * it, so there are no false alarms; an empty list is not a proof of safety.
+     *
+     * @param float $seconds the search stops after this time: a pattern with very many repeats may not be searched through
+     *
+     * @return list<Vulnerability>
+     *
+     * @throws RegularExpressionException
+     */
+    public function findReDoS(float $seconds = 5.0): array
+    {
+        return (new ReDoSDetector())->find($this, $seconds);
     }
 
     /**
