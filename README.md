@@ -93,6 +93,30 @@ whole (`a^b`, `(?<=a)b`, endless recursion) throws `RegularExpressionException` 
 longer than `maxLength` at once. On the PCRE2 test suite, a string is found for more than 99% of the patterns
 that some subject of the suite matches as a whole.
 
+### Length, several strings, strings that do not match
+
+```php
+$info = RegularExpressionInformation::fromPattern('/[a-z]+@[a-z]+\.com/');
+
+$info->generate(minLength: 12, maxLength: 12);              // "luhcy@pz.com"
+$info->generateMany(5);                                     // five different addresses
+$info->generateNonMatching();                               // "n\"bd@tjtr.ofm": an address, a little broken
+$info->generateMany(5, minLength: 10, matching: false);     // five different non-addresses of 10 or more characters
+```
+
+Lengths are in characters: code points in UTF mode, bytes otherwise. With a length the walk aims at it: a length
+is picked between the bounds, and branches and repeat counts are picked so the parts add up to it. Subroutine
+calls and backreferences count with the lengths of their groups, so `/(..)\1/` is known to make only 4
+characters and asking it for 3 throws at once. On the PCRE2 test suite, every length a pattern was seen to make
+was hit.
+
+A non-matching string is most often a matching one with a character taken out, put in, changed or moved —
+a near miss, the kind that finds bugs in validation — and sometimes a random one, made from characters of the
+pattern and printable ASCII. A pattern that matches every string (`/.*/s`) throws after `attempts` tries.
+
+`generateMany()` returns different strings; when `attempts` strings in a row repeat ones already found
+(`/a|b/` has only two), it throws and says how many it found.
+
 ### Checked against PCRE
 
 `PcreConformanceTest` reads the 3 000+ patterns of the PCRE2 test suite (see `tests/Fixtures`) as normal and as

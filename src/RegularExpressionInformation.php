@@ -90,11 +90,52 @@ final readonly class RegularExpressionInformation implements Stringable
     /**
      * A random string the whole pattern matches; see StringGenerator for how and its limits.
      *
+     *     $info->generate(minLength: 8, maxLength: 12);
+     *
+     * @param int<0, max>|null $minLength the fewest characters (code points in UTF mode, bytes otherwise)
+     * @param int<0, max>|null $maxLength the most characters
+     *
      * @throws RegularExpressionException no such string was found
      */
-    public function generate(StringGenerator|null $generator = null): string
+    public function generate(StringGenerator|null $generator = null, int|null $minLength = null, int|null $maxLength = null): string
     {
-        return ($generator ?? new StringGenerator())->generate($this);
+        return ($generator ?? new StringGenerator())->generate($this, $minLength, $maxLength);
+    }
+
+    /**
+     * A random string the whole pattern does not match, most often one that misses it only just.
+     *
+     * @param int<0, max>|null $minLength the fewest characters
+     * @param int<0, max>|null $maxLength the most characters
+     *
+     * @throws RegularExpressionException no such string was found
+     */
+    public function generateNonMatching(StringGenerator|null $generator = null, int|null $minLength = null, int|null $maxLength = null): string
+    {
+        return ($generator ?? new StringGenerator())->generateNonMatching($this, $minLength, $maxLength);
+    }
+
+    /**
+     * Different random strings, all matching the whole pattern, or with $matching false all not.
+     *
+     *     $info->generateMany(10, minLength: 4);
+     *
+     * @param int $count how many, at least one
+     * @param int<0, max>|null $minLength the fewest characters
+     * @param int<0, max>|null $maxLength the most characters
+     *
+     * @return non-empty-list<string>
+     *
+     * @throws RegularExpressionException fewer were found
+     */
+    public function generateMany(
+        int $count,
+        StringGenerator|null $generator = null,
+        int|null $minLength = null,
+        int|null $maxLength = null,
+        bool $matching = true,
+    ): array {
+        return ($generator ?? new StringGenerator())->generateMany($this, $count, $minLength, $maxLength, $matching);
     }
 
     /**

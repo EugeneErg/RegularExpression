@@ -21,6 +21,7 @@ use function strlen;
 use const FILE_IGNORE_NEW_LINES;
 use const FILE_SKIP_EMPTY_LINES;
 use const JSON_THROW_ON_ERROR;
+use const PHP_INT_MAX;
 
 /**
  * @internal
@@ -30,6 +31,18 @@ final class StringGeneratorTest extends TestCase
     private static function generator(): StringGenerator
     {
         return new StringGenerator(randomizer: new Randomizer(new Mt19937(42)));
+    }
+
+    /**
+     * @param list<string> $strings
+     *
+     * @return list<string>
+     */
+    private static function sorted(array $strings): array
+    {
+        sort($strings);
+
+        return $strings;
     }
 
     /**
@@ -188,5 +201,153 @@ final class StringGeneratorTest extends TestCase
         yield 'endless recursion' => ['/(a(?1)b)/', 'was found in 5 attempts'];
 
         yield 'too long' => ['/a{2000}/', 'Every string matching /a{2000}/ is longer than 1000.'];
+    }
+
+    /**
+     * @param int<0, max>|null $minLength
+     * @param int<0, max>|null $maxLength
+     */
+    #[Test]
+    #[DataProvider('provideAimsAtALengthCases')]
+    public function aimsAtALength(string $pattern, int|null $minLength, int|null $maxLength): void
+    {
+        $information = RegularExpressionInformation::fromPattern($pattern);
+        $whole = '{\\A(?:' . $information->tree->body . ')\\z}' . (str_ends_with($pattern, 'u') ? 'u' : '');
+        $generator = self::generator();
+
+        for ($i = 0; $i < 20; ++$i) {
+            $string = $information->generate($generator, $minLength, $maxLength);
+            $length = mb_strlen($string, 'UTF-8');
+
+            $this->assertSame(1, preg_match($whole, $string), $string);
+            $this->assertGreaterThanOrEqual($minLength ?? 0, $length, $string);
+            $this->assertLessThanOrEqual($maxLength ?? PHP_INT_MAX, $length, $string);
+        }
+    }
+
+    /**
+     * @return iterable<string, array{string, int<0, max>|null, int<0, max>|null}>
+     */
+    public static function provideAimsAtALengthCases(): iterable
+    {
+        yield 'exact' => ['/\\w+/', 12, 12];
+
+        yield 'a range' => ['/[A-Z]\\d{2,4}-[a-z]+/', 8, 10];
+
+        yield 'only a minimum, far past the usual repeats' => ['/\\d+/', 40, null];
+
+        yield 'only a maximum' => ['/[a-z]*x/', null, 3];
+
+        yield 'branches of different lengths' => ['/(?:a|bb|ccc)+/', 7, 7];
+
+        yield 'a backreference' => ['/(?<w>[a-z]+)=\\k<w>/', 9, 9];
+
+        yield 'recursion' => ['/\\((?:[^()]|(?R))*\\)/', 10, 10];
+
+        yield 'characters, not bytes' => ['/\\p{Cyrillic}+/u', 5, 5];
+
+        yield 'nothing' => ['/x*/', 0, 0];
+    }
+
+    /**
+     * @param int<0, max>|null $minLength
+     * @param int<0, max>|null $maxLength
+     */
+    #[Test]
+    #[DataProvider('provideRefusesALengthThePatternCannotHaveCases')]
+    public function refusesALengthThePatternCannotHave(string $pattern, int|null $minLength, int|null $maxLength, string $message): void
+    {
+        $this->expectException(RegularExpressionException::class);
+        $this->expectExceptionMessage($message);
+
+        RegularExpressionInformation::fromPattern($pattern)->generate(self::generator(), $minLength, $maxLength);
+    }
+
+    /**
+     * @return iterable<string, array{string, int<0, max>|null, int<0, max>|null, string}>
+     */
+    public static function provideRefusesALengthThePatternCannotHaveCases(): iterable
+    {
+        yield 'too long' => ['/\\d{2}/', 5, null, 'No string matching /\\d{2}/ of length 5 or more can exist: its strings have 2 to 2 characters.'];
+
+        yield 'too short' => ['/\\d{2,}/', null, 1, 'No string matching /\\d{2,}/ of length 1 or less can exist: its strings have 2 to any number of characters.'];
+
+        yield 'minimum over maximum' => ['/\\d*/', 5, 4, 'of length 5 to 4 can exist'];
+
+        yield 'the length of a backreference is known' => ['/(..)\\1/', 3, 3, 'No string matching /(..)\\1/ of length 3 can exist: its strings have 4 to 4 characters.'];
+
+        yield 'a length between the possible ones' => ['/(?:ab)+/', 3, 3, 'No string matching /(?:ab)+/ of length 3 was found in 100 attempts.'];
+    }
+
+    #[Test]
+    public function generatesDifferentStrings(): void
+    {
+        $strings = RegularExpressionInformation::fromPattern('/[a-c]{2}/')->generateMany(9, self::generator());
+
+        $this->assertCount(9, $strings);
+        $this->assertSame(['aa', 'ab', 'ac', 'ba', 'bb', 'bc', 'ca', 'cb', 'cc'], self::sorted($strings));
+    }
+
+    #[Test]
+    public function saysWhenThereAreFewerDifferentStrings(): void
+    {
+        $this->expectException(RegularExpressionException::class);
+        $this->expectExceptionMessage('Only 2 different strings matching /a|b/ were found, 3 were wanted.');
+
+        RegularExpressionInformation::fromPattern('/a|b/')->generateMany(3, self::generator());
+    }
+
+    /**
+     * @param int<0, max>|null $minLength
+     * @param int<0, max>|null $maxLength
+     */
+    #[Test]
+    #[DataProvider('provideGeneratesStringsThePatternDoesNotMatchCases')]
+    public function generatesStringsThePatternDoesNotMatch(string $pattern, int|null $minLength, int|null $maxLength): void
+    {
+        $information = RegularExpressionInformation::fromPattern($pattern);
+        $whole = '{\\A(?:' . $information->tree->body . ')\\z}' . (str_ends_with($pattern, 'u') ? 'u' : '');
+        $strings = $information->generateMany(20, self::generator(), $minLength, $maxLength, matching: false);
+
+        foreach ($strings as $string) {
+            $length = mb_strlen($string, 'UTF-8');
+
+            $this->assertSame(0, preg_match($whole, $string), $string);
+            $this->assertGreaterThanOrEqual($minLength ?? 0, $length, $string);
+            $this->assertLessThanOrEqual($maxLength ?? PHP_INT_MAX, $length, $string);
+        }
+    }
+
+    /**
+     * @return iterable<string, array{string, int<0, max>|null, int<0, max>|null}>
+     */
+    public static function provideGeneratesStringsThePatternDoesNotMatchCases(): iterable
+    {
+        yield 'a date' => ['/\\d{4}-\\d{2}-\\d{2}/', null, null];
+
+        yield 'an e-mail of a length' => ['/[a-z]+@[a-z]+\\.com/', 10, 12];
+
+        yield 'only a character missing' => ['/[^d]*/', null, null];
+
+        yield 'unicode' => ['/\\p{Cyrillic}+/u', 1, 3];
+    }
+
+    #[Test]
+    public function nearMissesAreCommon(): void
+    {
+        // many non-matching strings are a matching one changed a little: one character taken out, put in or changed
+        $strings = RegularExpressionInformation::fromPattern('/\\d{6}/')->generateMany(50, self::generator(), matching: false);
+        $near = array_filter($strings, static fn (string $string): bool => preg_match('{^(?=.{5,7}$)\\d*+\\D?\\d*+$}s', $string) === 1);
+
+        $this->assertGreaterThan(10, count($near));
+    }
+
+    #[Test]
+    public function givesUpOnAPatternThatMatchesEverything(): void
+    {
+        $this->expectException(RegularExpressionException::class);
+        $this->expectExceptionMessage('No string that /.*/s does not match was found in 5 attempts.');
+
+        RegularExpressionInformation::fromPattern('/.*/s')->generateNonMatching(new StringGenerator(attempts: 5));
     }
 }
