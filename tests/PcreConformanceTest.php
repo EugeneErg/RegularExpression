@@ -169,10 +169,16 @@ final class PcreConformanceTest extends TestCase
         // \K and (*ACCEPT) change what a match reports
         $checkLengths = preg_match('{\\\\K|ACCEPT}', $pattern) !== 1;
 
-        foreach ([...self::SUBJECTS, ...$subjects] as $subject) {
-            $count = @preg_match_all($original, $subject, $expected);
+        // PHP caches a compiled pattern with the JIT setting of its first use: a pattern another test
+        // compiled with the JIT would run with it here and could run out of JIT stack where its copy,
+        // compiled now, does not. (*NO_JIT) keeps both off the JIT, whatever ran first.
+        $originalRun = "\x01(*NO_JIT)" . $pattern . "\x01" . $flags;
+        $copyRun = "\x01(*NO_JIT)" . $rebuilt . "\x01" . $flags;
 
-            if ($count !== @preg_match_all($copy, $subject, $actual) || $expected !== $actual) {
+        foreach ([...self::SUBJECTS, ...$subjects] as $subject) {
+            $count = @preg_match_all($originalRun, $subject, $expected);
+
+            if ($count !== @preg_match_all($copyRun, $subject, $actual) || $expected !== $actual) {
                 return 'written back as ' . $rebuilt . ', matches differently on ' . json_encode($subject, JSON_INVALID_UTF8_SUBSTITUTE);
             }
 
