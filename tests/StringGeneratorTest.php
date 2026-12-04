@@ -398,4 +398,42 @@ final class StringGeneratorTest extends TestCase
 
         RegularExpression::fromPattern('/.*/s')->generateNonMatching(generator: new StringGenerator(attempts: 5));
     }
+
+    #[Test]
+    #[DataProvider('provideFindsAMatchInTheStringCases')]
+    public function findsAMatchInTheString(string $pattern): void
+    {
+        $regex = RegularExpression::fromPattern($pattern);
+
+        for ($i = 0; $i < 10; ++$i) {
+            $string = $regex->generateContaining(generator: self::generator());
+            $this->assertSame(1, preg_match($pattern, $string), $string);
+        }
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function provideFindsAMatchInTheStringCases(): iterable
+    {
+        yield 'a lookahead at the end' => ['/(And|Or)(?=[A-Z])/'];
+
+        yield 'only a lookahead' => ['/(?=\\p{Lu})/u'];
+
+        yield 'a lookbehind at the start' => ['~(?<=\\w)([A-Z])~u'];
+
+        yield 'both' => ['/(?<={).*?(?=})/'];
+
+        yield 'a group in a lookbehind' => ['#(?<=(.))\\(([\\w\\x80-\\xFF]++)!?\\)(?=(.?))#'];
+
+        yield 'no lookaround' => ['/\\d+-\\d+/'];
+    }
+
+    #[Test]
+    public function saysWhenNoStringContainsAMatch(): void
+    {
+        $this->expectException(RegularExpressionException::class);
+
+        RegularExpression::fromPattern('/a(?=b)c/')->generateContaining(generator: new StringGenerator(attempts: 3));
+    }
 }

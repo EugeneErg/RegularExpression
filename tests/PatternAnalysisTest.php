@@ -17,8 +17,11 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
+use function is_string;
 use function ord;
 
+use const FILE_IGNORE_NEW_LINES;
+use const JSON_THROW_ON_ERROR;
 use const PCRE_VERSION;
 
 /**
@@ -247,5 +250,168 @@ final class PatternAnalysisTest extends TestCase
     {
         $this->assertCount(1, RegularExpression::fromPattern('//')->syntaxTree()->body->branches);
         $this->assertSame(0, RegularExpression::fromPattern('//')->maxLength());
+    }
+
+    #[Test]
+    #[DataProvider('provideExplainsAPatternCases')]
+    public function explainsAPattern(string $pattern, string $explanation): void
+    {
+        $this->assertSame($explanation, RegularExpression::fromPattern($pattern)->explain());
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function provideExplainsAPatternCases(): iterable
+    {
+        yield 'groups and repeats' => ['/(?<year>\\d{4})-(\\d\\d)?/', <<<'EOD'
+            - group 1 "year":
+              - a digit — 4 times
+            - "-"
+            - optional group 2:
+              - a digit — 2 times
+            EOD];
+
+        yield 'classes and anchors' => ['/^[a-z][a-z0-9_]{2,15}$/i', <<<'EOD'
+            - the start of the string
+            - a character from "a"–"z"
+            - a character from "a"–"z", "0"–"9" or "_" — 2 to 15 times
+            - the end of the string, or before a line break at its end
+            EOD];
+
+        yield 'alternatives' => ['/cat|dog food|(?:x)/', <<<'EOD'
+            - one of:
+              - "cat"
+              - "dog food"
+              - "x"
+            EOD];
+
+        yield 'lookarounds' => ['/(?<=\\$)\\d+(?![\\d.])/', <<<'EOD'
+            - preceded by:
+              - "$"
+            - a digit — one or more times
+            - not followed by:
+              - a character from a digit or "."
+            EOD];
+
+        yield 'modes' => ['/^.(?s).$/m', <<<'EOD'
+            - the start of a line
+            - any character except a line break
+            - from here on: dot matches line breaks
+            - any character
+            - the end of a line
+            EOD];
+
+        yield 'recursion and conditions' => ['/(a)?(?(1)\\((?R)?\\)|\\p{Lu}\\p{Cyrillic})/u', <<<'EOD'
+            - optional group 1:
+              - "a"
+            - if group 1 has matched, then:
+              - "("
+              - the whole pattern again (recursion) — optional
+              - ")"
+            - else:
+              - an uppercase letter
+              - a character of the Cyrillic script
+            EOD];
+
+        yield 'quantifier modes' => ['/x{2,}?y*+z{3}/', <<<'EOD'
+            - "x" — 2 or more times, as few as possible
+            - "y" — any number of times, as many as possible, never given back
+            - "z" — 3 times
+            EOD];
+    }
+
+    #[Test]
+    public function explainsEveryPatternOfThePcreTestSuite(): void
+    {
+        $count = 0;
+
+        $lines = file(__DIR__ . '/Fixtures/pcre2-testdata.jsonl');
+
+        foreach ($lines === false ? [] : $lines as $line) {
+            /** @var array{pattern: array{t?: string, b?: string}, flags: string} $data */
+            $data = json_decode($line, true, flags: JSON_THROW_ON_ERROR);
+            $pattern = $data['pattern']['t'] ?? base64_decode($data['pattern']['b'] ?? '', true);
+
+            if (!is_string($pattern) || @preg_match("\x01" . $pattern . "\x01" . $data['flags'], '') === false) {
+                continue;
+            }
+
+            $explanation = (new RegularExpression($pattern, $data['flags'], "\x01"))->explain();
+            $this->assertMatchesRegularExpression('/^(?:(?: {2})*- .*\\n?)*$/u', $explanation, $pattern);
+            ++$count;
+        }
+
+        $this->assertGreaterThan(3000, $count);
+    }
+
+    /**
+     * @param array<string, string> $requirements
+     */
+    #[Test]
+    #[DataProvider('provideListsWhatNeedsANewerPcreCases')]
+    public function listsWhatNeedsANewerPcre(string $pattern, array $requirements): void
+    {
+        $this->assertSame($requirements, RegularExpression::fromPattern($pattern)->pcreRequirements());
+    }
+
+    /**
+     * @return iterable<string, array{string, array<string, string>}>
+     */
+    public static function provideListsWhatNeedsANewerPcreCases(): iterable
+    {
+        yield 'nothing' => ['/^(?<a>\\w+)\\1$/i', []];
+
+        yield 'alphabetic assertions' => ['/(*pla:a)b/', ['alphabetic assertion names: (*pla:…), (*atomic:…)' => '10.33']];
+
+        yield 'not in a class or an escape' => ['/[(*pla:]\\(*pla:/', []];
+
+        yield 'options' => ['/(?^n)a(?x:b)/', ['(?^) to unset the options' => '10.32', 'options n and xx: (?n), (?xx)' => '10.30']];
+
+        yield 'verb names' => ['/a(*COMMIT:x)/', ['names on (*ACCEPT), (*FAIL) and (*COMMIT)' => '10.32']];
+
+        yield 'non-atomic assertions' => ['/(?*a)/', ['(?*…) and (?<*…) for non-atomic assertions' => '10.35', 'non-atomic assertions (*napla:…)' => '10.34']];
+    }
+
+    /**
+     * Checked on the suite against PCRE2 10.42 itself: what it compiles needs nothing newer, what it
+     * rejects and the installed PCRE compiles needs something newer.
+     */
+    #[Test]
+    public function knowsWhatPcre1042Lacks(): void
+    {
+        $rejects = file(__DIR__ . '/Fixtures/pcre2-10.42-rejects.txt', FILE_IGNORE_NEW_LINES);
+        $rejected = array_flip(array_map(intval(...), $rejects === false ? [] : $rejects));
+        $lines = file(__DIR__ . '/Fixtures/pcre2-testdata.jsonl');
+        $wrong = [];
+        $newer = 0;
+
+        foreach ($lines === false ? [] : $lines as $index => $line) {
+            /** @var array{pattern: array{t?: string, b?: string}, flags: string} $data */
+            $data = json_decode($line, true, flags: JSON_THROW_ON_ERROR);
+            $pattern = $data['pattern']['t'] ?? base64_decode($data['pattern']['b'] ?? '', true);
+
+            error_clear_last();
+
+            // not compiled: a warning; a failed match (a heap limit of 0) is no rejection
+            if (!is_string($pattern) || @preg_match("\x01" . $pattern . "\x01" . $data['flags'], '') === false && error_get_last() !== null) {
+                continue;
+            }
+
+            $minimum = (new RegularExpression($pattern, $data['flags'], "\x01"))->minimumPcreVersion();
+            $needsNewer = version_compare($minimum, '10.42', '>');
+            $newer += (int) $needsNewer;
+
+            if ($needsNewer !== isset($rejected[$index])) {
+                $wrong[] = $minimum . ' ' . $pattern;
+            }
+        }
+
+        $this->assertSame([], $wrong);
+
+        if (version_compare(explode(' ', PCRE_VERSION)[0], '10.45', '>=')) {
+            // the suite's newer patterns are there to check
+            $this->assertGreaterThan(20, $newer);
+        }
     }
 }

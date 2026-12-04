@@ -19,6 +19,7 @@
     "eugene-erg/peg-parser": "^1.0"
   },
   "require-dev": {
+    "fakerphp/faker": "^1.23",
     "laravel/pint": "^1.32",
     "phpstan/extension-installer": "^1.4",
     "phpstan/phpstan": "^2.2",
@@ -26,6 +27,16 @@
     "phpstan/phpstan-phpunit": "^2.1",
     "phpstan/phpstan-strict-rules": "^2.1",
     "phpunit/phpunit": "^12.5"
+  },
+  "suggest": {
+    "fakerphp/faker": "for RegularExpressionProvider: $faker->regex('/[A-Z]{3}-\\d{4}/')"
+  },
+  "extra": {
+    "phpstan": {
+      "includes": [
+        "extension.neon"
+      ]
+    }
   },
   "config": {
     "allow-plugins": {

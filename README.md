@@ -53,6 +53,31 @@ endless recursion) throws `RegularExpressionException` after `attempts` tries, a
 `maxLength` at once. On the PCRE2 test suite, a string is found for every one of the 1 378 patterns that some
 subject of the suite matches as a whole.
 
+### Patterns for searching
+
+A pattern made to search a text may match no string as a whole: `(And|Or)(?=[A-Z])` wants a letter after the
+match. `generateContaining()` makes a string the pattern finds a match in, as `preg_match()` searches — the
+lookaheads at its end and the lookbehinds at its start made into text around the match:
+
+```php
+RegularExpression::fromPattern('/(And|Or)(?=[A-Z])/')->generateContaining();   // e.g. "OrR"
+```
+
+### With Faker
+
+```php
+use EugeneErg\RegularExpression\Faker\RegularExpressionProvider;
+
+$faker->addProvider(new RegularExpressionProvider($faker));
+
+$faker->regex('/(?<w>[a-z]+)=\k<w>/');           // what regexify() cannot do
+$faker->regex('/\w+/', minLength: 12, maxLength: 12);
+$faker->regexNot('/[A-Z]{3}-\d{4}/');            // a near miss
+$faker->unique()->regex('/[a-z]{3}/');
+```
+
+`$faker->seed()` makes the strings repeat. `fakerphp/faker` is not a dependency: install it yourself.
+
 ### Length, several strings, strings that do not match
 
 ```php
@@ -136,6 +161,75 @@ $re->minLength();     // 5
 $re->maxLength();     // 7, or null when unlimited
 $re->syntaxTree();    // Syntax\Nodes\Pattern, read once
 $re->normalize();     // the pattern written back from the tree: /(?<year>\d{4})-(\d\d)?/
+```
+
+## ReDoS
+
+`findReDoS()` finds the repeats that make PCRE backtrack without end, and proves each one with an input:
+
+```php
+$v = RegularExpression::fromPattern('/^(\w+\s?)*$/')->findReDoS()[0];
+
+$v->kind;     // "exponential": a few dozen characters are enough ("polynomial": thousands are)
+$v->part;     // "(\w+\s?)*"
+$v->reason;   // "it repeats a part that repeats itself: a run of text can be split between the two in very many ways"
+$v->attack;   // "5i5i5i…5i!": preg_match() on it exhausts the backtrack limit
+$v->fix;      // "(\w+\s?)*+": the repeat made possessive — check the pattern still matches what it should
+```
+
+Every repeat that can run long is a suspect. For each, inputs are built the way ReDoS inputs are — text
+leading to the repeat, a piece it matches, many times, an ending that breaks the match — and PCRE itself
+runs them, with JIT off and the default backtrack limit. A repeat is reported only when PCRE gives up, so
+its own optimisations (a required character missing, auto-possessification) never raise a false alarm.
+An empty list is not a proof of safety; the search stops after `findReDoS(seconds: 5.0)`.
+
+## PCRE versions
+
+PHP uses the PCRE2 it was built with: 10.42 in PHP 8.3, newer in PHP 8.4, the system's one in many
+distributions (`PCRE_VERSION` says which). `pcreRequirements()` lists the syntax a pattern uses that not every
+release has, with the release that brought it; `minimumPcreVersion()` gives the oldest that reads the pattern:
+
+```php
+RegularExpression::fromPattern('/(*pla:\d)(?1(2))/')->pcreRequirements();
+// ['calls that return groups: (?1(2,3))' => '10.47', 'alphabetic assertion names: (*pla:…), (*atomic:…)' => '10.33']
+
+RegularExpression::fromPattern('/a{,3}/')->minimumPcreVersion();   // "10.43": text before, a quantifier since
+```
+
+The versions come from PCRE2's ChangeLog, from 10.23 on. They are checked against PCRE2 10.42 itself on the
+PCRE2 test suite: every pattern 10.42 compiles needs nothing newer, and every one it rejects that a newer PCRE
+compiles needs something newer. `syntaxTree('10.42')` reads a pattern as a given version does.
+
+## PHPStan
+
+The package has a PHPStan extension; with `phpstan/extension-installer` it is on by itself, otherwise
+include `vendor/eugene-erg/regular-expression/extension.neon`. For patterns written as constant strings:
+
+```php
+$m = RegularExpression::fromPattern('/(?<user>\w+)@(?<host>[\w.]+)/')->match($email);
+
+$m?->group('user');   // string|null — and string once $m is not null: the group takes part in every match
+$m?->group('hots');   // error: /(?<user>\w+)@(?<host>[\w.]+)/ has no group "hots"; its groups are 0, 1 "user", 2 "host".
+new RegularExpression('(');               // error: Invalid regular expression: … missing closing parenthesis at offset 1.
+RegularExpression::fromPattern('/^(a+)+$/');   // error: … can backtrack without end (exponential ReDoS) at (a+)+ …
+```
+
+- `match()`, `matchAll()`, `group()`, `capture()`, `has()` and an untyped `replace()` callback parameter get
+  types that know the groups: `string` for a group in every match, `string|null` for an optional one.
+- The ReDoS check runs the patterns through PCRE at analysis (1 s each at most). Switch it off or give it
+  more time: `parameters: regularExpression: {reDoS: false, reDoSSeconds: 1.0}`.
+
+## Explaining
+
+`explain()` reads the pattern out in plain English, one part per line:
+
+```php
+echo $re->explain();
+// - group 1 "year":
+//   - a digit — 4 times
+// - "-"
+// - optional group 2:
+//   - a digit — 2 times
 ```
 
 The tree is made of immutable nodes (`Syntax\Nodes`): `Alternation` of `Sequence`s of `Literal`, `CharacterType`

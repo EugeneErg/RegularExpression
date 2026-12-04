@@ -1,0 +1,671 @@
+{"pattern":"|<!--.*?-->|s","file":"tijsverkoyen/css-to-inline-styles/src/Css/Processor.php"}
+{"pattern":"|<style(?:\\s.*)?>(.*)</style>|isU","file":"tijsverkoyen/css-to-inline-styles/src/Css/Processor.php"}
+{"pattern":"/@charset \"[^\"]++\";/","file":"tijsverkoyen/css-to-inline-styles/src/Css/Processor.php"}
+{"pattern":"/@media [^{]*+{([^{}]++|{[^{}]*+})*+}/","file":"tijsverkoyen/css-to-inline-styles/src/Css/Processor.php"}
+{"pattern":"|/\\*.*?\\*/|","file":"tijsverkoyen/css-to-inline-styles/src/Css/Processor.php"}
+{"pattern":"/\\s\\s++/","file":"tijsverkoyen/css-to-inline-styles/src/Css/Processor.php"}
+{"pattern":"/\\s\\s+/","file":"tijsverkoyen/css-to-inline-styles/src/Css/Property/Processor.php"}
+{"pattern":"/  \\#/ix","file":"tijsverkoyen/css-to-inline-styles/src/Css/Rule/Processor.php"}
+{"pattern":"/\\(\\d+\\)/","file":"carbonphp/carbon-doctrine-types/src/Carbon/Doctrine/CarbonTypeConverter.php"}
+{"pattern":"/^[0-9]+\\-[0-9]+$/","file":"laravel/framework/src/Illuminate/Queue/Console/RetryCommand.php"}
+{"pattern":"/\"([^\"]+)\"/","file":"laravel/framework/src/Illuminate/Queue/Console/ListFailedCommand.php"}
+{"pattern":"/^(.*)(\\/[\\w-]*)(\\??.*)$/","file":"laravel/framework/src/Illuminate/Testing/Concerns/TestDatabases.php"}
+{"pattern":"#Cannot insert duplicate key row in object#i","file":"laravel/framework/src/Illuminate/Database/SqlServerConnection.php"}
+{"pattern":"/\\s+as\\s+/i","file":"laravel/framework/src/Illuminate/Database/Eloquent/Builder.php"}
+{"pattern":"/[^[:alnum:][:space:]_]/u","file":"laravel/framework/src/Illuminate/Database/Eloquent/Concerns/QueriesRelationships.php"}
+{"pattern":"/e([+-]?\\d+)$/i","file":"laravel/framework/src/Illuminate/Database/Eloquent/Concerns/HasAttributes.php"}
+{"pattern":"/^(\\d{4})-(\\d{1,2})-(\\d{1,2})$/","file":"laravel/framework/src/Illuminate/Database/Eloquent/Concerns/HasAttributes.php"}
+{"pattern":"/(?<=^|;)get([^;]+?)Attribute(;|$)/","file":"laravel/framework/src/Illuminate/Database/Eloquent/Concerns/HasAttributes.php"}
+{"pattern":"/(_)/u","file":"laravel/framework/src/Illuminate/Database/Eloquent/Concerns/HasRelationships.php"}
+{"pattern":"/^get(.+)Attribute$/","file":"laravel/framework/src/Illuminate/Database/Eloquent/ModelInspector.php"}
+{"pattern":"/eloquent.([a-zA-Z]+)\\: /","file":"laravel/framework/src/Illuminate/Database/Eloquent/ModelInspector.php"}
+{"pattern":"#Integrity constraint violation: 1062#i","file":"laravel/framework/src/Illuminate/Database/MySqlConnection.php"}
+{"pattern":"/([\\\\]+)?\\'/","file":"laravel/framework/src/Illuminate/Database/Concerns/CompilesJsonPaths.php"}
+{"pattern":"/(\\[[^\\]]+\\])+$/","file":"laravel/framework/src/Illuminate/Database/Concerns/CompilesJsonPaths.php"}
+{"pattern":"/[^\\s,\"']+/","file":"laravel/framework/src/Illuminate/Database/Concerns/ParsesSearchPath.php"}
+{"pattern":"//u","file":"laravel/framework/src/Illuminate/Database/Connection.php"}
+{"pattern":"/(And|Or)(?=[A-Z])/","file":"laravel/framework/src/Illuminate/Database/Query/Builder.php"}
+{"pattern":"/and |or /i","file":"laravel/framework/src/Illuminate/Database/Query/Grammars/Grammar.php"}
+{"pattern":"/^[a-zA-Z0-9_$]+$/","file":"laravel/framework/src/Illuminate/Database/Query/Grammars/SqlServerGrammar.php"}
+{"pattern":"/\\[([0-9]+)\\]$/","file":"laravel/framework/src/Illuminate/Database/Query/Grammars/SqlServerGrammar.php"}
+{"pattern":"/^(.+?)(\\(.*?\\))]$/","file":"laravel/framework/src/Illuminate/Database/Query/Grammars/SqlServerGrammar.php"}
+{"pattern":"/\\[(-?[0-9]+)\\]$/","file":"laravel/framework/src/Illuminate/Database/Query/Grammars/PostgresGrammar.php"}
+{"pattern":"/\\[([^\\]]+)\\]/","file":"laravel/framework/src/Illuminate/Database/Query/Grammars/PostgresGrammar.php"}
+{"pattern":"/^select\\b/i","file":"laravel/framework/src/Illuminate/Database/Query/Grammars/MySqlGrammar.php"}
+{"pattern":"/CREATE TABLE sqlite_.+?\\);[\\r\\n]+/is","file":"laravel/framework/src/Illuminate/Database/Schema/SqliteSchemaState.php"}
+{"pattern":"/\r\n|\n|\r/","file":"laravel/framework/src/Illuminate/Database/Schema/SqliteSchemaState.php"}
+{"pattern":"/^\\s*(--|INSERT\\s)/iu","file":"laravel/framework/src/Illuminate/Database/Schema/SqliteSchemaState.php"}
+{"pattern":"/\\s+AUTO_INCREMENT=[0-9]+/iu","file":"laravel/framework/src/Illuminate/Database/Schema/MySqlSchemaState.php"}
+{"pattern":"/(\\d+\\.\\d+\\.\\d+)/","file":"laravel/framework/src/Illuminate/Database/Schema/MySqlSchemaState.php"}
+{"pattern":"#(column(s)? .* (is|are) not unique|UNIQUE constraint failed: .*)#i","file":"laravel/framework/src/Illuminate/Database/SQLiteConnection.php"}
+{"pattern":"/\\?/","file":"laravel/framework/src/Illuminate/Foundation/Exceptions/Renderer/Exception.php"}
+{"pattern":"/\\B@(@?\\w+(?:::\\w+)?)([ \\t]*)(\\( ( (?>[^()]+) | (?3) )* \\))?/x","file":"laravel/framework/src/Illuminate/Foundation/Exceptions/Renderer/Mappers/BladeMapper.php"}
+{"pattern":"/<\\s*x[-:]([\\w\\-:.]*)/mx","file":"laravel/framework/src/Illuminate/Foundation/Exceptions/Renderer/Mappers/BladeMapper.php"}
+{"pattern":"/^\\|---LINE:([0-9]+)---\\|$/m","file":"laravel/framework/src/Illuminate/Foundation/Exceptions/Renderer/Mappers/BladeMapper.php"}
+{"pattern":"/\\.(css|less|sass|scss|styl|stylus|pcss|postcss)(\\?[^\\.]*)?$/","file":"laravel/framework/src/Illuminate/Foundation/Vite.php"}
+{"pattern":"/\\/\\*\\*PATH\\s(.*)\\sENDPATH/","file":"laravel/framework/src/Illuminate/Foundation/Concerns/ResolvesDumpSource.php"}
+{"pattern":"#['\"]#","file":"laravel/framework/src/Illuminate/Foundation/Cloud/ExceptionReporter.php"}
+{"pattern":"#({[^}]+})#","file":"laravel/framework/src/Illuminate/Foundation/Console/RouteListCommand.php"}
+{"pattern":"/(.*)\\.(.*)$/","file":"laravel/framework/src/Illuminate/Foundation/Console/ConfigShowCommand.php"}
+{"pattern":"/^import .+;$/m","file":"laravel/framework/src/Illuminate/Foundation/Console/BroadcastingInstallCommand.php"}
+{"pattern":"/[^A-Za-z0-9_\\/\\\\]/","file":"laravel/framework/src/Illuminate/Foundation/Console/ObserverMakeCommand.php"}
+{"pattern":"/@.+$/","file":"laravel/framework/src/Illuminate/Foundation/Console/EventGenerateCommand.php"}
+{"pattern":"/\\r\\n|\\r|\\n/","file":"laravel/framework/src/Illuminate/Foundation/Console/EnvironmentEncryptCommand.php"}
+{"pattern":"/(\\[.*\\]):?([0-9]+)?/","file":"laravel/framework/src/Illuminate/Foundation/Console/ServeCommand.php"}
+{"pattern":"/(\\[\\w+\\s\\w+\\s\\d+\\s[\\d:]+\\s\\d{4}\\]\\s)?:(\\d+)\\s(?:(?:\\w+$)|(?:\\[.*))/","file":"laravel/framework/src/Illuminate/Foundation/Console/ServeCommand.php"}
+{"pattern":"/\\d{4}_\\d{2}_\\d{2}_\\d{6}_create_personal_access_tokens_table.php/","file":"laravel/framework/src/Illuminate/Foundation/Console/ApiInstallCommand.php"}
+{"pattern":"/\\d{4}_(\\d{2})_(\\d{2})_(\\d{6})_/","file":"laravel/framework/src/Illuminate/Foundation/Console/VendorPublishCommand.php"}
+{"pattern":"/^\\s*[\\{\\[]\\s*([-?\\d|*,\\.*]*)\\s*[\\}\\]](.*)/s","file":"laravel/framework/src/Illuminate/Translation/MessageSelector.php"}
+{"pattern":"/^\\s*[\\{\\[]\\s*[-?\\d|*,\\.*]*\\s*[\\}\\]]/","file":"laravel/framework/src/Illuminate/Translation/MessageSelector.php"}
+{"pattern":"/^['\"](.*)['\"]$/","file":"laravel/framework/src/Illuminate/Auth/Middleware/Authorize.php"}
+{"pattern":"~(?<!\\\\)((?:\\\\\\\\)*)/~","file":"laravel/framework/src/Illuminate/JsonSchema/ValidationRules.php"}
+{"pattern":"#^(sqlite3?):///#","file":"laravel/framework/src/Illuminate/Support/ConfigurationUrlParser.php"}
+{"pattern":"/(\\d+(\\.\\d+){2})/","file":"laravel/framework/src/Illuminate/Support/Composer.php"}
+{"pattern":"/(\")/","file":"laravel/framework/src/Illuminate/Support/ProcessUtils.php"}
+{"pattern":"/^[a-zA-Z0-9]+$/","file":"laravel/framework/src/Illuminate/Support/Env.php"}
+{"pattern":"/\\A(['\"])(.*)\\1\\z/","file":"laravel/framework/src/Illuminate/Support/Env.php"}
+{"pattern":"/^((?:https?|wss?|ftp):)([\\/\\\\]+)([^\\/\\\\?#]*)(\\\\?)/i","file":"laravel/framework/src/Illuminate/Support/Uri.php"}
+{"pattern":"/^[\\da-fA-F]{8}-[\\da-fA-F]{4}-[\\da-fA-F]{4}-[\\da-fA-F]{4}-[\\da-fA-F]{12}$/D","file":"laravel/framework/src/Illuminate/Support/Str.php"}
+{"pattern":"/[\\n\\r]+/","file":"laravel/framework/src/Illuminate/Support/Str.php"}
+{"pattern":"/(.*)\\s.*/","file":"laravel/framework/src/Illuminate/Support/Str.php"}
+{"pattern":"/[^0-9]/","file":"laravel/framework/src/Illuminate/Support/Str.php"}
+{"pattern":"/(.)(?=[A-Z])/u","file":"laravel/framework/src/Illuminate/Support/Str.php"}
+{"pattern":"/\\s+/u","file":"laravel/framework/src/Illuminate/Support/Str.php"}
+{"pattern":"~(\\s|\\x{3164}|\\x{1160})+~u","file":"laravel/framework/src/Illuminate/Support/Str.php"}
+{"pattern":"/(?=\\p{Lu})/u","file":"laravel/framework/src/Illuminate/Support/Str.php"}
+{"pattern":"/^(.*)[A-Za-z0-9\\x{0080}-\\x{FFFF}]$/u","file":"laravel/framework/src/Illuminate/Support/Pluralizer.php"}
+{"pattern":"/&([a-z])[a-z]+;/i","file":"laravel/framework/src/Illuminate/Cache/RateLimiter.php"}
+{"pattern":"/facade-.*\\.php$/","file":"laravel/framework/src/Illuminate/Cache/Console/ClearCommand.php"}
+{"pattern":"/(?<={).*?(?=})/","file":"laravel/framework/src/Illuminate/Routing/ResourceRegistrar.php"}
+{"pattern":"/\\{([\\w\\:]+?)\\??\\}/","file":"laravel/framework/src/Illuminate/Routing/RouteUri.php"}
+{"pattern":"/{(.*?)}/","file":"laravel/framework/src/Illuminate/Routing/RouteUrlGenerator.php"}
+{"pattern":"#^(//|[^/?])+#","file":"laravel/framework/src/Illuminate/Routing/RouteUrlGenerator.php"}
+{"pattern":"/\\{.*?\\}/","file":"laravel/framework/src/Illuminate/Routing/RouteUrlGenerator.php"}
+{"pattern":"/\\{.*?\\?\\}/","file":"laravel/framework/src/Illuminate/Routing/RouteUrlGenerator.php"}
+{"pattern":"/\\{(.*?)(\\?)?\\}/","file":"laravel/framework/src/Illuminate/Routing/RouteUrlGenerator.php"}
+{"pattern":"/#.*/","file":"laravel/framework/src/Illuminate/Routing/RouteUrlGenerator.php"}
+{"pattern":"/\\?.*/","file":"laravel/framework/src/Illuminate/Routing/UrlGenerator.php"}
+{"pattern":"~^(#|//|https?://|(mailto|tel|sms):)~","file":"laravel/framework/src/Illuminate/Routing/UrlGenerator.php"}
+{"pattern":"/\\{(.*?)\\}/","file":"laravel/framework/src/Illuminate/Routing/Route.php"}
+{"pattern":"/\\{(\\w+?)\\?\\}/","file":"laravel/framework/src/Illuminate/Routing/Route.php"}
+{"pattern":"/[\\\\\\x00-\\x20\\x7F]/","file":"laravel/framework/src/Illuminate/Http/RedirectResponse.php"}
+{"pattern":"/(\\p{Ll}+.*\\p{Lu})|(\\p{Lu}+.*\\p{Ll})/u","file":"laravel/framework/src/Illuminate/Validation/Rules/Password.php"}
+{"pattern":"/\\pL/u","file":"laravel/framework/src/Illuminate/Validation/Rules/Password.php"}
+{"pattern":"/\\p{Z}|\\p{S}|\\p{P}/u","file":"laravel/framework/src/Illuminate/Validation/Rules/Password.php"}
+{"pattern":"/\\pN/u","file":"laravel/framework/src/Illuminate/Validation/Rules/Password.php"}
+{"pattern":"/^validation\\.custom\\./","file":"laravel/framework/src/Illuminate/Validation/Concerns/FormatsMessages.php"}
+{"pattern":"/\\A[a-zA-Z]+\\z/u","file":"laravel/framework/src/Illuminate/Validation/Concerns/ValidatesAttributes.php"}
+{"pattern":"/\\A[\\pL\\pM]+\\z/u","file":"laravel/framework/src/Illuminate/Validation/Concerns/ValidatesAttributes.php"}
+{"pattern":"/\\A[a-zA-Z0-9_-]+\\z/u","file":"laravel/framework/src/Illuminate/Validation/Concerns/ValidatesAttributes.php"}
+{"pattern":"/\\A[\\pL\\pM\\pN_-]+\\z/u","file":"laravel/framework/src/Illuminate/Validation/Concerns/ValidatesAttributes.php"}
+{"pattern":"/\\A[a-zA-Z0-9]+\\z/u","file":"laravel/framework/src/Illuminate/Validation/Concerns/ValidatesAttributes.php"}
+{"pattern":"/\\A[\\pL\\pM\\pN]+\\z/u","file":"laravel/framework/src/Illuminate/Validation/Concerns/ValidatesAttributes.php"}
+{"pattern":"/^[+-]?\\d*+\\.?+(\\d*+)$/","file":"laravel/framework/src/Illuminate/Validation/Concerns/ValidatesAttributes.php"}
+{"pattern":"/^\\s*[+-]?\\d+\\s*\\z/","file":"laravel/framework/src/Illuminate/Validation/Concerns/ValidatesAttributes.php"}
+{"pattern":"/[^\\x00-\\x7F]/u","file":"laravel/framework/src/Illuminate/Validation/Concerns/ValidatesAttributes.php"}
+{"pattern":"/[\\r\\n]/","file":"laravel/framework/src/Illuminate/Validation/Concerns/ValidatesAttributes.php"}
+{"pattern":"/\\[(.*)\\]/","file":"laravel/framework/src/Illuminate/Validation/Concerns/ValidatesAttributes.php"}
+{"pattern":"/^#(?:(?:[0-9a-f]{3}){1,2}|(?:[0-9a-f]{4}){1,2})$/i","file":"laravel/framework/src/Illuminate/Validation/Concerns/ValidatesAttributes.php"}
+{"pattern":"/\\G([A-Za-z0-9+\\/=]+)@@([0-9a-f]{64})@@/","file":"laravel/framework/src/Illuminate/Concurrency/ProcessDriver.php"}
+{"pattern":"/[\r\n]{2,}/","file":"laravel/framework/src/Illuminate/Mail/Markdown.php"}
+{"pattern":"/<img.+?src=['\"]cid:([^'\"]+)['\"].*?>/is","file":"laravel/framework/src/Illuminate/Mail/Mailer.php"}
+{"pattern":"/^(contactListName=)*(?<ContactListName>[^;]+)(;\\s?topicName=(?<TopicName>.+))?$/ix","file":"laravel/framework/src/Illuminate/Mail/Transport/SesV2Transport.php"}
+{"pattern":"/\\[(\\d+)\\]/","file":"laravel/framework/src/Illuminate/Console/Scheduling/ScheduleTestCommand.php"}
+{"pattern":"/\\s+/","file":"laravel/framework/src/Illuminate/Console/Scheduling/CronExpressionTimezoneConverter.php"}
+{"pattern":"/^(\\*|\\d+(?:-\\d+)?)(?:\\/(\\d+))?$/","file":"laravel/framework/src/Illuminate/Console/Scheduling/CronExpressionTimezoneConverter.php"}
+{"pattern":"#(php artisan [\\w\\-:]+) (.+)#","file":"laravel/framework/src/Illuminate/Console/Scheduling/ScheduleListCommand.php"}
+{"pattern":"/^(-.$|--.*)/i","file":"laravel/framework/src/Illuminate/Console/Scheduling/Schedule.php"}
+{"pattern":"/(?P<imports>(?:^use [^;{]+;$\\n?)+)/m","file":"laravel/framework/src/Illuminate/Console/GeneratorCommand.php"}
+{"pattern":"/\\{\\s*(.*?)\\s*\\}/","file":"laravel/framework/src/Illuminate/Console/Parser.php"}
+{"pattern":"/[^\\s]+/","file":"laravel/framework/src/Illuminate/Console/Parser.php"}
+{"pattern":"/^-{2,}(.*)/","file":"laravel/framework/src/Illuminate/Console/Parser.php"}
+{"pattern":"/(.+)\\=\\*(.+)/","file":"laravel/framework/src/Illuminate/Console/Parser.php"}
+{"pattern":"/,\\s?/","file":"laravel/framework/src/Illuminate/Console/Parser.php"}
+{"pattern":"/(.+)\\=(.+)/","file":"laravel/framework/src/Illuminate/Console/Parser.php"}
+{"pattern":"/\\s*\\|\\s*/","file":"laravel/framework/src/Illuminate/Console/Parser.php"}
+{"pattern":"/\\s+:\\s+/","file":"laravel/framework/src/Illuminate/Console/Parser.php"}
+{"pattern":"/\\<[\\w=#\\/\\;,:.&,%?]+\\>|\\e\\[\\d+m/","file":"laravel/framework/src/Illuminate/Console/View/Components/Task.php"}
+{"pattern":"/<\\/\\s*x[-\\:][\\w\\-\\:\\.]*\\s*>/","file":"laravel/framework/src/Illuminate/View/Compilers/ComponentTagCompiler.php"}
+{"pattern":"/<\\/\\s*x[\\-\\:]slot[^>]*>/","file":"laravel/framework/src/Illuminate/View/Compilers/ComponentTagCompiler.php"}
+{"pattern":"/@(class)(\\( ( (?>[^()]+) | (?2) )* \\))/x","file":"laravel/framework/src/Illuminate/View/Compilers/ComponentTagCompiler.php"}
+{"pattern":"/@(style)(\\( ( (?>[^()]+) | (?2) )* \\))/x","file":"laravel/framework/src/Illuminate/View/Compilers/ComponentTagCompiler.php"}
+{"pattern":"/\\( *(.+) +as +(.+)\\)$/is","file":"laravel/framework/src/Illuminate/View/Compilers/Concerns/CompilesLoops.php"}
+{"pattern":"/\\( *(.+) +as +(.*)\\)$/is","file":"laravel/framework/src/Illuminate/View/Compilers/Concerns/CompilesLoops.php"}
+{"pattern":"/\\(\\s*(-?\\d+)\\s*\\)$/","file":"laravel/framework/src/Illuminate/View/Compilers/Concerns/CompilesLoops.php"}
+{"pattern":"/[\\(\\)]/","file":"laravel/framework/src/Illuminate/View/Compilers/Concerns/CompilesInjections.php"}
+{"pattern":"/[()]/","file":"laravel/framework/src/Illuminate/View/Compilers/Concerns/CompilesUseStatements.php"}
+{"pattern":"/(?<!@)@verbatim(\\s*)(.*?)@endverbatim/s","file":"laravel/framework/src/Illuminate/View/Compilers/BladeCompiler.php"}
+{"pattern":"/(?<!@)@php(.*?)@endphp/s","file":"laravel/framework/src/Illuminate/View/Compilers/BladeCompiler.php"}
+{"pattern":"/\\B@(@?\\w+(?:::\\w+)?)([ \\t]*)(\\( ( [\\S\\s]*? ) \\))?/x","file":"laravel/framework/src/Illuminate/View/Compilers/BladeCompiler.php"}
+{"pattern":"/^\\w+(?:::\\w+)?$/x","file":"laravel/framework/src/Illuminate/View/Compilers/BladeCompiler.php"}
+{"pattern":"/^[\\w\\-:.]+$/","file":"laravel/framework/src/Illuminate/View/DynamicComponent.php"}
+{"pattern":"/^[a-zA-Z_]\\w*$/","file":"laravel/framework/src/Illuminate/View/DynamicComponent.php"}
+{"pattern":"/<!--([\\s\\S]*?)-->/","file":"laravel/framework/src/Illuminate/View/ComponentSlot.php"}
+{"pattern":"/\\s$/","file":"laravel/prompts/src/Themes/Default/MultiSearchPromptRenderer.php"}
+{"pattern":"/\u001b\\]8;[^\u001b]*\u001b\\\\/","file":"laravel/prompts/src/Themes/Default/Concerns/InteractsWithStrings.php"}
+{"pattern":"/\u001b[^m]*m/","file":"laravel/prompts/src/Themes/Default/Concerns/InteractsWithStrings.php"}
+{"pattern":"/<(info|comment|question|error)>(.*?)<\\/\\1>/","file":"laravel/prompts/src/Themes/Default/Concerns/InteractsWithStrings.php"}
+{"pattern":"/<(?:(?:[fb]g|options)=[a-z0-9#,;-]+)+>(.*?)<\\/>/i","file":"laravel/prompts/src/Themes/Default/Concerns/InteractsWithStrings.php"}
+{"pattern":"/\\p{Cf}/u","file":"laravel/prompts/src/Themes/Default/Concerns/InteractsWithStrings.php"}
+{"pattern":"/^\\e\\[[0-9;]*m$/","file":"laravel/prompts/src/Themes/Default/Concerns/InteractsWithStrings.php"}
+{"pattern":"/.$/","file":"laravel/prompts/src/Themes/Default/Concerns/DrawsScrollbars.php"}
+{"pattern":"/`([^`]+)`/","file":"laravel/prompts/src/Themes/Default/CalloutRenderer.php"}
+{"pattern":"/\\e\\]8;;(.+?)\\e\\\\(.*?)\\e\\]8;;\\e\\\\/","file":"laravel/prompts/src/Themes/Default/CalloutRenderer.php"}
+{"pattern":"/rgb:([0-9a-f]+)\\/([0-9a-f]+)\\/([0-9a-f]+)/i","file":"laravel/prompts/src/Terminal.php"}
+{"pattern":"/\u001b\\[[0-9;?]*[A-Za-z]/","file":"laravel/prompts/src/Concerns/FakesInputOutput.php"}
+{"pattern":"/\\[(\\d+)m/","file":"laravel/prompts/src/Concerns/Termwind.php"}
+{"pattern":"/((?:\\p{L}\\p{M}*|\\p{N})+)/u","file":"laravel/prompts/src/Concerns/TypedValue.php"}
+{"pattern":"/\\e\\[(?:1)?G\\e\\[2K/","file":"laravel/prompts/src/Task.php"}
+{"pattern":"/(?:\\r?\\n)*$/","file":"laravel/prompts/src/Output/ConsoleOutput.php"}
+{"pattern":"~(?<=\\w)([A-Z])~u","file":"doctrine/inflector/src/Inflector.php"}
+{"pattern":"/[\\x80-\\xff]/","file":"doctrine/inflector/src/Inflector.php"}
+{"pattern":"{^\\* (.+?)\\s+([a-f0-9]{40})(?:\\s|$)}m","file":"monolog/monolog/src/Monolog/Processor/GitProcessor.php"}
+{"pattern":"/[\\x80-\\xFF]+/","file":"monolog/monolog/src/Monolog/Utils.php"}
+{"pattern":"/^\\s*(?<val>\\d+)(?:\\.\\d+)?\\s*(?<unit>[gmk]?)\\s*$/i","file":"monolog/monolog/src/Monolog/Utils.php"}
+{"pattern":"#[^\\w.-]#","file":"monolog/monolog/src/Monolog/Formatter/GelfMessageFormatter.php"}
+{"pattern":"/^(.+):([0-9]+)$/","file":"monolog/monolog/src/Monolog/Formatter/GelfMessageFormatter.php"}
+{"pattern":"{@anonymous\\x00.*?\\$[0-9a-f]++(?=::|$)}s","file":"monolog/monolog/src/Monolog/Formatter/NormalizerFormatter.php"}
+{"pattern":"/(?<!\\\\)\\\\[rn]/","file":"monolog/monolog/src/Monolog/Formatter/LineFormatter.php"}
+{"pattern":"/(.*)(Debug|Info|Notice|Warning|Error|Critical|Alert|Emergency)(.*)/","file":"monolog/monolog/src/Monolog/Handler/TestHandler.php"}
+{"pattern":"{\\bFirePHP/\\d+\\.\\d+\\b}","file":"monolog/monolog/src/Monolog/Handler/FirePHPHandler.php"}
+{"pattern":"/<(\\/?)([a-zA-Z][a-zA-Z0-9]*)\\b[^>]*>/","file":"monolog/monolog/src/Monolog/Handler/TelegramBotHandler.php"}
+{"pattern":"{[\\r\\n].*}","file":"monolog/monolog/src/Monolog/Handler/DeduplicationHandler.php"}
+{"pattern":"{^(fopen|mkdir|fwrite)\\(.*?\\): }","file":"monolog/monolog/src/Monolog/Handler/StreamHandler.php"}
+{"pattern":"#^[a-zA-Z][a-zA-Z0-9+.-]+:$#","file":"monolog/monolog/src/Monolog/Handler/RotatingFileHandler.php"}
+{"pattern":"{^(?:[^*?\\[]|\\[[*?\\[]\\])*}","file":"monolog/monolog/src/Monolog/Handler/RotatingFileHandler.php"}
+{"pattern":"{^[Yy](([/_.-]?m)([/_.-]?d([/_.-]?H)?)?)?$}","file":"monolog/monolog/src/Monolog/Handler/RotatingFileHandler.php"}
+{"pattern":"{[^a-zA-Z]+}","file":"monolog/monolog/src/Monolog/Handler/RotatingFileHandler.php"}
+{"pattern":"{[\\r\\n]+}","file":"monolog/monolog/src/Monolog/Handler/ErrorLogHandler.php"}
+{"pattern":"/$\\R?^/m","file":"monolog/monolog/src/Monolog/Handler/SyslogUdpHandler.php"}
+{"pattern":"/\\[\\[(.*?)\\]\\]\\{([^}]*)\\}/s","file":"monolog/monolog/src/Monolog/Handler/BrowserConsoleHandler.php"}
+{"pattern":"/macro\\s*:(.*?)(?:;|$)/","file":"monolog/monolog/src/Monolog/Handler/BrowserConsoleHandler.php"}
+{"pattern":"@^[0-9a-z\\-]+$@","file":"respect/validation/library/Rules/Slug.php"}
+{"pattern":"@^-|-$@","file":"respect/validation/library/Rules/Slug.php"}
+{"pattern":"/\\D/","file":"respect/validation/library/Rules/Imei.php"}
+{"pattern":"/^\\d{10}$/","file":"respect/validation/library/Rules/Nip.php"}
+{"pattern":"/[\\W_]/","file":"respect/validation/library/Rules/Cnpj.php"}
+{"pattern":"/^(\\s|[b-df-hj-np-tv-zB-DF-HJ-NP-TV-Z])*$/","file":"respect/validation/library/Rules/Consonant.php"}
+{"pattern":"/^(([0-9a-fA-F]{2}-){5}|([0-9a-fA-F]{2}:){5})[0-9a-fA-F]{2}$/","file":"respect/validation/library/Rules/MacAddress.php"}
+{"pattern":"/^-?\\d+$/","file":"respect/validation/library/Rules/IntVal.php"}
+{"pattern":"/^[0-9]+\\.[0-9]+\\.[0-9]+([+-][^+-][0-9A-Za-z-.]*)?$/","file":"respect/validation/library/Rules/Version.php"}
+{"pattern":"/^[gGhHisuvaA\\W]+$/","file":"respect/validation/library/Rules/Time.php"}
+{"pattern":"/^[a-zA-Z_\\x7f-\\xff][a-zA-Z0-9_\\x7f-\\xff]*$/","file":"respect/validation/library/Rules/PhpLabel.php"}
+{"pattern":"/^[aeiouAEIOU]+$/","file":"respect/validation/library/Rules/Vowel.php"}
+{"pattern":"/^[djSFmMnYy\\W]+$/","file":"respect/validation/library/Rules/Date.php"}
+{"pattern":"/[ .-]/","file":"respect/validation/library/Rules/CreditCard.php"}
+{"pattern":"/^\\d{11}$/","file":"respect/validation/library/Rules/Pesel.php"}
+{"pattern":"/^[A-Z0-9]{9}$/","file":"respect/validation/library/Rules/PolishIdCard.php"}
+{"pattern":"/^(\\d{2})(\\d{2})(\\d{2})([+\\-A-FU-Y])(\\d{3})([0-9A-FHJ-NPR-Y])$/","file":"respect/validation/library/Rules/Hetu.php"}
+{"pattern":"/[A-Z0-9]{15,34}/","file":"respect/validation/library/Rules/Iban.php"}
+{"pattern":"/[A-Z]/","file":"respect/validation/library/Rules/Iban.php"}
+{"pattern":"/^(\\d{8})([A-Z])$/","file":"respect/validation/library/Rules/Nif.php"}
+{"pattern":"/^([KLMXYZ])(\\d{7})([A-Z])$/","file":"respect/validation/library/Rules/Nif.php"}
+{"pattern":"/^([A-HJNP-SUVW])(\\d{7})([0-9A-Z])$/","file":"respect/validation/library/Rules/Nif.php"}
+{"pattern":"/^(\\d+\\.\\d)0*$/","file":"respect/validation/library/Rules/Decimal.php"}
+{"pattern":"{\\D}","file":"respect/validation/library/Rules/Cnh.php"}
+{"pattern":"#^[A-Za-z0-9+/\\n\\r]+={0,2}$#","file":"respect/validation/library/Rules/Base64.php"}
+{"pattern":"#\\s#","file":"respect/validation/library/Rules/NoWhitespace.php"}
+{"pattern":"/{{(\\w+)}}/","file":"respect/validation/library/Message/Formatter.php"}
+{"pattern":"/[djSFmMnYy]/","file":"respect/validation/library/Helpers/CanValidateDateTime.php"}
+{"pattern":"/\\A[A-Fa-f0-9]+\\z/","file":"ramsey/uuid/src/Generator/DefaultTimeGenerator.php"}
+{"pattern":"/\\A\\d+\\z/","file":"ramsey/uuid/src/Type/Integer.php"}
+{"pattern":"/e.*\\z/is","file":"ramsey/uuid/src/Type/Decimal.php"}
+{"pattern":"/\\s{2,}/","file":"ramsey/uuid/src/Provider/Dce/SystemDceSecurityProvider.php"}
+{"pattern":"/^https?:\\/\\/(?:www\\.)?(?:onlinekasyno-polis\\.pl|zonaminecraft\\.net|slotozilla\\.com)(\\/.*)?/","file":"nesbot/carbon/sponsors.php"}
+{"pattern":"/(<!-- <open-collective-sponsors> -->)[\\s\\S]+(<!-- <\\/open-collective-sponsors> -->)/","file":"nesbot/carbon/sponsors.php"}
+{"pattern":"/^R(\\d*|INF)$/","file":"nesbot/carbon/src/Carbon/CarbonPeriod.php"}
+{"pattern":"/\\d+/","file":"nesbot/carbon/src/Carbon/CarbonPeriod.php"}
+{"pattern":"/^(-?\\d(\\d(?![\\/-])|[^\\d\\/-]([\\/-])?)*|P[T\\d].*|(?:\\h*\\d+(?:\\.\\d+)?\\h*[a-z]+)+)$/i","file":"nesbot/carbon/src/Carbon/CarbonPeriod.php"}
+{"pattern":"/^\\0\\*\\0/","file":"nesbot/carbon/src/Carbon/CarbonPeriod.php"}
+{"pattern":"/^P[\\dT]/","file":"nesbot/carbon/src/Carbon/CarbonPeriod.php"}
+{"pattern":"/^R\\d/","file":"nesbot/carbon/src/Carbon/CarbonPeriod.php"}
+{"pattern":"/[a-z\\d]/i","file":"nesbot/carbon/src/Carbon/CarbonPeriod.php"}
+{"pattern":"/^[\\d.]/","file":"nesbot/carbon/src/Carbon/CarbonInterval.php"}
+{"pattern":"/^P\n                        (?:(?<year>[+-]?\\d*(?:\\.\\d+)?)Y)?\n                        (?:(?<month>[+-]?\\d*(?:\\.\\d+)?)M)?\n                        (?:(?<week>[+-]?\\d*(?:\\.\\d+)?)W)?\n                        (?:(?<day>[+-]?\\d*(?:\\.\\d+)?)D)?\n                        (?:T\n                            (?:(?<hour>[+-]?\\d*(?:\\.\\d+)?)H)?\n                            (?:(?<minute>[+-]?\\d*(?:\\.\\d+)?)M)?\n                            (?:(?<second>[+-]?\\d*(?:\\.\\d+)?)S)?\n                        )?\n                    $/x","file":"nesbot/carbon/src/Carbon/CarbonInterval.php"}
+{"pattern":"/^[\\d.-]+$/","file":"nesbot/carbon/src/Carbon/CarbonInterval.php"}
+{"pattern":"/s([,.])([uv])$/","file":"nesbot/carbon/src/Carbon/CarbonInterval.php"}
+{"pattern":"/^-?\\d+/","file":"nesbot/carbon/src/Carbon/CarbonInterval.php"}
+{"pattern":"/^P[T\\d]/","file":"nesbot/carbon/src/Carbon/CarbonInterval.php"}
+{"pattern":"/^(?:\\h*-?\\d+(?:\\.\\d+)?\\h*[a-z]+)+$/i","file":"nesbot/carbon/src/Carbon/CarbonInterval.php"}
+{"pattern":"/^(?<method>add|sub)(?<unit>[A-Z].*)$/","file":"nesbot/carbon/src/Carbon/CarbonInterval.php"}
+{"pattern":"/(\\s|\\d)/","file":"nesbot/carbon/src/Carbon/CarbonInterval.php"}
+{"pattern":"/^\\s*-?\\d/","file":"nesbot/carbon/src/Carbon/CarbonInterval.php"}
+{"pattern":"/^\\0.+\\0/","file":"nesbot/carbon/src/Carbon/CarbonInterval.php"}
+{"pattern":"/[_@][A-Za-z][a-z]{2,}/","file":"nesbot/carbon/src/Carbon/MessageFormatter/MessageFormatterMapper.php"}
+{"pattern":"/@deprecated/i","file":"nesbot/carbon/src/Carbon/PHPStan/MacroMethodReflection.php"}
+{"pattern":"/(\\[(В|в|У|у)\\])\\s+dddd/u","file":"nesbot/carbon/src/Carbon/Lang/uk.php"}
+{"pattern":"/\\[?(?:минулої|наступної)?\\s*\\]\\s+dddd/u","file":"nesbot/carbon/src/Carbon/Lang/uk.php"}
+{"pattern":"/^\\d.+$/","file":"nesbot/carbon/src/Carbon/Lang/it.php"}
+{"pattern":"/hodiny?(?!\\w)/","file":"nesbot/carbon/src/Carbon/Lang/cs.php"}
+{"pattern":"/minuty?(?!\\w)/","file":"nesbot/carbon/src/Carbon/Lang/cs.php"}
+{"pattern":"/sekundy?(?!\\w)/","file":"nesbot/carbon/src/Carbon/Lang/cs.php"}
+{"pattern":"/^[wWhHgGis]$/","file":"nesbot/carbon/src/Carbon/Lang/oc.php"}
+{"pattern":"/දින \\d+/u","file":"nesbot/carbon/src/Carbon/Lang/si.php"}
+{"pattern":"/сехет$/u","file":"nesbot/carbon/src/Carbon/Lang/cv.php"}
+{"pattern":"/ҫул/","file":"nesbot/carbon/src/Carbon/Lang/cv.php"}
+{"pattern":"/^(ein|eine|1)\\s+/u","file":"nesbot/carbon/src/Carbon/Lang/de.php"}
+{"pattern":"/^(ein|1)( Monat| Mon.| Tag| Tg.)/u","file":"nesbot/carbon/src/Carbon/Lang/de.php"}
+{"pattern":"/^(ein|1)( Jahr| J.)/u","file":"nesbot/carbon/src/Carbon/Lang/de.php"}
+{"pattern":"/^(een|één|1)\\s+/u","file":"nesbot/carbon/src/Carbon/Lang/nl.php"}
+{"pattern":"/^(een|één|1)( jaar|j| uur|u)/u","file":"nesbot/carbon/src/Carbon/Lang/nl.php"}
+{"pattern":"/[{\\[\\]].+?[}\\[\\]]/","file":"nesbot/carbon/src/Carbon/Unit.php"}
+{"pattern":"/^\\s*([+-]\\d+)(\\d{2})\\s*$/","file":"nesbot/carbon/src/Carbon/CarbonTimeZone.php"}
+{"pattern":"/\"timezone_type\";i:(\\d)/","file":"nesbot/carbon/src/Carbon/CarbonTimeZone.php"}
+{"pattern":"/(?<!\\\\)((?:\\\\{2})*)\\\\(\\w)/","file":"nesbot/carbon/src/Carbon/Factory.php"}
+{"pattern":"/\\\\.|./s","file":"nesbot/carbon/src/Carbon/Factory.php"}
+{"pattern":"/^[A-Z]+$/","file":"nesbot/carbon/src/Carbon/Language.php"}
+{"pattern":"/^(next|previous|last)\\s+(\\d{1,2}(h|am|pm|:\\d{1,2}(:\\d{1,2})?))$/i","file":"nesbot/carbon/src/Carbon/Traits/Modifiers.php"}
+{"pattern":"/^([+-]?\\d+)-(\\d{1,2})-(\\d{1,2})$/","file":"nesbot/carbon/src/Carbon/Traits/Eras.php"}
+{"pattern":"/^(?:Y+|x|X)$/","file":"nesbot/carbon/src/Carbon/Traits/Eras.php"}
+{"pattern":"/^(?:DDD[Do]?|[Hh]mm(?:ss)?|S+|O[YMDHhms])$/","file":"nesbot/carbon/src/Carbon/Traits/Eras.php"}
+{"pattern":"/^(?:[DMHhkms]{1,2}|[MD]o)$/","file":"nesbot/carbon/src/Carbon/Traits/Eras.php"}
+{"pattern":"/^\\d{1,14}$/","file":"nesbot/carbon/src/Carbon/Traits/Creator.php"}
+{"pattern":"/(?<!\\\\)((?:\\\\{2})*)c/","file":"nesbot/carbon/src/Carbon/Traits/Creator.php"}
+{"pattern":"/(?<!\\\\)(?:\\\\{2})*(a|A)/","file":"nesbot/carbon/src/Carbon/Traits/Creator.php"}
+{"pattern":"/(?<!\\\\)(?:\\\\{2})*(h|g|H|G)/","file":"nesbot/carbon/src/Carbon/Traits/Creator.php"}
+{"pattern":"/(am|pm|AM|PM)/","file":"nesbot/carbon/src/Carbon/Traits/Creator.php"}
+{"pattern":"/^(.*)(?<!\\\\)((?:\\\\{2})*)(a|A)(.*)$/U","file":"nesbot/carbon/src/Carbon/Traits/Creator.php"}
+{"pattern":"/^(.*)(am|pm|AM|PM)(.*)$/U","file":"nesbot/carbon/src/Carbon/Traits/Creator.php"}
+{"pattern":"/[HhGgisvuB]/","file":"nesbot/carbon/src/Carbon/Traits/Creator.php"}
+{"pattern":"/(?<!\\\\)(\\\\{2})*(LTS|LT|[Ll]{1,4})/","file":"nesbot/carbon/src/Carbon/Traits/Creator.php"}
+{"pattern":"/MMMM|MM|DD|dddd/","file":"nesbot/carbon/src/Carbon/Traits/Creator.php"}
+{"pattern":"/[aA]/","file":"nesbot/carbon/src/Carbon/Traits/Creator.php"}
+{"pattern":"/(?:\\\\[a-zA-Z]|[bfkqCEJKQRV]){2,}/","file":"nesbot/carbon/src/Carbon/Traits/Creator.php"}
+{"pattern":"/[a-zA-Z]/","file":"nesbot/carbon/src/Carbon/Traits/Creator.php"}
+{"pattern":"/\\\\./su","file":"nesbot/carbon/src/Carbon/Traits/Creator.php"}
+{"pattern":"/^([a-z]{2,})(In|Of)([A-Z][a-z]+)$/","file":"nesbot/carbon/src/Carbon/Traits/Date.php"}
+{"pattern":"/^([a-z]{2,})Of([A-Z][a-z]+)$/","file":"nesbot/carbon/src/Carbon/Traits/Date.php"}
+{"pattern":"/\\G(LTS|LT|l{1,4}|L{1,4})/","file":"nesbot/carbon/src/Carbon/Traits/Date.php"}
+{"pattern":"/^[A-Za-z]$/","file":"nesbot/carbon/src/Carbon/Traits/Date.php"}
+{"pattern":"/^(diff|floatDiff)In(Real|UTC|Utc)?(.+)$/","file":"nesbot/carbon/src/Carbon/Traits/Date.php"}
+{"pattern":"/^(Month|Quarter|Year|Decade|Century|Centurie|Millennium|Millennia)s?(No|With|Without|WithNo)Overflow$/","file":"nesbot/carbon/src/Carbon/Traits/Date.php"}
+{"pattern":"`[^\\d.]+`","file":"nesbot/carbon/src/Carbon/Traits/Timestamp.php"}
+{"pattern":"/^\\d+$/","file":"nesbot/carbon/src/Carbon/Traits/Comparison.php"}
+{"pattern":"/^(?:Jan|January|Feb|February|Mar|March|Apr|April|May|Jun|June|Jul|July|Aug|August|Sep|September|Oct|October|Nov|November|Dec|December)$/i","file":"nesbot/carbon/src/Carbon/Traits/Comparison.php"}
+{"pattern":"/^\\d{3,}-\\d{1,2}$/","file":"nesbot/carbon/src/Carbon/Traits/Comparison.php"}
+{"pattern":"/^(\\d{1,2})-(\\d{1,2})$/","file":"nesbot/carbon/src/Carbon/Traits/Comparison.php"}
+{"pattern":"/(\\d)h$/i","file":"nesbot/carbon/src/Carbon/Traits/Comparison.php"}
+{"pattern":"/\\d:\\d{1,2}:\\d{1,2}$/","file":"nesbot/carbon/src/Carbon/Traits/Comparison.php"}
+{"pattern":"/\\d:\\d{1,2}$/","file":"nesbot/carbon/src/Carbon/Traits/Comparison.php"}
+{"pattern":"/\\d(?:h|am|pm)$/","file":"nesbot/carbon/src/Carbon/Traits/Comparison.php"}
+{"pattern":"/^(?:january|february|march|april|may|june|july|august|september|october|november|december)(?:\\s+\\d+)?$/i","file":"nesbot/carbon/src/Carbon/Traits/Comparison.php"}
+{"pattern":"/^\\D+\\d/","file":"nesbot/carbon/src/Carbon/Traits/Localization.php"}
+{"pattern":"/^(?:a_)?(.+)_(?:standalone|ago|from_now|before|after|short|min)$/","file":"nesbot/carbon/src/Carbon/Traits/Localization.php"}
+{"pattern":"/\\{(?:-?\\d+(?:\\.\\d+)?|-?Inf)(?:,(?:-?\\d+|-?Inf))?}|[\\[\\]](?:-?\\d+(?:\\.\\d+)?|-?Inf)(?:,(?:-?\\d+|-?Inf))?[\\[\\]]/","file":"nesbot/carbon/src/Carbon/Traits/Localization.php"}
+{"pattern":"/(?<![a-z])[a-z]+(?![a-z])/i","file":"nesbot/carbon/src/Carbon/Traits/Localization.php"}
+{"pattern":"/^\\s*(?<precision>\\d+)?\\s*(?<unit>\\w+)(?<other>\\W.*)?$/","file":"nesbot/carbon/src/Carbon/Traits/IntervalRounding.php"}
+{"pattern":"/[-_]([a-z]{2,}|\\d{2,})/","file":"nesbot/carbon/src/Carbon/AbstractTranslator.php"}
+{"pattern":"/^([^_.-]+).*$/","file":"nesbot/carbon/src/Carbon/AbstractTranslator.php"}
+{"pattern":"/[_.-]+/","file":"nesbot/carbon/src/Carbon/AbstractTranslator.php"}
+{"pattern":"/^([^_]+).*$/","file":"nesbot/carbon/src/Carbon/AbstractTranslator.php"}
+{"pattern":"/(\\/\\/ <methods[\\s\\S]*>)([\\s\\S]+)(<\\/methods>)/mU","file":"nesbot/carbon/phpdoc.php"}
+{"pattern":"/(millenni)um$/i","file":"nesbot/carbon/phpdoc.php"}
+{"pattern":"/(centur)y$/i","file":"nesbot/carbon/phpdoc.php"}
+{"pattern":"/^array\\s*\\(\\s*\\)$/","file":"nesbot/carbon/phpdoc.php"}
+{"pattern":"/^array\\s*\\(([\\s\\S]+)\\)$/","file":"nesbot/carbon/phpdoc.php"}
+{"pattern":"/^[A-Z]/","file":"nesbot/carbon/phpdoc.php"}
+{"pattern":"/^\\\\(Date(?:Time(?:Immutable|Interface|Zone)?|Interval)|[a-z]*Exception|Closure)$/i","file":"nesbot/carbon/phpdoc.php"}
+{"pattern":"/^\\\\Carbon\\\\/","file":"nesbot/carbon/phpdoc.php"}
+{"pattern":"`^[ \\t]+(//|/*|#)[ \\t]*@deprecated(?:\\s(?<deprecation>[\\s\\S]*))?$`","file":"nesbot/carbon/phpdoc.php"}
+{"pattern":"/^\\s*(\\/\\/|#|\\*) {0,3}/m","file":"nesbot/carbon/phpdoc.php"}
+{"pattern":"/^(?:[a-z]+:[^\\n]+\\n)+$/","file":"nesbot/carbon/phpdoc.php"}
+{"pattern":"/^[a-z]{2,}(?<operator>In|Of)[A-Z][a-z]+$/","file":"nesbot/carbon/phpdoc.php"}
+{"pattern":"/^\\s*\\*\\s*@SuppressWarnings\\(.*$/m","file":"nesbot/carbon/phpdoc.php"}
+{"pattern":"/^\\/\\*+\\n([\\s\\S]+)\\s*\\*\\//","file":"nesbot/carbon/phpdoc.php"}
+{"pattern":"/^\\s*\\*\\s?/m","file":"nesbot/carbon/phpdoc.php"}
+{"pattern":"/^[\\s\\S]*%line1%([\\s\\S]*)%line2%[\\s\\S]*$/","file":"nesbot/carbon/phpdoc.php"}
+{"pattern":"/(%line1%[\\s\\S]*%line2%)/","file":"nesbot/carbon/phpdoc.php"}
+{"pattern":"`[\\\\/](Carbon\\w*)\\.php$`","file":"nesbot/carbon/phpdoc.php"}
+{"pattern":"/(<autodoc[\\s\\S]*>)([\\s\\S]+)(<\\/autodoc>)/mU","file":"nesbot/carbon/phpdoc.php"}
+{"pattern":"/(\\r\\n|\\r|\\n)/","file":"nesbot/carbon/phpdoc.php"}
+{"pattern":"/\\*\\s*@returns?\\s+(\\S+)/","file":"nesbot/carbon/phpdoc.php"}
+{"pattern":"/On branch ([^\\n]+)\\n/","file":"nesbot/carbon/build.php"}
+{"pattern":"#^(der|p12)$#iD","file":"guzzlehttp/guzzle/src/Handler/CurlFactory.php"}
+{"pattern":"/^=*(<[^>]+>|[^=]+)=*(.*)$/Ds","file":"guzzlehttp/psr7/src/Header.php"}
+{"pattern":"#//++#","file":"guzzlehttp/psr7/src/UriNormalizer.php"}
+{"pattern":"/[^\\pL\\pM\\pN\\pP\\pS\\pZ\\n\\r\\t]/u","file":"guzzlehttp/psr7/src/Message.php"}
+{"pattern":"/\r?\n\r?\n/","file":"guzzlehttp/psr7/src/Message.php"}
+{"pattern":"/\r?\n/","file":"guzzlehttp/psr7/src/Message.php"}
+{"pattern":"/(?:^HTTP\\/|^[A-Z]+ \\S+ HTTP\\/)(\\d+(?:\\.\\d+)?)/i","file":"guzzlehttp/psr7/src/Message.php"}
+{"pattern":"/^[\\S]+\\s+([a-zA-Z]+:\\/\\/|\\/).*/","file":"guzzlehttp/psr7/src/Message.php"}
+{"pattern":"/^HTTP\\/.* [0-9]{3}( .*|$)/D","file":"guzzlehttp/psr7/src/Message.php"}
+{"pattern":"/[\\x00-\\x20\\x7F\\/\\?#@\\\\]/","file":"guzzlehttp/psr7/src/Rfc7230.php"}
+{"pattern":"/^[a-zA-Z0-9'`#$%&*+.^_|~!-]+$/D","file":"guzzlehttp/psr7/src/MessageTrait.php"}
+{"pattern":"/^[\\x20\\x09\\x21-\\x7E\\x80-\\xFF]*$/D","file":"guzzlehttp/psr7/src/MessageTrait.php"}
+{"pattern":"%\\A([0-9A-Za-z+.-]+://\\[[^\\]\\x00-\\x20\\x7F/?#@]+\\])(.*)\\z%s","file":"guzzlehttp/psr7/src/Uri.php"}
+{"pattern":"%\\A(?::[0-9]*)?(?:[/?#].*)?\\z%s","file":"guzzlehttp/psr7/src/Uri.php"}
+{"pattern":"%[^:/@?&=#]+%usD","file":"guzzlehttp/psr7/src/Uri.php"}
+{"pattern":"/^[a-z][a-z0-9.+-]*$/D","file":"guzzlehttp/psr7/src/Uri.php"}
+{"pattern":"/^[+-]?\\d+$/D","file":"guzzlehttp/psr7/src/ServerRequest.php"}
+{"pattern":"/^(.*)L$/","file":"dragonmantank/cron-expression/src/Cron/DayOfWeekField.php"}
+{"pattern":"/^(.*)W$/","file":"dragonmantank/cron-expression/src/Cron/DayOfMonthField.php"}
+{"pattern":"/^@\\w+$/","file":"dragonmantank/cron-expression/src/Cron/CronExpression.php"}
+{"pattern":"/\\s/","file":"dragonmantank/cron-expression/src/Cron/CronExpression.php"}
+{"pattern":"#\\s.*#","file":"nette/schema/src/Schema/Helpers.php"}
+{"pattern":"#[\\w\\\\]+#","file":"nette/schema/src/Schema/Helpers.php"}
+{"pattern":"~( ?)%(\\w+)%~","file":"nette/schema/src/Schema/Message.php"}
+{"pattern":"~\r\n?|\u2028|\u2029~","file":"nette/utils/src/Utils/Strings.php"}
+{"pattern":"~\r\n?|\n|\u2028|\u2029~","file":"nette/utils/src/Utils/Strings.php"}
+{"pattern":"#[\\x80-\\xBF]#","file":"nette/utils/src/Utils/Strings.php"}
+{"pattern":"#^[+-]?[0-9]+$#D","file":"nette/utils/src/Utils/Validators.php"}
+{"pattern":"#^[+-]?([0-9]++\\.?[0-9]*|\\.[0-9]+)$#D","file":"nette/utils/src/Utils/Validators.php"}
+{"pattern":"##u","file":"nette/utils/src/Utils/Validators.php"}
+{"pattern":"#^[a-z\\d+.-]+:\\S+$#Di","file":"nette/utils/src/Utils/Validators.php"}
+{"pattern":"#^[a-zA-Z_\\x7f-\\xff][a-zA-Z0-9_\\x7f-\\xff]*$#D","file":"nette/utils/src/Utils/Validators.php"}
+{"pattern":"#^(self|parent|static)$#Di","file":"nette/utils/src/Utils/Validators.php"}
+{"pattern":"~(?<=^|[/\\\\])\\*\\*(?![/\\\\])~","file":"nette/utils/src/Utils/Finder.php"}
+{"pattern":"~^/?(\\*\\*/)?(.+?)(/\\*\\*|/\\*|/|)$~D","file":"nette/utils/src/Utils/Finder.php"}
+{"pattern":"#^(?:([=<>!]=?|<>)\\s*)?((?:\\d*\\.)?\\d+)\\s*(K|M|G|)B?$#Di","file":"nette/utils/src/Utils/Finder.php"}
+{"pattern":"#^(?:([=<>!]=?|<>)\\s*)?(.+)$#Di","file":"nette/utils/src/Utils/Finder.php"}
+{"pattern":"~\\.?[\\\\/]~A","file":"nette/utils/src/Utils/Finder.php"}
+{"pattern":"~(?<=^|[\\\\/])\\*\\*($|[\\\\/])~","file":"nette/utils/src/Utils/Finder.php"}
+{"pattern":"#^\\w+\\(.*?\\): #","file":"nette/utils/src/Utils/Helpers.php"}
+{"pattern":"/[+-]?\\s*\\d+\\s+((microsecond|millisecond|[mµu]sec)s?|[mµ]s|sec(ond)?s?|min(ute)?s?|hours?)(\\s+ago)?\\b/iu","file":"nette/utils/src/Utils/DateTime.php"}
+{"pattern":"#.-.#","file":"nette/utils/src/Utils/Random.php"}
+{"pattern":"#([a-z]:)?[/\\\\]|[a-z][a-z0-9+.-]*://#Ai","file":"nette/utils/src/Utils/FileSystem.php"}
+{"pattern":"#[\\x00-\\x1F<>:\"|?*\\\\/]#","file":"nette/utils/src/Utils/FileSystem.php"}
+{"pattern":"#^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])$#i","file":"nette/utils/src/Utils/FileSystem.php"}
+{"pattern":"#^[a-z][a-z0-9+.-]*://#i","file":"nette/utils/src/Utils/FileSystem.php"}
+{"pattern":"~[/\\\\]+~","file":"nette/utils/src/Utils/FileSystem.php"}
+{"pattern":"#(\\[]|->|=|\\|)#","file":"nette/utils/src/Utils/Arrays.php"}
+{"pattern":"~^  [ \\t*]*  @property(|-read|-write|-deprecated)  [ \\t]+  [^\\s$]+  [ \\t]+  \\$  (\\w+)  ()~mx","file":"nette/utils/src/Utils/ObjectHelpers.php"}
+{"pattern":"/[#?]/","file":"league/uri/Urn.php"}
+{"pattern":",^(file:/)([^/].*)$,i","file":"league/uri/Uri.php"}
+{"pattern":"/^[\\p{L}_$]$/u","file":"league/uri/UrlPattern/PathToRegexp.php"}
+{"pattern":"/^[\\p{L}\\p{N}_$]$/u","file":"league/uri/UrlPattern/PathToRegexp.php"}
+{"pattern":"/([.+*?^${}()[\\]|\\/\\\\])/","file":"league/uri/UrlPattern/PathToRegexp.php"}
+{"pattern":"/^[-+.A-Za-z0-9]*$/","file":"league/uri/UrlPattern/Parser.php"}
+{"pattern":"/^(?:0|[1-9]\\d*)$/","file":"league/uri/UriTemplate/VarSpecifier.php"}
+{"pattern":"~.+::~","file":"league/flysystem/src/AdapterTestUtilities/ExceptionThrowingFilesystemAdapter.php"}
+{"pattern":"#.* \\.(\\.)?$|^total#","file":"league/flysystem/src/Ftp/FtpAdapter.php"}
+{"pattern":"#^.*:$#","file":"league/flysystem/src/Ftp/FtpAdapter.php"}
+{"pattern":"~^\\./*|:$~","file":"league/flysystem/src/Ftp/FtpAdapter.php"}
+{"pattern":"/^[0-9]{2,4}-[0-9]{2}-[0-9]{2}/","file":"league/flysystem/src/Ftp/FtpAdapter.php"}
+{"pattern":"#\\s+#","file":"league/flysystem/src/Ftp/FtpAdapter.php"}
+{"pattern":"/^(md5|sha1|sha256|sha512):(.+)$/i","file":"league/flysystem/src/PhpseclibV3/SftpConnectionProvider.php"}
+{"pattern":"#\\p{C}+#u","file":"league/flysystem/src/WhitespacePathNormalizer.php"}
+{"pattern":"~(\"league/flysystem\": \"\\^[a-zA-Z0-9\\.-]+\")~ms","file":"league/flysystem/bin/set-flysystem-version.php"}
+{"pattern":"/%[0-9a-f]{2}/i","file":"league/uri-interfaces/Encoder.php"}
+{"pattern":"/%(?!25[A-Fa-f0-9]{2})[A-Fa-f0-9]{2}/","file":"league/uri-interfaces/Encoder.php"}
+{"pattern":"/%[A-Fa-f0-9]{2}|[^%]+|%/","file":"league/uri-interfaces/Idna/Converter.php"}
+{"pattern":"/^[A-Za-z]([-A-Za-z\\d+.]+)?$/","file":"league/uri-interfaces/UriString.php"}
+{"pattern":"/^[0-9A-Fa-f]{0,4}$/","file":"egulias/email-validator/src/Parser/DomainLiteral.php"}
+{"pattern":"/[^\\x00-\\x7F]/","file":"egulias/email-validator/src/Parser/DomainPart.php"}
+{"pattern":"{^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$}Di","file":"symfony/uid/Ulid.php"}
+{"pattern":"{^[0-9a-f]{8}(?:-[0-9a-f]{4}){2}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$}Di","file":"symfony/uid/Uuid.php"}
+{"pattern":"/^\\|++$/","file":"symfony/translation-contracts/TranslatorTrait.php"}
+{"pattern":"/(?:\\|\\||[^\\|])++/","file":"symfony/translation-contracts/TranslatorTrait.php"}
+{"pattern":"/^\\w+\\:\\s*(.*?)$/","file":"symfony/translation-contracts/TranslatorTrait.php"}
+{"pattern":"/[^a-zA-Z0-9\\x7f-\\xff]++/","file":"symfony/string/ByteString.php"}
+{"pattern":"/^[A-Z]{2}/","file":"symfony/string/ByteString.php"}
+{"pattern":"/([A-Z])(?=[A-Z][a-z])/","file":"symfony/string/ByteString.php"}
+{"pattern":"/([a-z\\d])([A-Z])/","file":"symfony/string/ByteString.php"}
+{"pattern":"/[\\x80-\\xFF]/","file":"symfony/string/ByteString.php"}
+{"pattern":"/(?:[ \n\r\t\f]{2,}+|[\n\r\t\f])/","file":"symfony/string/AbstractString.php"}
+{"pattern":"/^# EastAsianWidth-(\\d+\\.\\d+\\.\\d+)\\.txt/","file":"symfony/string/Resources/WcswidthDataGenerator.php"}
+{"pattern":"/^([A-H\\d]{4,})(?:\\.\\.([A-H\\d]{4,}))? +; [W|F]/m","file":"symfony/string/Resources/WcswidthDataGenerator.php"}
+{"pattern":"/^# DerivedGeneralCategory-(\\d+\\.\\d+\\.\\d+)\\.txt/","file":"symfony/string/Resources/WcswidthDataGenerator.php"}
+{"pattern":"/^([A-H\\d]{4,})(?:\\.\\.([A-H\\d]{4,}))? *; (?:Me|Mn)/m","file":"symfony/string/Resources/WcswidthDataGenerator.php"}
+{"pattern":"/\\p{Mn}++/u","file":"symfony/string/AbstractUnicodeString.php"}
+{"pattern":"/([AUO])̈(?=\\p{Ll})/u","file":"symfony/string/AbstractUnicodeString.php"}
+{"pattern":"/\\b.(?!\\p{Lu})/u","file":"symfony/string/AbstractUnicodeString.php"}
+{"pattern":"/[^\\pL0-9]++/u","file":"symfony/string/AbstractUnicodeString.php"}
+{"pattern":"/(\\p{Lu})(?=\\p{Lu}\\p{Ll})/u","file":"symfony/string/AbstractUnicodeString.php"}
+{"pattern":"/([\\p{Ll}0-9])(\\p{Lu})/u","file":"symfony/string/AbstractUnicodeString.php"}
+{"pattern":"/\\b./u","file":"symfony/string/AbstractUnicodeString.php"}
+{"pattern":"/\\.\\./u","file":"symfony/string/AbstractUnicodeString.php"}
+{"pattern":"/[^\\x20-\\x7E]/","file":"symfony/string/AbstractUnicodeString.php"}
+{"pattern":"/\\x1B\\][^\\x07\\x1B\\n\\r]*+\\x07/","file":"symfony/string/AbstractUnicodeString.php"}
+{"pattern":"/[\\p{Cc}\\x7F]++/u","file":"symfony/string/AbstractUnicodeString.php"}
+{"pattern":"/(?:\\x1B(?:\n                    \\[ [\\x30-\\x3F]*+ [\\x20-\\x2F]*+ [\\x40-\\x7E]\n                    | [P\\]X^_] .*? \\x1B\\\\\n                    | [\\x20-\\x2F]*+ [\\x30-\\x7E]?\n                )|[\\p{Cc}\\x7F]++)/xu","file":"symfony/string/AbstractUnicodeString.php"}
+{"pattern":"/(?<!\\x{200D})[\\x20-\\x7E]+|./us","file":"symfony/string/AbstractUnicodeString.php"}
+{"pattern":"/\\X/u","file":"symfony/string/UnicodeString.php"}
+{"pattern":"/^[a-zA-Z0-9_-]++$/D","file":"symfony/http-kernel/Profiler/FileProfilerStorage.php"}
+{"pattern":"/\\s*+,\\s*+(?![^{]*})/","file":"symfony/http-kernel/Kernel.php"}
+{"pattern":"/service \"\\.service_locator\\.[^\"]++\"/","file":"symfony/http-kernel/Controller/ArgumentResolver/ServiceValueResolver.php"}
+{"pattern":"/[a-zA-Z_\\x7f-\\xff][\\\\a-zA-Z0-9_\\x7f-\\xff]*+@anonymous\\x00.*?\\.php(?:0x?|:[0-9]++\\$)?[0-9a-fA-F]++/","file":"symfony/http-kernel/Controller/ControllerResolver.php"}
+{"pattern":"/Bundle$/","file":"symfony/http-kernel/Bundle/AbstractBundle.php"}
+{"pattern":"{^application/(?:\\w+\\++)*json$}i","file":"symfony/http-kernel/DataCollector/RequestDataCollector.php"}
+{"pattern":"~^(\\d+(?:\\.\\d+)*)(.+)?$~","file":"symfony/http-kernel/DataCollector/ConfigDataCollector.php"}
+{"pattern":"/^[a-zA-Z_\\x7f-\\xff][a-zA-Z0-9_\\x7f-\\xff]*+(?:\\\\[a-zA-Z_\\x7f-\\xff][a-zA-Z0-9_\\x7f-\\xff]*+)++$/","file":"symfony/http-kernel/DataCollector/LoggerDataCollector.php"}
+{"pattern":"/\\s*,\\s*/","file":"symfony/http-kernel/Attribute/IsSignatureValid.php"}
+{"pattern":"/(^|[(|&])\\\\/","file":"symfony/http-kernel/DependencyInjection/RegisterControllerArgumentLocatorsPass.php"}
+{"pattern":"#<esi\\:remove>.*?</esi\\:remove>#s","file":"symfony/http-kernel/HttpCache/Esi.php"}
+{"pattern":"#<esi\\:comment[^>]+>#s","file":"symfony/http-kernel/HttpCache/Esi.php"}
+{"pattern":"#<esi\\:include\\s+(.*?)\\s*(?:/|</esi\\:include)>#","file":"symfony/http-kernel/HttpCache/Esi.php"}
+{"pattern":"/(src|onerror|alt)=\"([^\"]*?)\"/","file":"symfony/http-kernel/HttpCache/Esi.php"}
+{"pattern":"#<!--\\#include\\s+(.*?)\\s*-->#","file":"symfony/http-kernel/HttpCache/Ssi.php"}
+{"pattern":"/(virtual)=\"([^\"]*?)\"/","file":"symfony/http-kernel/HttpCache/Ssi.php"}
+{"pattern":"/[\\s,]+/","file":"symfony/http-kernel/HttpCache/Store.php"}
+{"pattern":"#^https:#","file":"symfony/http-kernel/HttpCache/Store.php"}
+{"pattern":"#^http:#","file":"symfony/http-kernel/HttpCache/Store.php"}
+{"pattern":"/\\bt\\(|->trans\\(|TranslatableMessage|Symfony\\\\Component\\\\Validator\\\\Constraints/i","file":"symfony/translation/Extractor/PhpAstExtractor.php"}
+{"pattern":"{[\\\\/]+}","file":"symfony/translation/Extractor/Visitor/AbstractVisitor.php"}
+{"pattern":"/[&<>]/","file":"symfony/translation/Dumper/XliffFileDumper.php"}
+{"pattern":"/(&(?:amp|quot|#039|lt|gt);+)/","file":"symfony/translation/PseudoLocalizationTranslator.php"}
+{"pattern":"/ +/","file":"symfony/translation/PseudoLocalizationTranslator.php"}
+{"pattern":"/^[a-z0-9@_\\.\\-]*$/i","file":"symfony/translation/LocaleFallbackProvider.php"}
+{"pattern":"/[^\\p{L}]++/u","file":"symfony/translation/Resources/bin/translation-status.php"}
+{"pattern":"/(?![\\p{Cyrillic}\\p{Greek}])\\p{Latin}/u","file":"symfony/translation/Resources/bin/translation-status.php"}
+{"pattern":"/(?![\\p{Latin}\\p{Greek}])\\p{Cyrillic}/u","file":"symfony/translation/Resources/bin/translation-status.php"}
+{"pattern":"/(?![\\p{Latin}\\p{Cyrillic}])\\p{Greek}/u","file":"symfony/translation/Resources/bin/translation-status.php"}
+{"pattern":"/[^A-Za-z0-9]/","file":"symfony/polyfill-ctype/Ctype.php"}
+{"pattern":"/[^A-Za-z]/","file":"symfony/polyfill-ctype/Ctype.php"}
+{"pattern":"/[^\\x00-\\x1f\\x7f]/","file":"symfony/polyfill-ctype/Ctype.php"}
+{"pattern":"/[^!-~]/","file":"symfony/polyfill-ctype/Ctype.php"}
+{"pattern":"/[^a-z]/","file":"symfony/polyfill-ctype/Ctype.php"}
+{"pattern":"/[^ -~]/","file":"symfony/polyfill-ctype/Ctype.php"}
+{"pattern":"/[^!-\\/\\:-@\\[-`\\{-~]/","file":"symfony/polyfill-ctype/Ctype.php"}
+{"pattern":"/[^\\s]/","file":"symfony/polyfill-ctype/Ctype.php"}
+{"pattern":"/[^A-Z]/","file":"symfony/polyfill-ctype/Ctype.php"}
+{"pattern":"/[^A-Fa-f0-9]/","file":"symfony/polyfill-ctype/Ctype.php"}
+{"pattern":"/^[^\\:]+(?:::(?:[^\\:]+))?$/","file":"symfony/routing/Loader/ObjectLoader.php"}
+{"pattern":"/^(?:[a-zA-Z_\\x7f-\\xff][a-zA-Z0-9_\\x7f-\\xff]*+\\\\)++$/","file":"symfony/routing/Loader/Psr4DirectoryLoader.php"}
+{"pattern":"/^(?:\\\\?[a-zA-Z_\\x7f-\\xff][a-zA-Z0-9_\\x7f-\\xff]*)+$/","file":"symfony/routing/Loader/AttributeClassLoader.php"}
+{"pattern":"/[\\s,\\|]++/","file":"symfony/routing/Loader/XmlFileLoader.php"}
+{"pattern":"/\\(\\?(?:=|<=|!|<!)((?:[^()\\\\]+|\\\\.|\\((?1)\\))*)\\)/","file":"symfony/routing/Generator/UrlGenerator.php"}
+{"pattern":"#(?:^|/)\\.\\.?(?:/|$)#D","file":"symfony/routing/Generator/UrlGenerator.php"}
+{"pattern":"/[\\x00-\\x20#%\\/:<>?@\\[\\\\\\]^|\\x7F]|\\xE3\\x80\\x82|\\xEF\\xBC\\x8E|\\xEF\\xBD\\xA1/","file":"symfony/routing/Generator/UrlGenerator.php"}
+{"pattern":"/^\\(\\[[^\\]]++\\]\\+\\+\\)$/","file":"symfony/routing/Matcher/Dumper/StaticPrefixCollection.php"}
+{"pattern":"#(?<=(.))\\(([\\w\\x80-\\xFF]++)!?\\)(?=(.?))#","file":"symfony/routing/Matcher/Dumper/CompiledUrlMatcherDumper.php"}
+{"pattern":"#^(?:[\\w|?*+{},:)-]|\\((?!\\?)|\\(\\?[:|]|\\\\[dw]|\\[(?:\\w|\\\\[dw]|(?<=\\w)-(?=\\w)|(?<=\\[)-|-(?=\\]))++\\])++$#","file":"symfony/routing/Matcher/Dumper/CompiledUrlMatcherDumper.php"}
+{"pattern":"/ => \\[\\n        (\\[.+?),\\n    \\],/","file":"symfony/routing/Matcher/Dumper/CompiledUrlMatcherDumper.php"}
+{"pattern":"#[a-zA-Z]*$#","file":"symfony/routing/Matcher/Dumper/CompiledUrlMatcherDumper.php"}
+{"pattern":"#^.\\^(.*)\\$.[a-zA-Z]*$#","file":"symfony/routing/Matcher/Dumper/CompiledUrlMatcherDumper.php"}
+{"pattern":"#\\?P<([^>]++)>#","file":"symfony/routing/Matcher/Dumper/CompiledUrlMatcherDumper.php"}
+{"pattern":"#\\?P<[^>]++>#","file":"symfony/routing/Matcher/Dumper/CompiledUrlMatcherDumper.php"}
+{"pattern":"#\\{[\\w\\x80-\\xFF]+\\}/?$#","file":"symfony/routing/Matcher/Dumper/CompiledUrlMatcherDumper.php"}
+{"pattern":"/^./m","file":"symfony/routing/Matcher/Dumper/CompiledUrlMatcherDumper.php"}
+{"pattern":"#\\{(!)?([\\w\\x80-\\xFF]+)\\}#","file":"symfony/routing/RouteCompiler.php"}
+{"pattern":"/.$/u","file":"symfony/routing/RouteCompiler.php"}
+{"pattern":"/^\\d/","file":"symfony/routing/RouteCompiler.php"}
+{"pattern":"#^\\{[\\w\\x80-\\xFF]+\\}#","file":"symfony/routing/RouteCompiler.php"}
+{"pattern":"/[\\x80-\\xFF]|(?<!\\\\)\\\\(?:\\\\\\\\)*+(?-i:X|[pP][\\{CLMNPSZ]|x\\{[A-Fa-f0-9]{3})/","file":"symfony/routing/RouteCompiler.php"}
+{"pattern":"#\\{[\\w\\x80-\\xFF]+\\}#","file":"symfony/routing/RouteCompiler.php"}
+{"pattern":"/^./u","file":"symfony/routing/RouteCompiler.php"}
+{"pattern":"/\\G\\?(?:P?<(?![=!])[^>]++>|'[^']++')/","file":"symfony/routing/RouteCompiler.php"}
+{"pattern":"#[\\r\\n]|\\*/#","file":"symfony/routing/Alias.php"}
+{"pattern":"#\\{(!?)([\\w\\x80-\\xFF]++)(:([\\w\\x80-\\xFF]++)(\\.[\\w\\x80-\\xFF]++)?)?(<.*?>)?(\\?[^\\}]*+)?\\}#","file":"symfony/routing/Route.php"}
+{"pattern":"/[\\x00-\\x7F]|[\\xC0-\\xDF][\\x80-\\xBF]?|[\\xE0-\\xEF][\\x80-\\xBF]{0,2}|[\\xF0-\\xF7][\\x80-\\xBF]{0,3}|[\\xF8-\\xFB][\\x80-\\xBF]{0,4}|[\\xFC-\\xFD][\\x80-\\xBF]{0,5}|[\\x80-\\xBF\\xFE\\xFF]/s","file":"symfony/polyfill-intl-idn/Idn.php"}
+{"pattern":"/^\\s*\\[(?:PATH|HOST)\\s*=/mi","file":"symfony/process/PhpSubprocess.php"}
+{"pattern":"/\"(?:(\n                [^\"%!^]*+\n                (?:\n                    (?: !LF! | \"(?:\\^[%!^])?+\" )\n                    [^\"%!^]*+\n                )++\n            ) | [^\"]*+ )\"/x","file":"symfony/process/Process.php"}
+{"pattern":"/(\\\\*)\"/","file":"symfony/process/Process.php"}
+{"pattern":"{(\\\\*+)\"}","file":"symfony/process/Process.php"}
+{"pattern":"/[()%!^\"<>&|\\s[\\]=;*?'$]/","file":"symfony/process/Process.php"}
+{"pattern":"/(\\\\+)$/","file":"symfony/process/Process.php"}
+{"pattern":"/\"\\$\\{:([_a-zA-Z]++[_a-zA-Z0-9]*+)\\}\"/","file":"symfony/process/Process.php"}
+{"pattern":"/./u","file":"symfony/process/Process.php"}
+{"pattern":"/./","file":"symfony/process/Process.php"}
+{"pattern":"/[\\xF0-\\xF4][\\x80-\\xBF]{3}/","file":"symfony/process/Process.php"}
+{"pattern":"/('[^']*+'|\"[^\"]*+\"|[\\[\\]]|position\\(\\) = (?:1|last\\(\\)(?: - 0)?)(?![\\d-]| -)|last\\(\\) = 1(?!\\d)|last\\(\\) - position\\(\\)|position\\(\\)|last\\(\\))/","file":"symfony/css-selector/XPath/XPathExpr.php"}
+{"pattern":"~^[a-zA-Z_][a-zA-Z0-9_.-]*$~","file":"symfony/css-selector/XPath/Extension/NodeExtension.php"}
+{"pattern":"/\\b(?:position|last)\\(\\)/","file":"symfony/css-selector/XPath/Extension/CombinationExtension.php"}
+{"pattern":"~.*\\\\([^\\\\]+)Node$~","file":"symfony/css-selector/Node/AbstractNode.php"}
+{"pattern":"/^(?:([a-z]++)\\|)?+([\\w-]++|\\*)?+#([\\w-]++)$/i","file":"symfony/css-selector/Parser/Shortcut/HashParser.php"}
+{"pattern":"/^(?:([a-z]++)\\|)?+([\\w-]++|\\*)?+\\.([\\w-]++)$/i","file":"symfony/css-selector/Parser/Shortcut/ClassParser.php"}
+{"pattern":"/^(?:([a-z]++)\\|)?([\\w-]++|\\*)$/i","file":"symfony/css-selector/Parser/Shortcut/ElementParser.php"}
+{"pattern":"/^[a-zA-Z0-9]++$/D","file":"symfony/polyfill-php83/Php83.php"}
+{"pattern":"/[^\\x07-\\x0D\\x1B\\x20-\\xFF]/","file":"symfony/error-handler/ErrorRenderer/HtmlErrorRenderer.php"}
+{"pattern":"#^<pre.*?>\\s*<code.*?>(.*)</code>\\s*</pre>#s","file":"symfony/error-handler/ErrorRenderer/HtmlErrorRenderer.php"}
+{"pattern":"#<span ([^>]++)>((?:[^<\\n]*+\\n)++[^<]*+)</span>#","file":"symfony/error-handler/ErrorRenderer/HtmlErrorRenderer.php"}
+{"pattern":"#^<code.*?>\\s*<span.*?>(.*)</span>\\s*</code>#s","file":"symfony/error-handler/ErrorRenderer/HtmlErrorRenderer.php"}
+{"pattern":"#<span ([^>]++)>((?:[^<]*+<br \\/>)++[^<]*+)</span>#","file":"symfony/error-handler/ErrorRenderer/HtmlErrorRenderer.php"}
+{"pattern":"/in (\"|&quot;)?(.+?)\\1(?: +(?:on|at))? +line (\\d+)/s","file":"symfony/error-handler/ErrorRenderer/HtmlErrorRenderer.php"}
+{"pattern":"/&([^>]++)>/","file":"symfony/error-handler/ErrorRenderer/FileLinkFormatter.php"}
+{"pattern":"/^namespace ([^;\\\\\\s]++)[;\\\\]/m","file":"symfony/error-handler/DebugClassLoader.php"}
+{"pattern":"/[.!]$/","file":"symfony/error-handler/DebugClassLoader.php"}
+{"pattern":"/[[:punct:]]$/","file":"symfony/error-handler/DebugClassLoader.php"}
+{"pattern":"/^(?:\\\\?[a-zA-Z_\\x80-\\xff][a-zA-Z0-9_\\x80-\\xff]*)+$/","file":"symfony/error-handler/DebugClassLoader.php"}
+{"pattern":"/((?:\\[\\])+)$/","file":"symfony/error-handler/DebugClassLoader.php"}
+{"pattern":"/^(class|interface|trait|abstract) /","file":"symfony/error-handler/DebugClassLoader.php"}
+{"pattern":"/\\)(?::[^;\\n]++)?(;?\\n)/","file":"symfony/error-handler/DebugClassLoader.php"}
+{"pattern":"{^@([-a-zA-Z0-9_:]++)(\\s|$)}","file":"symfony/error-handler/DebugClassLoader.php"}
+{"pattern":"{(\\s++|\\((?:[^()]*+|(?R))*\\)(?: *: *[^ ]++)?|<(?:[^<>]*+|(?R))*>|\\{(?:[^{}]*+|(?R))*\\})}","file":"symfony/error-handler/DebugClassLoader.php"}
+{"pattern":"{\\(([^()]*+|(?R))*\\)(?: *: *[^ ]++)?|<([^<>]*+|(?R))*>|\\{([^{}]*+|(?R))*\\}}","file":"symfony/error-handler/DebugClassLoader.php"}
+{"pattern":"/^Call to undefined method (.*)::(.*)\\(\\)$/","file":"symfony/error-handler/ErrorEnhancer/UndefinedMethodErrorEnhancer.php"}
+{"pattern":"/^(Class|Interface|Trait) ['\"]([^'\"]+)['\"] not found$/","file":"symfony/error-handler/ErrorEnhancer/ClassNotFoundErrorEnhancer.php"}
+{"pattern":"/^v?(\\d+\\.\\d+)/","file":"symfony/error-handler/Resources/views/exception_full.html.php"}
+{"pattern":"{^\\s*(?:(?:abstract )?class|interface|trait) ([^\\s]++)}m","file":"symfony/error-handler/Resources/bin/extract-tentative-return-types.php"}
+{"pattern":"{@tentative-return-type.*?[\\s]function ([^(]++)[^)]++\\)\\s*+:\\s*+([^\\n;\\{]++)}s","file":"symfony/error-handler/Resources/bin/extract-tentative-return-types.php"}
+{"pattern":"~\\r\\n?|\\n~","file":"symfony/finder/Gitignore.php"}
+{"pattern":"~(?<!\\\\)((?:\\\\\\\\)*+) +$~","file":"symfony/finder/Gitignore.php"}
+{"pattern":"~\\\\(.)~s","file":"symfony/finder/Gitignore.php"}
+{"pattern":"~\\\\\\[((?:\\\\[!^])?+)((?:\\\\\\])?+[^\\]]*)\\\\\\]~","file":"symfony/finder/Gitignore.php"}
+{"pattern":"~(?:(?:\\\\\\*){2,}(/?))+~","file":"symfony/finder/Gitignore.php"}
+{"pattern":"~\\\\\\*~","file":"symfony/finder/Gitignore.php"}
+{"pattern":"~\\\\\\?~","file":"symfony/finder/Gitignore.php"}
+{"pattern":"~(\\\\x[0-9A-F]{2}|\\\\?.)\\\\-(\\\\x[0-9A-F]{2}|\\\\?.)~","file":"symfony/finder/Gitignore.php"}
+{"pattern":"#^\\s*(==|!=|[<>]=?)?\\s*([0-9\\.]+)\\s*([kmg]i?)?\\s*$#i","file":"symfony/finder/Comparator/NumberComparator.php"}
+{"pattern":"#^\\s*(==|!=|[<>]=?|after|since|before|until)?\\s*(.+?)\\s*$#i","file":"symfony/finder/Comparator/DateComparator.php"}
+{"pattern":"#^[a-zA-Z][a-zA-Z0-9.+-]*://#","file":"symfony/finder/Finder.php"}
+{"pattern":"~^gitdir:\\s*(.+)~i","file":"symfony/finder/Iterator/VcsIgnoredFilterIterator.php"}
+{"pattern":"~^(?:[a-zA-Z]:)?[/\\\\]~","file":"symfony/finder/Iterator/VcsIgnoredFilterIterator.php"}
+{"pattern":"~(?<!\\\\) +$~","file":"symfony/finder/Iterator/VcsIgnoredFilterIterator.php"}
+{"pattern":"/[*?[:alnum:] \\\\]/","file":"symfony/finder/Iterator/MultiplePcreFilterIterator.php"}
+{"pattern":"/\\[:[a-z]++:\\]/A","file":"symfony/finder/Glob.php"}
+{"pattern":"/^[a-z0-9!#$%&'*.^_`|~-]+$/i","file":"symfony/http-foundation/HeaderUtils.php"}
+{"pattern":"/\\\\(.)|\"/","file":"symfony/http-foundation/HeaderUtils.php"}
+{"pattern":"/^[\\x20-\\x7e]*$/D","file":"symfony/http-foundation/HeaderUtils.php"}
+{"pattern":"/[^[:alpha:]]/","file":"symfony/http-foundation/ParameterBag.php"}
+{"pattern":"/[^[:alnum:]]/","file":"symfony/http-foundation/ParameterBag.php"}
+{"pattern":"/[^[:digit:]]/","file":"symfony/http-foundation/ParameterBag.php"}
+{"pattern":"/^[a-zA-Z0-9,-]{22,250}$/","file":"symfony/http-foundation/Session/Storage/NativeSessionStorage.php"}
+{"pattern":"/([?&])prefix=[^&]*+&?/","file":"symfony/http-foundation/Session/Storage/Handler/SessionHandlerFactory.php"}
+{"pattern":"#^((?:pdo_)?sqlite3?):///#","file":"symfony/http-foundation/Session/Storage/Handler/PdoSessionHandler.php"}
+{"pattern":"/^[a-zA-Z0-9,-]{1,246}$/D","file":"symfony/http-foundation/Session/Storage/MockFileSessionStorage.php"}
+{"pattern":"#[^cgp]#","file":"symfony/http-foundation/Request.php"}
+{"pattern":"{^\\^((?:[a-z0-9_:-]|\\\\[^a-z0-9])++)\\$$}Di","file":"symfony/http-foundation/Request.php"}
+{"pattern":"{\\\\(.)}s","file":"symfony/http-foundation/Request.php"}
+{"pattern":"/:\\d+$/","file":"symfony/http-foundation/Request.php"}
+{"pattern":"~^(HTTP/)?([1-9]\\.[0-9])\\b~","file":"symfony/http-foundation/Request.php"}
+{"pattern":"#%[[:xdigit:]]{2}|.#s","file":"symfony/http-foundation/Request.php"}
+{"pattern":"/\\.[0-9]++\\.?$/D","file":"symfony/http-foundation/Request.php"}
+{"pattern":"/[-a-zA-Z0-9_]++\\.?/","file":"symfony/http-foundation/Request.php"}
+{"pattern":"/^[a-z][a-z0-9+.-]*:/i","file":"symfony/http-foundation/UrlHelper.php"}
+{"pattern":"/MSIE (.*?);/i","file":"symfony/http-foundation/Response.php"}
+{"pattern":"/(MSIE )(.*?);/","file":"symfony/http-foundation/Response.php"}
+{"pattern":"/^([a-z]{3}), (\\d{1,2}) ([a-z]{3}) (\\d{4}) (\\d{1,2}:\\d\\d:\\d\\d) ([a-z]+|[+-]\\d{4})$/i","file":"symfony/http-foundation/HeaderBag.php"}
+{"pattern":"/^([a-z]{6,9}), (\\d\\d)-([a-z]{3})-(\\d\\d) (\\d\\d:\\d\\d:\\d\\d) ([a-z]+|[+-]\\d{4})$/i","file":"symfony/http-foundation/HeaderBag.php"}
+{"pattern":"/^([a-z]{3}) ([a-z]{3}) ([ \\d]\\d) (\\d\\d:\\d\\d:\\d\\d) (\\d{4})$/i","file":"symfony/http-foundation/HeaderBag.php"}
+{"pattern":"/^-?\\d+$/D","file":"symfony/http-foundation/Cookie.php"}
+{"pattern":"/^bytes=(\\d*)-(\\d*)$/i","file":"symfony/http-foundation/BinaryFileResponse.php"}
+{"pattern":"/[\\s;,=]/","file":"symfony/http-foundation/AcceptHeader.php"}
+{"pattern":"/\r\n|[\r\n]/","file":"symfony/http-foundation/ServerEvent.php"}
+{"pattern":"/./us","file":"symfony/polyfill-intl-grapheme/Grapheme.php"}
+{"pattern":"/^(get|is|has)(.+)$/i","file":"symfony/validator/Mapping/Loader/AttributeLoader.php"}
+{"pattern":"/^\\d{4}-W(0[1-9]|[1-4][0-9]|5[0-3])$/","file":"symfony/validator/Constraints/Week.php"}
+{"pattern":"/^\\d{4}-W(0[1-9]|[1-4][0-9]|5[0-3])$/D","file":"symfony/validator/Constraints/WeekValidator.php"}
+{"pattern":"/^[+-]?[0-9]+$/D","file":"symfony/validator/Constraints/RangeValidator.php"}
+{"pattern":"/^[^-]{8}-[^-]{4}-[^-]{4}-[^-]{4}-[^-]{12}$/","file":"symfony/validator/Constraints/UlidValidator.php"}
+{"pattern":"/namespace (.+);/","file":"symfony/validator/Command/DebugCommand.php"}
+{"pattern":"/class +([^{ ]+)/","file":"symfony/validator/Command/DebugCommand.php"}
+{"pattern":"/FORMATS = \\[.*?\\];/s","file":"symfony/validator/Resources/bin/sync-iban-formats.php"}
+{"pattern":"/(\\d+)!n/","file":"symfony/validator/Resources/bin/sync-iban-formats.php"}
+{"pattern":"/(\\d+)!a/","file":"symfony/validator/Resources/bin/sync-iban-formats.php"}
+{"pattern":"/(\\d+)!c/","file":"symfony/validator/Resources/bin/sync-iban-formats.php"}
+{"pattern":"/^([A-Z]{2})/","file":"symfony/validator/Resources/bin/sync-iban-formats.php"}
+{"pattern":"/\\[[^\\]]*\\]/","file":"symfony/validator/Resources/bin/sync-iban-formats.php"}
+{"pattern":"/(\\d+)n/","file":"symfony/validator/Resources/bin/sync-iban-formats.php"}
+{"pattern":"/(\\d+)a/","file":"symfony/validator/Resources/bin/sync-iban-formats.php"}
+{"pattern":"/(\\d+)c/","file":"symfony/validator/Resources/bin/sync-iban-formats.php"}
+{"pattern":"/[_-]/","file":"symfony/polyfill-php85/Php85.php"}
+{"pattern":"{^(?<time_low>[0-9a-f]{8})-(?<time_mid>[0-9a-f]{4})-(?<version>[0-9a-f])(?<time_hi>[0-9a-f]{3})-(?<clock_seq>[0-9a-f]{4})-(?<node>[0-9a-f]{12})$}Di","file":"symfony/polyfill-uuid/Uuid.php"}
+{"pattern":"{\\(([^()]|(?R))*\\)}A","file":"symfony/mailer/Transport.php"}
+{"pattern":"{(\\w+)\\(}A","file":"symfony/mailer/Transport.php"}
+{"pattern":"/^[0-9]{3}[ -]([A-Z0-9-]+)((?:[ =].*)?)$/Di","file":"symfony/mailer/Transport/Smtp/EsmtpTransport.php"}
+{"pattern":"/[\\x00-\\x1F\\x7F]/","file":"symfony/mailer/Transport/Smtp/SmtpTransport.php"}
+{"pattern":"/^250 (?:\\S+ )?Ok:?+ (?:queued as |ids?=|(?=[A-Z._-]*+\\d))(?P<id>[A-Z0-9._-]++)/im","file":"symfony/mailer/Transport/Smtp/SmtpTransport.php"}
+{"pattern":"/^[^@\\x80-\\xFF]++@/","file":"symfony/mailer/Envelope.php"}
+{"pattern":"/[()<>\\[\\]:;@\\,.\"]/","file":"symfony/mime/Header/MailboxHeader.php"}
+{"pattern":"/^[\\x21-\\x7E]++$/D","file":"symfony/mime/Header/AbstractHeader.php"}
+{"pattern":"/^[\\x00-\\x08\\x0B\\x0C\\x0E-\\x7F]*$/D","file":"symfony/mime/Header/AbstractHeader.php"}
+{"pattern":"~[\\x00-\\x08\\x0A-\\x1F\\x7F-\\xFF]~","file":"symfony/mime/Header/AbstractHeader.php"}
+{"pattern":"~(?=[\\t ])~","file":"symfony/mime/Header/AbstractHeader.php"}
+{"pattern":"~^[\\t ]+$~","file":"symfony/mime/Header/AbstractHeader.php"}
+{"pattern":"~(\\r\\n)~","file":"symfony/mime/Header/AbstractHeader.php"}
+{"pattern":"~(?=[ \\t])~","file":"symfony/mime/Header/AbstractHeader.php"}
+{"pattern":"/^[\\x20-\\x7E]*$/D","file":"symfony/mime/Header/ParameterizedHeader.php"}
+{"pattern":"{^        '([^']+/[^']+)' => \\['(.+)'\\],$}","file":"symfony/mime/Resources/bin/update_mime_types.php"}
+{"pattern":"{^        '([^'/]+)' => \\['(.+)'\\],$}","file":"symfony/mime/Resources/bin/update_mime_types.php"}
+{"pattern":"{Updated from upstream on .+?\\.}","file":"symfony/mime/Resources/bin/update_mime_types.php"}
+{"pattern":"~=0D(?!=0A)|(?<!=0D)=0A~","file":"symfony/mime/Encoder/QpContentEncoder.php"}
+{"pattern":"#^([a-z0-9\\-]+/[a-z0-9\\-\\+\\.]+)#i","file":"symfony/mime/FileBinaryMimeTypeGuesser.php"}
+{"pattern":"/[ \t][ \t]+/","file":"symfony/mime/Crypto/DkimSigner.php"}
+{"pattern":"/(\\r\\n\\r\\n|\\n\\n)/","file":"symfony/mime/Crypto/SMime.php"}
+{"pattern":"/(?P<name>[a-z-0-9]+)=(?P<value>\"[^\"]+\"|(?:[^\\s;]+|$))(?:\\s+;)?/i","file":"symfony/mime/Crypto/SMime.php"}
+{"pattern":"{<(head|style)\\b.*?</\\1>}is","file":"symfony/mime/HtmlToTextConverter/DefaultHtmlToTextConverter.php"}
+{"pattern":"/[\\x00-\\x08\\x0A-\\x1F\\x7F]/","file":"symfony/mime/Address.php"}
+{"pattern":"/[\"\\\\]/","file":"symfony/mime/Address.php"}
+{"pattern":"/[\\x80-\\xFF].*@/","file":"symfony/mime/Address.php"}
+{"pattern":"/^((screen|xterm|vt100|vt220|putty|rxvt|ansi|cygwin|linux).*)|(.*-256(color)?(-bce)?)$/","file":"symfony/var-dumper/Dumper/CliDumper.php"}
+{"pattern":"/[\\x00-\\x08\\x0B-\\x1F\\x7F]|\\xC2[\\x80-\\x9F]/","file":"symfony/var-dumper/Command/Descriptor/CliDescriptor.php"}
+{"pattern":"/\\((\\d+)\\)(?:\\([\\da-f]{32}\\))? : (?:eval\\(\\)'d code|runtime-created function)$/","file":"symfony/var-dumper/Caster/ExceptionCaster.php"}
+{"pattern":"{^https?://}i","file":"symfony/var-dumper/Caster/LinkStub.php"}
+{"pattern":"/[^a-z0-9]/i","file":"symfony/event-dispatcher/DependencyInjection/RegisterListenersPass.php"}
+{"pattern":"/^Pdo\\\\Dblib::__construct\\(\\) cannot be used for connecting to the \"([a-z]+)\" driver/","file":"symfony/polyfill-php84/Resources/stubs/Pdo/Dblib.php"}
+{"pattern":"/^Pdo\\\\Mysql::__construct\\(\\) cannot be used for connecting to the \"([a-z]+)\" driver/","file":"symfony/polyfill-php84/Resources/stubs/Pdo/Mysql.php"}
+{"pattern":"/^Pdo\\\\Sqlite::__construct\\(\\) cannot be used for connecting to the \"([a-z]+)\" driver/","file":"symfony/polyfill-php84/Resources/stubs/Pdo/Sqlite.php"}
+{"pattern":"/^Pdo\\\\Odbc::__construct\\(\\) cannot be used for connecting to the \"([a-z]+)\" driver/","file":"symfony/polyfill-php84/Resources/stubs/Pdo/Odbc.php"}
+{"pattern":"/^Pdo\\\\Firebird::__construct\\(\\) cannot be used for connecting to the \"([a-z]+)\" driver/","file":"symfony/polyfill-php84/Resources/stubs/Pdo/Firebird.php"}
+{"pattern":"/^Pdo\\\\Pgsql::__construct\\(\\) cannot be used for connecting to the \"([a-z]+)\" driver/","file":"symfony/polyfill-php84/Resources/stubs/Pdo/Pgsql.php"}
+{"pattern":"/([\\x00-\\x7F]|[\\xC2-\\xDF][\\x80-\\xBF]|\\xE0[\\xA0-\\xBF][\\x80-\\xBF]|[\\xE1-\\xEC][\\x80-\\xBF]{2}|\\xED[\\x80-\\x9F][\\x80-\\xBF]|[\\xEE-\\xEF][\\x80-\\xBF]{2}|\\xF0[\\x90-\\xBF][\\x80-\\xBF]{2}|[\\xF1-\\xF3][\\x80-\\xBF]{3}|\\xF4[\\x80-\\x8F][\\x80-\\xBF]{2})|(\\xF0[\\x90-\\xBF][\\x80-\\xBF]?|[\\xF1-\\xF3][\\x80-\\xBF]{1,2}|\\xF4[\\x80-\\x8F][\\x80-\\xBF]?|\\xE0[\\xA0-\\xBF]|[\\xE1-\\xEC][\\x80-\\xBF]|\\xED[\\x80-\\x9F]|[\\xEE-\\xEF][\\x80-\\xBF]|[\\x80-\\xFF])/s","file":"symfony/polyfill-php84/Php84.php"}
+{"pattern":"/&#(?:0*([0-9]++)|[xX]0*([0-9a-fA-F]++));/","file":"symfony/polyfill-mbstring/Mbstring.php"}
+{"pattern":"/\\G(?:[\\x00-\\x7F]|[\\xC2-\\xDF][\\x80-\\xBF]|\\xE0[\\xA0-\\xBF][\\x80-\\xBF]|[\\xE1-\\xEC\\xEE\\xEF][\\x80-\\xBF]{2}|\\xED[\\x80-\\x9F][\\x80-\\xBF]|\\xF0[\\x90-\\xBF][\\x80-\\xBF]{2}|[\\xF1-\\xF3][\\x80-\\xBF]{3}|\\xF4[\\x80-\\x8F][\\x80-\\xBF]{2})*+\\K(?:\\xE0[\\xA0-\\xBF]|[\\xE1-\\xEC\\xEE\\xEF][\\x80-\\xBF]|\\xED[\\x80-\\x9F]|\\xF0[\\x90-\\xBF][\\x80-\\xBF]?|[\\xF1-\\xF3][\\x80-\\xBF]{1,2}|\\xF4[\\x80-\\x8F][\\x80-\\xBF]?|[\\x80-\\xFF])/","file":"symfony/polyfill-mbstring/Mbstring.php"}
+{"pattern":"/[^\\w#\\-.:]/","file":"symfony/polyfill-mbstring/Mbstring.php"}
+{"pattern":"/[^\\x00-\\x{2FF}]/u","file":"symfony/polyfill-intl-normalizer/Normalizer.php"}
+{"pattern":"/\\r\\n?|\\n/","file":"symfony/polyfill-php80/PhpToken.php"}
+{"pattern":"/\\r?\\n/","file":"symfony/console/Application.php"}
+{"pattern":"/.{1,10000}/u","file":"symfony/console/Application.php"}
+{"pattern":"/^[^,]+(?:,[^,]+)*$/","file":"symfony/console/Question/ChoiceQuestion.php"}
+{"pattern":"/^(\\d+)x(\\d+)(?: \\((\\d+)x(\\d+)\\))?$/","file":"symfony/console/Terminal.php"}
+{"pattern":"/rows.(\\d+);.columns.(\\d+);/is","file":"symfony/console/Terminal.php"}
+{"pattern":"/;.(\\d+).rows;.(\\d+).columns/is","file":"symfony/console/Terminal.php"}
+{"pattern":"/--------+\\r?\\n.+?(\\d+)\\r?\\n.+?(\\d+)\\r?\\n/","file":"symfony/console/Terminal.php"}
+{"pattern":"/\u001b\\[[^m]*m/","file":"symfony/console/Helper/Helper.php"}
+{"pattern":"/\\033]8;[^;]*;[^\\033]*\\033\\\\/","file":"symfony/console/Helper/Helper.php"}
+{"pattern":"/[^\\x00-\\x{10FF}]/u","file":"symfony/console/Helper/OutputWrapper.php"}
+{"pattern":"/^<(\\w+|(\\w+=[\\w,]+;?)*)>.+<\\/(\\w+|(\\w+=\\w+;?)*)?>$/","file":"symfony/console/Helper/Table.php"}
+{"pattern":"#(?<!\\\\)<(?:[a-z](?:[^\\\\<>]++|\\\\.)*+|/(?:[a-z][^<>]*+)?)>#i","file":"symfony/console/Helper/Table.php"}
+{"pattern":"/(?<=\\n)/","file":"symfony/console/Helper/Table.php"}
+{"pattern":"{%([a-z\\-_]+)(?:\\:([^%]+))?%}i","file":"symfony/console/Helper/ProgressIndicator.php"}
+{"pattern":"/^[^\\:]++(\\:[^\\:]++)*$/","file":"symfony/console/Command/Command.php"}
+{"pattern":"/([^=]+)=([^;]+)(;|$)/","file":"symfony/console/Formatter/OutputFormatter.php"}
+{"pattern":"{\\\\([<>])}","file":"symfony/console/Formatter/OutputFormatter.php"}
+{"pattern":"([^,;]+)","file":"symfony/console/Formatter/OutputFormatter.php"}
+{"pattern":"/\\s*[\\r\\n]\\s*/","file":"symfony/console/Descriptor/JsonDescriptor.php"}
+{"pattern":"/(?<=^|\\s)(['\"]?)(.+?)(?<!\\\\)\\1(?=$|\\s)/","file":"symfony/console/Completion/CompletionInput.php"}
+{"pattern":"/\\s+/A","file":"symfony/console/Input/StringInput.php"}
+{"pattern":"{(\\|)-?}","file":"symfony/console/Input/InputOption.php"}
+{"pattern":"{^[\\w-]+$}","file":"symfony/console/Input/Input.php"}
+{"pattern":"{^(-[^=]+=)(.+)}","file":"symfony/console/Input/ArgvInput.php"}
+{"pattern":"/[\\t\\x80-\\xFF]/","file":"symfony/console/Output/ConsoleSectionOutput.php"}
+{"pattern":"/^#([A-Fa-f0-9]{6}|[A-Fa-f0-9]{3})$/","file":"nunomaduro/termwind/src/ValueObjects/Style.php"}
+{"pattern":"/\\[?'?([^'|\\]]+)'?\\]?/","file":"nunomaduro/termwind/src/ValueObjects/Styles.php"}
+{"pattern":"/\n+/","file":"nunomaduro/termwind/src/ValueObjects/Styles.php"}
+{"pattern":"/\\r[ \\t]?/","file":"nunomaduro/termwind/src/ValueObjects/Styles.php"}
+{"pattern":"/\\n/","file":"nunomaduro/termwind/src/ValueObjects/Styles.php"}
+{"pattern":"/(\\d+)\\/(\\d+)/","file":"nunomaduro/termwind/src/ValueObjects/Styles.php"}
+{"pattern":"/\\n$/","file":"nunomaduro/termwind/src/Html/TableRenderer.php"}
+{"pattern":"/<br\\s?+\\/?>/","file":"nunomaduro/termwind/src/Html/TableRenderer.php"}
+{"pattern":"/(?![^\\[]*\\])\\s/","file":"nunomaduro/termwind/src/Actions/StyleToMethod.php"}
+{"pattern":"/(?![^\\[]*\\])-/","file":"nunomaduro/termwind/src/Actions/StyleToMethod.php"}
