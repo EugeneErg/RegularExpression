@@ -80,9 +80,20 @@ final class StringGenerator
     private Randomizer $randomizer;
 
     /**
-     * @var WeakMap<Pattern, Lengths> the lengths of the parts of each pattern seen
+     * @var WeakMap<Pattern, array{bool, list<string>, array<int|string, Group>, array<string, list<int>>, array<int, non-empty-list<Group>>, Lengths}>
+     *                                                                                                                                                  what is worked out once for each pattern seen
      */
-    private WeakMap $patternLengths;
+    private WeakMap $prepared;
+
+    /**
+     * @var WeakMap<RegularExpression, RegularExpression> for each pattern, the one generateContaining() makes whole
+     */
+    private WeakMap $contexts;
+
+    /**
+     * @var WeakMap<Pattern, string> for each pattern, the pattern that matches it as a whole
+     */
+    private WeakMap $wholes;
 
     private Lengths|null $lengths = null;
 
@@ -177,7 +188,9 @@ final class StringGenerator
         private readonly int $maxLength = 100_000,
     ) {
         $this->randomizer = $randomizer ?? new Randomizer();
-        $this->patternLengths = new WeakMap();
+        $this->prepared = new WeakMap();
+        $this->contexts = new WeakMap();
+        $this->wholes = new WeakMap();
     }
 
     private static function version(string $condition): bool
@@ -249,17 +262,6 @@ final class StringGenerator
         ];
     }
 
-    /**
-     * The pattern anchored at both ends: the generated string must be matched as a whole. Built from
-     * the tree, which has no comments that could swallow the closing parenthesis in x mode.
-     */
-    private static function wholeMatch(RegularExpression $regex): string
-    {
-        $tree = $regex->syntaxTree();
-
-        return "\x01" . implode('', array_map(strval(...), $tree->options)) . '\\A(?:' . $tree->body . ")\\z\x01" . $regex->modifiers;
-    }
-
     private static function checkable(SyntaxNode $item, bool $top): bool
     {
         if ($item instanceof Group) {
@@ -313,6 +315,30 @@ final class StringGenerator
     }
 
     /**
+     * A branch with the positive lookbehinds it starts with and the positive lookaheads it ends with
+     * made into text: (?<=x)a(?=y) becomes (?:x)a(?:y).
+     */
+    private static function withContext(Sequence $branch): string
+    {
+        $items = array_map(strval(...), $branch->items);
+        $count = count($items);
+        // a group of one of the kinds, as text
+        $text = static fn (SyntaxNode $item, string ...$kinds): string|null => $item instanceof Group && in_array($item->kind, $kinds, true)
+            ? '(?:' . $item->body . ')'
+            : null;
+
+        for ($i = 0; $i < $count && ($made = $text($branch->items[$i], Group::LOOKBEHIND, Group::NON_ATOMIC_LOOKBEHIND)) !== null; ++$i) {
+            $items[$i] = $made;
+        }
+
+        for ($i = $count - 1; $i >= 0 && ($made = $text($branch->items[$i], Group::LOOKAHEAD, Group::NON_ATOMIC_LOOKAHEAD)) !== null; --$i) {
+            $items[$i] = $made;
+        }
+
+        return implode('', $items);
+    }
+
+    /**
      * A string the whole pattern matches.
      *
      *     $generator->generate(RegularExpression::fromPattern('/\w+/'), minLength: 8, maxLength: 12);
@@ -329,7 +355,7 @@ final class StringGenerator
     public function generate(RegularExpression $regex, int|null $minLength = null, int|null $maxLength = null): string
     {
         self::checkLengths($minLength, $maxLength);
-        $whole = self::wholeMatch($regex);
+        $whole = $this->wholeMatch($regex);
         [$lowest, $highest] = $this->lengths($regex, $minLength, $maxLength);
         $aim = $minLength !== null || $maxLength !== null;
 
@@ -358,6 +384,43 @@ final class StringGenerator
     }
 
     /**
+     * A string in which the pattern finds a match, as preg_match() searches — for patterns that look
+     * for something in a text rather than check a whole value. A pattern like (And|Or)(?=[A-Z]) matches
+     * no string as a whole, since what its lookahead wants comes after the match; here the lookaheads at
+     * the end and the lookbehinds at the start are made as text around the match: "OrB".
+     *
+     * @param int<0, max>|null $minLength the fewest characters of the whole string
+     * @param int<0, max>|null $maxLength the most characters
+     *
+     * @throws RegularExpressionException no such string was found in $attempts tries
+     */
+    public function generateContaining(RegularExpression $regex, int|null $minLength = null, int|null $maxLength = null): string
+    {
+        $tree = $regex->syntaxTree();
+        $around = $this->contexts[$regex] ??= new RegularExpression(
+            implode('', array_map(strval(...), $tree->options)) . implode('|', array_map(self::withContext(...), $tree->body->branches)),
+            $regex->modifiers,
+            $regex->openDelimiter,
+        );
+        $search = (string) $regex;
+
+        // the string made around the match is searched with the pattern itself: a few rounds, each with
+        // $attempts tries of its own
+        for ($round = 0; $round < 5; ++$round) {
+            $string = $this->generate($around, $minLength, $maxLength);
+
+            if (preg_match($search, $string) === 1) {
+                return $string;
+            }
+        }
+
+        throw new RegularExpressionException(
+            'No string in which ' . $regex . ' finds a match' . self::described($minLength, $maxLength) . ' was found.',
+            0,
+        );
+    }
+
+    /**
      * A string the whole pattern does not match: most often a matching string with a character
      * taken out, put in, changed or moved, so it misses the pattern only just; sometimes a random one.
      *
@@ -374,7 +437,7 @@ final class StringGenerator
             throw new RegularExpressionException('The minimum length ' . $minLength . ' is greater than the maximum ' . $maxLength . '.', 0);
         }
 
-        $whole = self::wholeMatch($regex);
+        $whole = $this->wholeMatch($regex);
         $lowest = $minLength ?? 0;
         $highest = $maxLength ?? max($lowest, ($regex->maxLength() ?? $regex->minLength() + $this->maxRepetition) + 2);
         $this->start($regex);
@@ -446,6 +509,17 @@ final class StringGenerator
         }
 
         return array_map(strval(...), array_keys($found));
+    }
+
+    /**
+     * The pattern anchored at both ends: the generated string must be matched as a whole. Built from
+     * the tree, which has no comments that could swallow the closing parenthesis in x mode.
+     */
+    private function wholeMatch(RegularExpression $regex): string
+    {
+        $tree = $regex->syntaxTree();
+
+        return $this->wholes[$tree] ??= "\x01" . implode('', array_map(strval(...), $tree->options)) . '\\A(?:' . $tree->body . ")\\z\x01" . $regex->modifiers;
     }
 
     /**
@@ -522,7 +596,7 @@ final class StringGenerator
      */
     private function nearMatch(RegularExpression $regex): array|null
     {
-        $whole = self::wholeMatch($regex);
+        $whole = $this->wholeMatch($regex);
 
         for ($try = 0; $try < 5; ++$try) {
             $this->start($regex);
@@ -626,8 +700,11 @@ final class StringGenerator
 
     private function start(RegularExpression $regex): void
     {
+        $tree = $regex->syntaxTree();
+        // what depends on the pattern only is worked out once for it
+        $prepared = $this->prepared[$tree] ??= $this->prepare($regex);
+        [$this->utf, $this->alphabet, $this->groups, $this->names, $this->numbered, $this->lengths] = $prepared;
         $modifiers = $regex->modifiers;
-        $this->utf = $regex->isUtf();
         $this->caseless = str_contains($modifiers, 'i');
         $this->dotAll = str_contains($modifiers, 's');
         $this->multiline = str_contains($modifiers, 'm');
@@ -640,16 +717,30 @@ final class StringGenerator
         $this->steps = 0;
         $this->captures = [];
         $this->calls = [];
-        $this->pattern = $regex->syntaxTree()->body;
-        // the characters of the pattern, whole: é is one even without UTF mode
-        $this->alphabet = array_values(array_unique(
-            mb_check_encoding($regex->pattern, 'UTF-8') ? mb_str_split($regex->pattern, 1, 'UTF-8') : str_split($regex->pattern),
-        ));
+        $this->pattern = $tree->body;
+    }
+
+    /**
+     * @return array{bool, list<string>, array<int|string, Group>, array<string, list<int>>, array<int, non-empty-list<Group>>, Lengths}
+     */
+    private function prepare(RegularExpression $regex): array
+    {
         $this->groups = [];
         $this->names = [];
         $this->numbered = [];
         $this->collectGroups($regex->syntaxTree()->body);
-        $this->lengths = $this->patternLengths[$regex->syntaxTree()] ??= new Lengths($regex->syntaxTree()->body, $this->groups, $this->names, $this->numbered);
+
+        return [
+            $regex->isUtf(),
+            // the characters of the pattern, whole: é is one even without UTF mode
+            array_values(array_unique(
+                mb_check_encoding($regex->pattern, 'UTF-8') ? mb_str_split($regex->pattern, 1, 'UTF-8') : str_split($regex->pattern),
+            )),
+            $this->groups,
+            $this->names,
+            $this->numbered,
+            new Lengths($regex->syntaxTree()->body, $this->groups, $this->names, $this->numbered),
+        ];
     }
 
     /**

@@ -1,0 +1,11 @@
+{
+    "require": {
+        "symfony/validator": "^7.3",
+        "respect/validation": "^2.4",
+        "egulias/email-validator": "^4.0",
+        "laravel/framework": "^12.0",
+        "league/uri": "^7.5",
+        "nesbot/carbon": "^3.8"
+    },
+    "description": "The libraries whose patterns make the corpus: see ../README.md"
+}
