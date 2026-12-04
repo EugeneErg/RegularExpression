@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace EugeneErg\RegularExpression\Syntax;
 
+use EugeneErg\RegularExpression\Generation\Lengths;
 use EugeneErg\RegularExpression\RegularExpression;
 use EugeneErg\RegularExpression\RegularExpressionException;
 use EugeneErg\RegularExpression\Syntax\Nodes\Alternation;
@@ -20,6 +21,7 @@ use EugeneErg\RegularExpression\Syntax\Nodes\UnicodeProperty;
 use EugeneErg\RegularExpression\Syntax\Nodes\Verb;
 
 use function in_array;
+use function strlen;
 
 use const PCRE_VERSION;
 
@@ -39,12 +41,31 @@ final class VersionRequirements
         '{\\(\\*(?:pla|plb|nla|nlb|positive_lookahead|positive_lookbehind|negative_lookahead|negative_lookbehind|atomic):}' => ['10.33', 'alphabetic assertion names: (*pla:…), (*atomic:…)'],
         '{\\(\\?<?\\*}' => ['10.35', '(?*…) and (?<*…) for non-atomic assertions'],
         '{\\\\g\\{\\+}' => ['10.23', 'forward relative backreferences: \\g{+1}'],
+        '{\\(\\?\\(VERSION>?=\\d++\\.\\d{3}}' => ['10.47', 'VERSION conditions with three digits after the point'],
+    ];
+
+    /**
+     * scripts by the PCRE2 release whose Unicode brought them: 16 in 10.45, 15 in 10.43, 14 in 10.39, 13 in 10.35.
+     */
+    private const SCRIPTS = [
+        '10.45' => ['Garay', 'Gara', 'Gurung_Khema', 'Gukh', 'Kirat_Rai', 'Krai', 'Ol_Onal', 'Onao', 'Sunuwar', 'Sunu', 'Todhri', 'Todr', 'Tulu_Tigalari', 'Tutg'],
+        '10.43' => ['Kawi', 'Nag_Mundari', 'Nagm'],
+        '10.39' => ['Cypro_Minoan', 'Cpmn', 'Old_Uyghur', 'Ougr', 'Tangsa', 'Tnsa', 'Toto', 'Vithkuqi', 'Vith'],
+        '10.35' => ['Chorasmian', 'Chrs', 'Dives_Akuru', 'Diak', 'Khitan_Small_Script', 'Kits', 'Yezidi', 'Yezi'],
     ];
 
     /**
      * @var array<string, string> feature => the version that brought it
      */
     private array $found = [];
+
+    /**
+     * the lengths of the parts, with calls and backreferences as long as their groups: PCRE needs each
+     * branch of a lookbehind to have one length before 10.43, and works the lengths out the same way.
+     */
+    private Lengths|null $lengths = null;
+
+    private bool $utf = false;
 
     /**
      * The installed PCRE2 version: "10.42".
@@ -74,6 +95,8 @@ final class VersionRequirements
             }
         }
 
+        $this->lengths = Lengths::of($tree);
+        $this->utf = $regex->isUtf();
         $this->visit($tree->body);
         $this->spellings($regex->pattern, str_contains($regex->modifiers, 'x'));
 
@@ -103,9 +126,15 @@ final class VersionRequirements
             $node instanceof Group && in_array($node->kind, [Group::SCRIPT_RUN, Group::ATOMIC_SCRIPT_RUN], true) => $this->add('10.33', 'script runs (*sr:…)'),
             $node instanceof Verb && $node->argument !== null && in_array($node->name, ['ACCEPT', 'FAIL', 'F', 'COMMIT'], true) => $this->add('10.32', 'names on (*ACCEPT), (*FAIL) and (*COMMIT)'),
             $node instanceof UnicodeProperty => $this->property($node),
+            $node instanceof Group && in_array($node->kind, [Group::LOOKBEHIND, Group::NEGATIVE_LOOKBEHIND, Group::NON_ATOMIC_LOOKBEHIND], true)
+                && array_filter($node->body->branches, $this->variable(...)) !== [] => $this->add('10.43', 'lookbehinds of variable length: (?<=ab?)'),
             $node instanceof CharacterClass => array_map(fn ($item) => $item instanceof UnicodeProperty ? $this->property($item) : null, $node->items),
             default => null,
         };
+
+        if ($node instanceof Group && $node->name !== null && strlen($node->name) > 32) {
+            $this->add('10.44', 'group names longer than 32 characters');
+        }
 
         if ($node instanceof OptionSetting || $node instanceof Group) {
             $this->options($node->on . $node->off, $node->reset);
@@ -123,6 +152,25 @@ final class VersionRequirements
         foreach ($children as $child) {
             $this->visit($child);
         }
+    }
+
+    /**
+     * Whether a branch of a lookbehind can have more than one length, as PCRE works it out: calls and
+     * backreferences as long as their groups, (*ACCEPT) not shortening anything, \C one byte without UTF.
+     */
+    private function variable(Sequence $branch): bool
+    {
+        if (!$this->utf && str_contains((string) $branch, '\\C')) {
+            try {
+                $branch = (new RegularExpression(str_replace('\\C', '.', (string) $branch)))->syntaxTree()->body->branches[0];
+            } catch (RegularExpressionException) {
+                return false;
+            }
+        }
+
+        // the node's own lengths do not know calls; the worked-out ones give up on (*ACCEPT): both must say so
+        return $branch->getMinLength() !== $branch->getMaxLength()
+            && $this->lengths?->min($branch) !== $this->lengths?->max($branch);
     }
 
     private function options(string $letters, bool $reset): void
@@ -145,6 +193,15 @@ final class VersionRequirements
         if (preg_match('{[:=]|^(?:Bidi|bc\\b|bidi)}i', $property->name) === 1) {
             $this->add('10.40', 'script and Bidi_Class properties: \\p{script:…}, \\p{scx:…}, \\p{Bidi_Class:…}');
         }
+
+        // \p{Kawi}, \p{sc=Kawi}, \p{scx:Kawi}: the script is after the last : or =
+        $script = (string) preg_replace('{^.*[:=]}', '', str_replace([' ', "\t", '^'], '', $property->name));
+
+        foreach (self::SCRIPTS as $version => $scripts) {
+            if (in_array($script, $scripts, true)) {
+                $this->add($version, 'scripts of a newer Unicode: \\p{' . $script . '}');
+            }
+        }
     }
 
     /**
@@ -152,8 +209,20 @@ final class VersionRequirements
      */
     private function spellings(string $pattern, bool $extended): void
     {
-        if (preg_match('{\\\\N\\{U\\+}', $pattern) === 1) {
+        if (preg_match('{\\\\N\\{\\s*+U\\+}', $pattern) === 1) {
             $this->add('10.32', '\\N{U+…}');
+        }
+
+        // an escape not itself escaped: after an even number of backslashes
+        $escape = '(?<!\\\\)(?:\\\\\\\\)*+\\\\';
+
+        // \p{ L } was always allowed (spaces in property names are ignored), \p{ ^L } was not
+        if (preg_match('~' . $escape . '(?:[xoNgk]\\{(?:[ \\t]|[^}]*?[ \\t]\\})|[pP]\\{[ \\t]++\\^)~', $pattern) === 1) {
+            $this->add('10.43', 'spaces inside braces: \\x{ 41 }, \\p{ L }');
+        }
+
+        if (preg_match('~\\[(?:[^\\]\\\\]|\\\\.)*?' . $escape . 'k[<{\']~s', $pattern) === 1) {
+            $this->add('10.45', '\\k in a character class, as a literal k');
         }
 
         // the text with escapes, quoted text, classes and comments blanked out, \g{+ kept

@@ -391,7 +391,10 @@ final class PatternAnalysisTest extends TestCase
             $data = json_decode($line, true, flags: JSON_THROW_ON_ERROR);
             $pattern = $data['pattern']['t'] ?? base64_decode($data['pattern']['b'] ?? '', true);
 
-            if (!is_string($pattern) || @preg_match("\x01" . $pattern . "\x01" . $data['flags'], '') === false) {
+            error_clear_last();
+
+            // not compiled: a warning; a failed match (a heap limit of 0) is no rejection
+            if (!is_string($pattern) || @preg_match("\x01" . $pattern . "\x01" . $data['flags'], '') === false && error_get_last() !== null) {
                 continue;
             }
 

@@ -14,6 +14,6 @@ public domain.
 
 # pcre2-10.42-rejects.txt
 
-The line numbers (from 0) of the patterns above that PCRE2 10.42, the one PHP 8.3 bundles, does not compile.
+The line numbers (from 0) of the patterns above that PCRE2 10.42, the one PHP 8.3 bundles, does not compile (a compilation warning; a match that fails is not counted).
 `PatternAnalysisTest` checks `minimumPcreVersion()` against it on any PCRE: a pattern 10.42 compiles needs
 nothing newer, and one it rejects but the installed PCRE compiles needs something newer.
