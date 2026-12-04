@@ -276,4 +276,103 @@ final class RegularExpressionTest extends TestCase
     {
         $this->assertSame('"\\/a\\/i"', json_encode(new RegularExpression('a', 'i')));
     }
+
+    #[Test]
+    public function aTemplateMatchesValuesAsText(): void
+    {
+        $regex = RegularExpression::template('^{{user}}@{{domain}}$', ['user' => 'a.b+c', 'domain' => 'example.com']);
+
+        $this->assertSame('/^a\\.b\\+c@example\\.com$/', (string) $regex);
+        $this->assertTrue($regex->matches('a.b+c@example.com'));
+        $this->assertFalse($regex->matches('aXbbc@example.com'));
+    }
+
+    #[Test]
+    #[DataProvider('provideAValueCannotChangeThePatternCases')]
+    public function aValueCannotChangeThePattern(string $value): void
+    {
+        foreach (['', 'x', 'xx'] as $modifiers) {
+            $whole = RegularExpression::template('^{{value}}$', ['value' => $value], $modifiers . 's');
+
+            $this->assertTrue($whole->matches($value), $modifiers);
+            $this->assertFalse($whole->matches($value . 'x'), $modifiers);
+
+            // in a class every character of the value is just a member
+            $class = RegularExpression::template('^[{{value}}]+$', ['value' => $value], $modifiers . 's');
+            $this->assertTrue($class->matches($value), $modifiers);
+            $this->assertFalse($class->matches('Q'), $modifiers);
+        }
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function provideAValueCannotChangeThePatternCases(): iterable
+    {
+        yield 'a group' => ['(a|'];
+
+        yield 'a quantifier' => ['.*'];
+
+        yield 'the delimiter' => ['a/b'];
+
+        yield 'a comment in x mode' => ['a # b'];
+
+        yield 'white space in x mode' => ["a b\tc\nd"];
+
+        yield 'a class' => [']^-['];
+
+        yield 'a backslash at the end' => ['a\\'];
+
+        yield 'a null byte' => ["a\0b"];
+
+        yield 'a placeholder' => ['{{other}}'];
+    }
+
+    #[Test]
+    public function aListIsAnyOneOfItsValues(): void
+    {
+        $regex = RegularExpression::template('\\b{{word}}\\b', ['word' => ['cat', 'c.t', 2]], 'i');
+
+        $this->assertSame('/\\b(?:cat|c\\.t|2)\\b/i', (string) $regex);
+        $this->assertTrue($regex->matches('a CAT here'));
+        $this->assertTrue($regex->matches('c.t'));
+        $this->assertFalse($regex->matches('cut'));
+        $this->assertFalse(RegularExpression::template('{{word}}', ['word' => []])->matches('anything'));
+    }
+
+    #[Test]
+    public function escapedBracesAreNoPlaceholder(): void
+    {
+        $regex = RegularExpression::template('\\{{a}}-\\\\{{a}}', ['a' => 'x']);
+
+        $this->assertSame('/\\{{a}}-\\\\x/', (string) $regex);
+        $this->assertTrue($regex->matches('{{a}}-\\x'));
+    }
+
+    #[Test]
+    public function aMissingValueThrows(): void
+    {
+        $this->expectException(RegularExpressionException::class);
+        $this->expectExceptionMessage('No value for {{user}}.');
+
+        RegularExpression::template('{{user}}@{{domain}}', ['domain' => 'x']);
+    }
+
+    #[Test]
+    public function anUnusedValueThrows(): void
+    {
+        $this->expectException(RegularExpressionException::class);
+        $this->expectExceptionMessage('No placeholder for usr.');
+
+        RegularExpression::template('{{user}}', ['user' => 'a', 'usr' => 'b']);
+    }
+
+    #[Test]
+    public function aLiteralWorksInExtendedMode(): void
+    {
+        $regex = RegularExpression::literal('a b # c', 'x');
+
+        $this->assertTrue($regex->matches('a b # c'));
+        $this->assertFalse($regex->matches('abc'));
+    }
 }

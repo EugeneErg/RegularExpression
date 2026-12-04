@@ -13,6 +13,8 @@ use EugeneErg\RegularExpression\Syntax\SyntaxTreeBuilder;
 use JsonSerializable;
 use Stringable;
 
+use function array_key_exists;
+use function is_array;
 use function is_string;
 
 use const E_WARNING;
@@ -94,7 +96,68 @@ final class RegularExpression implements JsonSerializable, Stringable
      */
     public static function literal(string $text, string $modifiers = ''): self
     {
-        return new self(preg_quote($text), $modifiers);
+        return new self(self::quote($text), $modifiers);
+    }
+
+    /**
+     * The text as a pattern that matches exactly it, in every mode: like preg_quote(), and white space
+     * escaped too, which the x modifier would otherwise drop. Safe inside a character class as well.
+     */
+    public static function quote(string $text): string
+    {
+        return (string) preg_replace('{\\s}', '\\\\$0', preg_quote($text));
+    }
+
+    /**
+     * A pattern with values put in at {{name}}, each matched as plain text — for values from users:
+     *
+     *     RegularExpression::template('^{{user}}@{{domain}}$', ['user' => $input, 'domain' => 'example.com']);
+     *     RegularExpression::template('\b{{word}}\b', ['word' => ['cat', 'dog']], 'i');   // one of the words
+     *
+     * A list stands for any one of its values. A placeholder without a value, or a value without a
+     * placeholder, throws: a typo never leaves a hole in the pattern. Write \{{ for literal braces.
+     *
+     * @param array<string, float|int|list<float|int|string|Stringable>|string|Stringable> $values
+     *
+     * @throws RegularExpressionException
+     */
+    public static function template(string $pattern, array $values, string $modifiers = '', string $openDelimiter = '/'): self
+    {
+        $used = [];
+        $missing = [];
+        $result = preg_replace_callback(
+            // a placeholder is not preceded by an odd number of backslashes
+            '{(?<!\\\\)((?:\\\\\\\\)*+)\\{\\{([A-Za-z_]\\w*+)\\}\\}}',
+            static function (array $match) use ($values, &$used, &$missing): string {
+                $name = $match[2];
+
+                if (!array_key_exists($name, $values)) {
+                    $missing[] = $name;
+
+                    return $match[0];
+                }
+
+                $used[$name] = true;
+                $value = $values[$name];
+
+                return $match[1] . (is_array($value)
+                    // none of no values: nothing matches
+                    ? ($value === [] ? '(*FAIL)' : '(?:' . implode('|', array_map(static fn (string|int|float|Stringable $one): string => self::quote((string) $one), $value)) . ')')
+                    : self::quote((string) $value));
+            },
+            $pattern,
+        );
+        $unused = array_diff(array_keys($values), array_keys($used));
+
+        if ($missing !== [] || $unused !== []) {
+            throw new RegularExpressionException(
+                trim(($missing === [] ? '' : 'No value for {{' . implode('}}, {{', array_unique($missing)) . '}}. ')
+                . ($unused === [] ? '' : 'No placeholder for ' . implode(', ', $unused) . '.')),
+                0,
+            );
+        }
+
+        return new self((string) $result, $modifiers, $openDelimiter);
     }
 
     /**
