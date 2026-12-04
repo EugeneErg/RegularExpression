@@ -1,7 +1,8 @@
 # regular-expression
 
-PCRE patterns as objects: match, replace, grep and split without `preg_*` boilerplate, and the syntax tree
-of a pattern — its groups, the lengths it can match, the pattern written back in a canonical form.
+PCRE patterns as objects: match, replace, filter and split with exceptions instead of `preg_*`'s silent
+`false` and `null`, and what a pattern consists of — its syntax tree, its groups, the lengths it can match —
+and random strings that match it, or not.
 
 ```bash
 composer require eugene-erg/regular-expression
@@ -10,41 +11,49 @@ composer require eugene-erg/regular-expression
 ## Matching and replacing
 
 ```php
+use EugeneErg\RegularExpression\MatchResult;
 use EugeneErg\RegularExpression\RegularExpression;
 
 $date = RegularExpression::fromPattern('/(?<year>\d{4})-(?<month>\d\d)/');
 
-$date->match('on 2026-12-03');
-// [0 => '2026-12', 'year' => '2026', 1 => '2026', 'month' => '12', 2 => '12']
+$match = $date->match('on 2026-12-03');   // MatchResult, or null when nothing matches
+$match->text();                           // '2026-12'
+$match->offset();                         // 3
+$match->group('year');                    // '2026'
+$match->groups();                         // [0 => '2026-12', 'year' => '2026', 1 => '2026', 'month' => '12', 2 => '12']
 
-$date->replace('2026-12', '$2/$1')->value;      // '12/2026'
-$date->split('a2026-12b');                      // ['a', 'b']
+$date->matches('2026-12');                                       // true
+$date->matchAll('2026-12, 2027-01');                             // list<MatchResult>
+$date->replace('2026-12', '$2/$1');                              // '12/2026'
+$date->replace('2026-12', fn (MatchResult $m): string => $m->group('month'), count: $count);   // '12', $count = 1
+$date->replace(['a' => '2026-12', 'b' => 'none'], '$1');         // ['a' => '2026', 'b' => 'none']
+$date->filter(['2026-12', 'none']);                              // [0 => '2026-12']
+(new RegularExpression(','))->split('a,b,,c', withoutEmpty: true);   // ['a', 'b', 'c']
 ```
 
-- `match()`, `matchAll()`, `matchOffsetCapture()`, `matchOffsetCaptureAll()` give only the groups that took part
-  in the match (an unmatched optional group is left out, not `''`).
-- `replace()`, `replaceCallback()`, `multiReplace()`, `multiReplaceCallback()` return the result with the count
-  of replacements; `RegularExpressions` applies several patterns at once, with one callback or one per pattern
-  (`Callables`).
-- `grep()`, `split()`, `splitOffsetCapture()`.
-- An invalid pattern throws `RegularExpressionException` when the object is created.
-- `RegularExpression::fromString('a.b')` is a pattern that matches exactly that text.
+- A match holds only the groups that took part in it: an optional group that did not is missing
+  (`group()` gives null, `has()` false), not `''`. `capture()` gives a group's text with its offset in bytes.
+- Every `preg_*` error — the backtrack limit, broken UTF-8 — throws `RegularExpressionException`; it is never
+  taken for "no match".
+- An invalid pattern or modifier throws when the object is created.
+- `RegularExpression::literal('a.b')` is a pattern that matches exactly that text.
+- `RegularExpressions` applies several patterns one after another, with one replacement for all or one each
+  (strings and callbacks mixed).
 
-The pattern, delimiters and modifiers are kept apart: `new RegularExpression('/', 'a/b', '/', RegularExpression::PCRE_CASELESS)`
-is written as `/a\/b/i` — the delimiter is escaped where the pattern has it unescaped.
+The pattern, modifiers and delimiter are kept apart: `new RegularExpression('a/b', 'i')` is written as
+`/a\/b/i` — the delimiter is escaped where the pattern has it unescaped. `fromPattern()` reads one written with
+any delimiter, `{…}` and the other mirrored pairs too.
 
 ## The syntax tree
 
 ```php
-use EugeneErg\RegularExpression\RegularExpressionInformation;
+$re = RegularExpression::fromPattern('/(?<year>\d{4})-(\d\d)?/');
 
-$info = RegularExpressionInformation::fromPattern('/(?<year>\d{4})-(\d\d)?/');
-
-$info->getGroups();     // [1 => 'year', 2 => null]
-$info->getMinLength();  // 5
-$info->getMaxLength();  // 7, or null when unlimited
-(string) $info;         // '(?<year>\d{4})-(\d\d)?'
-$info->tree;            // Syntax\Nodes\Pattern
+$re->groups();        // [1 => 'year', 2 => null]
+$re->minLength();     // 5
+$re->maxLength();     // 7, or null when unlimited
+$re->syntaxTree();    // Syntax\Nodes\Pattern, read once
+$re->normalize();     // the pattern written back from the tree: /(?<year>\d{4})-(\d\d)?/
 ```
 
 The tree is made of immutable nodes (`Syntax\Nodes`): `Alternation` of `Sequence`s of `Literal`, `CharacterType`
@@ -61,25 +70,25 @@ callouts, start-of-pattern options, comments, and the `x`/`xx` modes — also sw
 
 - The pattern written back is canonical: comments and extended-mode spaces are dropped, escapes are
   normalised (`\x41` → `A`, `a{0,}` → `a*`, `\k'n'` → `\k<n>`), and it means the same in every mode.
-  `toRegularExpression()` gives it back with the original delimiters and modifiers.
+  `normalize()` gives it back with the original delimiter and modifiers.
 - Lengths are in characters (bytes without `u`). Backreferences and recursion count as 0 to unlimited;
   `\K` and `(*ACCEPT)` are not taken into account.
 - `{,3}` and spaces inside braces are quantifiers since PCRE2 10.43 and text before: the installed version
-  decides, or pass one: `fromRegularExpression($re, '10.43')`.
+  decides, or pass one: `syntaxTree('10.43')`.
 
 ## Generating strings
 
 ```php
 use EugeneErg\RegularExpression\Generation\StringGenerator;
-use EugeneErg\RegularExpression\RegularExpressionInformation;
+use EugeneErg\RegularExpression\RegularExpression;
 
-RegularExpressionInformation::fromPattern('/[A-Z]\d{2,4}-(?<w>[a-z]+)=\k<w>/')->generate();   // "K738-qix=qix"
+RegularExpression::fromPattern('/[A-Z]\d{2,4}-(?<w>[a-z]+)=\k<w>/')->generate();   // "K738-qix=qix"
 
 $generator = new StringGenerator(
     maxRepetition: 3,                                        // a+ gives 1 to 4 letters
     randomizer: new Random\Randomizer(new Random\Engine\Mt19937(42)),   // the same strings every run
 );
-RegularExpressionInformation::fromPattern('/\p{Cyrillic}+/u')->generate($generator);
+RegularExpression::fromPattern('/\p{Cyrillic}+/u')->generate(generator: $generator);
 ```
 
 A string the whole pattern matches: the tree is walked with random choices (a branch, a repeat count, a
@@ -99,12 +108,12 @@ subject of the suite matches as a whole.
 ### Length, several strings, strings that do not match
 
 ```php
-$info = RegularExpressionInformation::fromPattern('/[a-z]+@[a-z]+\.com/');
+$email = RegularExpression::fromPattern('/[a-z]+@[a-z]+\.com/');
 
-$info->generate(minLength: 12, maxLength: 12);              // "luhcy@pz.com"
-$info->generateMany(5);                                     // five different addresses
-$info->generateNonMatching();                               // "n\"bd@tjtr.ofm": an address, a little broken
-$info->generateMany(5, minLength: 10, matching: false);     // five different non-addresses of 10 or more characters
+$email->generate(minLength: 12, maxLength: 12);              // "luhcy@pz.com"
+$email->generateMany(5);                                     // five different addresses
+$email->generateNonMatching();                               // "n\"bd@tjtr.ofm": an address, a little broken
+$email->generateMany(5, minLength: 10, matching: false);     // five different non-addresses of 10 or more characters
 ```
 
 Lengths are in characters: code points in UTF mode, bytes otherwise. With a length the walk aims at it: a length
@@ -128,6 +137,22 @@ PCRE's; the pattern written back compiles, reads back to itself and matches each
 subjects exactly as the original; every match is within the computed lengths.
 
 The grammar is a PEG grammar of [eugene-erg/peg-parser](https://github.com/EugeneErg/peg-parser).
+
+## Upgrading from 1.x
+
+| 1.x | 2.0 |
+|---|---|
+| `new RegularExpression('/', 'a', '/', RegularExpression::PCRE_CASELESS)` | `new RegularExpression('a', 'i')` |
+| `RegularExpression::fromString($text)` | `RegularExpression::literal($text)` |
+| `match()`, `matchOffsetCapture()` → array | `match()` → `MatchResult` or null |
+| `matchAll()`, `matchOffsetCaptureAll()` | `matchAll()` → `list<MatchResult>` |
+| `replace()`, `replaceCallback()`, `multiReplace…()` → `ResultCount` | `replace($subject, string\|callable)` → string or array, `count:` by reference |
+| `grep(new Strings(...))` | `filter([...])` |
+| `splitOffsetCapture()` → `OffsetCapture` | `splitWithOffsets()` → `Capture` (`text`, `offset`) |
+| `RegularExpressionInformation::fromPattern($p)->getGroups()` | `RegularExpression::fromPattern($p)->groups()` (`minLength()`, `maxLength()`, `syntaxTree()`, `normalize()`) |
+| `$info->generate($generator, $min, $max)` | `$re->generate($min, $max, $generator)` |
+| `Strings`, `Callables`, `ResultCount`, `ResultsCount` | plain arrays and strings |
+| a `preg_*` error: `[]`, `null` or an exception | always `RegularExpressionException` |
 
 ## Development
 

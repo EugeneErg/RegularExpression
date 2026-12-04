@@ -4,16 +4,21 @@ declare(strict_types=1);
 
 namespace EugeneErg\RegularExpression;
 
-use Closure;
+use EugeneErg\PegParser\Exceptions\ParseException;
+use EugeneErg\PegParser\Parser;
+use EugeneErg\RegularExpression\Generation\StringGenerator;
+use EugeneErg\RegularExpression\Syntax\Nodes\Pattern;
+use EugeneErg\RegularExpression\Syntax\PcreGrammar;
+use EugeneErg\RegularExpression\Syntax\SyntaxTreeBuilder;
 use JsonSerializable;
 use Stringable;
 
-use function is_array;
-use function is_int;
-use function strlen;
+use function is_string;
 
 use const E_WARNING;
+use const PCRE_VERSION;
 use const PREG_GREP_INVERT;
+use const PREG_NO_ERROR;
 use const PREG_OFFSET_CAPTURE;
 use const PREG_SET_ORDER;
 use const PREG_SPLIT_DELIM_CAPTURE;
@@ -21,125 +26,87 @@ use const PREG_SPLIT_NO_EMPTY;
 use const PREG_SPLIT_OFFSET_CAPTURE;
 use const PREG_UNMATCHED_AS_NULL;
 
-readonly class RegularExpression implements JsonSerializable, Stringable
+/**
+ * A PCRE pattern with its modifiers: matching, replacing and splitting as preg_* do, but with
+ * exceptions for every error, and what the pattern consists of: its groups, its lengths, strings
+ * that match it.
+ *
+ *     $date = RegularExpression::fromPattern('/(?<year>\d{4})-(?<month>\d\d)/');
+ *     $date->match('on 2024-05')?->group('year');     // "2024"
+ *     $date->replace('2024-05', '$2.$1');              // "05.2024"
+ *     $date->groups();                                 // [1 => 'year', 2 => 'month']
+ *     $date->generate();                               // "7301-58"
+ */
+final class RegularExpression implements JsonSerializable, Stringable
 {
-    public const PCRE_CASELESS = 1;
-
-    public const PCRE_MULTILINE = 2;
-
-    public const PCRE_DOTALL = 4;
-
-    public const PCRE_EXTENDED = 8;
-
-    public const PCRE_ANCHORED = 16;
-
-    public const PCRE_DOLLAR_ENDONLY = 32;
-
-    public const PCRE_EXTRA = 64;
-
-    public const PCRE_UNGREEDY = 512;
-
-    public const PCRE_UTF8 = 2048;
-
-    public const PCRE_NO_AUTO_CAPTURE = 4096;
-
-    public const PCRE_DUPNAMES = 128;
-
-    public const PCRE_STUDY = 8192;
-
-    public const MODIFIER_MAPPING = [
-        'i' => self::PCRE_CASELESS,
-        'm' => self::PCRE_MULTILINE,
-        's' => self::PCRE_DOTALL,
-        'x' => self::PCRE_EXTENDED,
-        'u' => self::PCRE_UTF8,
-        'U' => self::PCRE_UNGREEDY,
-        'D' => self::PCRE_DOLLAR_ENDONLY,
-        'S' => self::PCRE_STUDY,
-        'A' => self::PCRE_ANCHORED,
-        'X' => self::PCRE_EXTRA,
-        'J' => self::PCRE_DUPNAMES,
-        'n' => self::PCRE_NO_AUTO_CAPTURE,
-    ];
-
     private const MIRROR_DELIMITERS = ['(' => ')', '[' => ']', '{' => '}', '<' => '>'];
 
     /**
-     * @throws RegularExpressionException
+     * @var array<string, Pattern> syntax trees by PCRE version
+     */
+    private array $trees = [];
+
+    public readonly string $closeDelimiter;
+
+    /**
+     * @param string $pattern the pattern without delimiters: a delimiter in it is escaped when written out
+     * @param string $modifiers PHP's letters: "iu", "msx" …
+     * @param string $openDelimiter "/", "#", "~", or "{" ("(", "[", "<") closed by its mirror
+     *
+     * @throws RegularExpressionException the pattern does not compile
      */
     public function __construct(
-        public string $openDelimiter,
-        public string $pattern,
-        public string $closeDelimiter,
-        public int $modifiers = 0,
+        public readonly string $pattern,
+        public readonly string $modifiers = '',
+        public readonly string $openDelimiter = '/',
     ) {
-        self::checkPattern((string) $this);
+        $this->closeDelimiter = self::MIRROR_DELIMITERS[$openDelimiter] ?? $openDelimiter;
+        self::compile((string) $this);
     }
 
+    /**
+     * The pattern as preg_* take it: "/a+/i".
+     */
     public function __toString(): string
     {
-        return "{$this->openDelimiter}{$this->delimiterPattern()}{$this->closeDelimiter}{$this->modifiersAsString()}";
+        return $this->openDelimiter . $this->delimitedPattern() . $this->closeDelimiter . $this->modifiers;
     }
 
     /**
-     * @throws RegularExpressionException
+     * @throws RegularExpressionException the pattern does not compile
      */
-    public static function fromPattern(string $pattern): static
+    public static function fromPattern(string $pattern): self
     {
-        self::checkPattern($pattern);
-        $openDelimiter = $pattern[0];
-        $closeDelimiter = self::MIRROR_DELIMITERS[$openDelimiter] ?? $openDelimiter;
-        $modifiers = preg_quote(implode('', array_keys(self::MODIFIER_MAPPING)));
-        $quoteOpenDelimiter = preg_quote($openDelimiter);
-        $quoteCloseDelimiter = preg_quote($closeDelimiter);
+        self::compile($pattern);
+        $open = $pattern[0];
+        $close = self::MIRROR_DELIMITERS[$open] ?? $open;
         // \A…\z and "s": the pattern may hold line breaks (x mode comments)
-        $mirrorPattern = "{\\A{$quoteOpenDelimiter}(?<result_pattern>.*){$quoteCloseDelimiter}(?<result_modifiers>[{$modifiers}]*)\\z}s";
-        preg_match($mirrorPattern, $pattern, $matches);
-        $resultPattern = self::unDelimiterPattern($matches['result_pattern'], $openDelimiter, $closeDelimiter);
-        $resultModifiers = $matches['result_modifiers'];
+        preg_match('{\\A' . preg_quote($open, '{') . '(?<pattern>.*)' . preg_quote($close, '{') . '(?<modifiers>[a-zA-Z]*)\\z}s', $pattern, $match);
+        $body = $match['pattern'] ?? '';
 
-        /** @@phpstan-ignore-next-line */
-        return new static($openDelimiter, $resultPattern, $closeDelimiter, static::modifiersFromString($resultModifiers));
+        return new self($open === $close ? str_replace('\\' . $open, $open, $body) : $body, $match['modifiers'] ?? '', $open);
+    }
+
+    /**
+     * A pattern that matches exactly the text.
+     *
+     * @throws RegularExpressionException
+     */
+    public static function literal(string $text, string $modifiers = ''): self
+    {
+        return new self(preg_quote($text), $modifiers);
     }
 
     /**
      * @throws RegularExpressionException
      */
-    public static function fromString(string $value): static
-    {
-        /** @@phpstan-ignore-next-line */
-        return new static('{', preg_quote($value), '}');
-    }
-
-    private static function modifiersFromString(string $flags): int
-    {
-        $result = 0;
-        $length = strlen($flags);
-
-        for ($i = 0; $i < $length; ++$i) {
-            $result |= self::MODIFIER_MAPPING[$flags[$i]] ?? 0;
-        }
-
-        return $result;
-    }
-
-    private static function unDelimiterPattern(string $pattern, string $openDelimiter, string $closeDelimiter): string
-    {
-        return $openDelimiter === $closeDelimiter
-            ? str_replace("\\{$openDelimiter}", $openDelimiter, $pattern)
-            : $pattern;
-    }
-
-    /**
-     * @throws RegularExpressionException
-     */
-    private static function checkPattern(string $pattern): void
+    private static function compile(string $pattern): void
     {
         set_error_handler(
             /**
              * @throws RegularExpressionException
              */
-            static function (int $level, string $message, string $file, int $line) {
+            static function (int $level, string $message, string $file, int $line): bool {
                 if ($level === E_WARNING && str_contains($message, 'preg_match')) {
                     throw new RegularExpressionException($message, null, $file, $line);
                 }
@@ -156,222 +123,318 @@ readonly class RegularExpression implements JsonSerializable, Stringable
         }
     }
 
+    /**
+     * @throws RegularExpressionException the last preg_* call failed (backtrack limit, bad UTF-8 …)
+     */
+    private static function fail(): never
+    {
+        throw new RegularExpressionException();
+    }
+
+    /**
+     * preg_* may report an error without returning false or null.
+     *
+     * @throws RegularExpressionException
+     */
+    private static function check(): void
+    {
+        if (preg_last_error() !== PREG_NO_ERROR) {
+            self::fail();
+        }
+    }
+
     public function jsonSerialize(): string
     {
-        return $this->__toString();
+        return (string) $this;
     }
 
-    /**
-     * @return array<string>
-     */
-    public function match(string $subject, int $offset = 0): array
+    public function withModifiers(string $modifiers): self
     {
-        preg_match((string) $this, $subject, $match, PREG_UNMATCHED_AS_NULL, $offset);
-
-        return $this->prepareMatch($match);
+        return new self($this->pattern, $modifiers, $this->openDelimiter);
     }
 
     /**
-     * @return array<OffsetCapture>
+     * @throws RegularExpressionException
      */
-    public function matchOffsetCapture(string $subject, int $offset = 0): array
+    public function matches(string $subject, int $offset = 0): bool
     {
-        preg_match(
-            (string) $this,
-            $subject,
-            $match,
-            PREG_OFFSET_CAPTURE|PREG_UNMATCHED_AS_NULL,
-            $offset,
-        );
+        $found = preg_match((string) $this, $subject, offset: $offset);
+        self::check();
 
-        return $this->prepareMatchOffsetCapture($match);
+        return $found === 1;
     }
 
     /**
-     * @return array<array<string>>
+     * The first match, null if there is none.
+     *
+     * @throws RegularExpressionException
      */
-    public function matchAll(string $subject, int $offset = 0, bool $setOrder = false): array
+    public function match(string $subject, int $offset = 0): MatchResult|null
     {
-        preg_match_all(
-            (string) $this,
-            $subject,
-            $matches,
-            PREG_UNMATCHED_AS_NULL|($setOrder ? PREG_SET_ORDER : 0),
-            $offset,
-        );
-        $result = [];
+        $found = preg_match((string) $this, $subject, $match, PREG_OFFSET_CAPTURE|PREG_UNMATCHED_AS_NULL, $offset);
+        self::check();
 
-        foreach ($matches as $key => $match) {
-            $result[$key] = $this->prepareMatch($match);
-        }
-
-        return $result;
+        return $found === 1 ? MatchResult::fromPreg($match) : null;
     }
 
     /**
-     * @return array<array<OffsetCapture>>
+     * Every match, one after another.
+     *
+     * @return list<MatchResult>
+     *
+     * @throws RegularExpressionException
      */
-    public function matchOffsetCaptureAll(string $subject, int $offset = 0, bool $setOrder = false): array
+    public function matchAll(string $subject, int $offset = 0): array
     {
-        preg_match_all(
-            (string) $this,
-            $subject,
-            $matches,
-            PREG_UNMATCHED_AS_NULL|PREG_OFFSET_CAPTURE|($setOrder ? PREG_SET_ORDER : 0),
-            $offset,
-        );
-        $result = [];
+        preg_match_all((string) $this, $subject, $matches, PREG_SET_ORDER|PREG_OFFSET_CAPTURE|PREG_UNMATCHED_AS_NULL, $offset);
+        self::check();
 
-        foreach ($matches as $key => $match) {
-            if (is_array($match)) {
-                $result[$key] = $this->prepareMatchOffsetCapture($match);
-            }
-        }
-
-        return $result;
-    }
-
-    public function replace(
-        string $subject,
-        string $replacement,
-        int|null $limit = null,
-        bool $filter = false,
-    ): ResultCount|null {
-        $result = $filter
-            ? preg_filter((string) $this, $replacement, $subject, $limit ?? -1, $count)
-            : preg_replace((string) $this, $replacement, $subject, $limit ?? -1, $count);
-
-        return $result === null ? null : new ResultCount($count, $result);
+        return array_map(MatchResult::fromPreg(...), $matches);
     }
 
     /**
-     * @param callable(array<int|string, OffsetCapture|string>): string $replacement gets the groups that took part
-     *                                                                               in the match, as OffsetCapture with $offsetCapture
+     * Replaces the matches: with a string, where $1 or ${name} stand for groups, or with what a
+     * callback makes of each match.
+     *
+     * @template S of string|array<array-key, string>
+     *
+     * @param S $subject one string, or several: their keys are kept
+     * @param callable(MatchResult): string|string $replacement
+     * @param int $limit the most replacements in each subject, -1 for all
+     *
+     * @param-out int $count how many were made
+     *
+     * @return (S is string ? string : array<array-key, string>)
+     *
+     * @throws RegularExpressionException
      */
-    public function replaceCallback(
-        string $subject,
-        callable $replacement,
-        int|null $limit = null,
-        bool $offsetCapture = false,
-    ): ResultCount {
-        $result = preg_replace_callback(
-            (string) $this,
-            $this->callback($replacement, $offsetCapture),
-            $subject,
-            $limit ?? -1,
-            $count,
-            PREG_UNMATCHED_AS_NULL|($offsetCapture ? PREG_OFFSET_CAPTURE : 0),
-        );
-
-        return new ResultCount($count, $result ?? throw new RegularExpressionException());
-    }
-
-    public function multiReplace(
-        Strings $subject,
-        string $replacement,
-        int|null $limit = null,
-        bool $filter = false,
-    ): ResultsCount {
-        $result = $filter
-            ? preg_filter((string) $this, $replacement, $subject->items, $limit ?? -1, $count)
-            : preg_replace((string) $this, $replacement, $subject->items, $limit ?? -1, $count);
-
-        return new ResultsCount($count, new Strings(...$result));
-    }
-
-    /**
-     * @param callable(array<int|string, OffsetCapture|string>): string $replacement
-     */
-    public function multiReplaceCallback(
-        Strings $subject,
-        callable $replacement,
-        int|null $limit = null,
-        bool $offsetCapture = false,
-    ): ResultsCount {
-        $result = preg_replace_callback(
-            (string) $this,
-            $this->callback($replacement, $offsetCapture),
-            $subject->items,
-            $limit ?? -1,
-            $count,
-            PREG_UNMATCHED_AS_NULL|($offsetCapture ? PREG_OFFSET_CAPTURE : 0),
-        );
-
-        return new ResultsCount($count, new Strings(...$result));
-    }
-
-    /**
-     * @return array<string>
-     */
-    public function grep(Strings $strings, bool $invert = false): array
+    public function replace(string|array $subject, string|callable $replacement, int $limit = -1, int|null &$count = null): string|array
     {
-        $result = preg_grep((string) $this, $strings->items, $invert ? PREG_GREP_INVERT : 0);
+        $count = 0;
 
-        return $result === false ? throw new RegularExpressionException() : array_filter($result, is_string(...));
+        $result = is_string($replacement)
+            ? preg_replace((string) $this, $replacement, $subject, $limit, $count)
+            : preg_replace_callback(
+                (string) $this,
+                static fn (array $match): string => $replacement(MatchResult::fromPreg($match)),
+                $subject,
+                $limit,
+                $count,
+                PREG_OFFSET_CAPTURE|PREG_UNMATCHED_AS_NULL,
+            );
+        self::check();
+
+        return $result ?? self::fail();
     }
 
     /**
+     * The subjects the pattern matches, or with $invert those it does not; keys are kept.
+     *
+     * @param array<array-key, string> $subjects
+     *
+     * @return array<array-key, string>
+     *
+     * @throws RegularExpressionException
+     */
+    public function filter(array $subjects, bool $invert = false): array
+    {
+        $result = preg_grep((string) $this, $subjects, $invert ? PREG_GREP_INVERT : 0);
+        self::check();
+
+        return array_filter($result === false ? self::fail() : $result, is_string(...));
+    }
+
+    /**
+     * The parts between the matches.
+     *
+     * @param int $limit the most parts, -1 for all
+     * @param bool $withoutEmpty leave out empty parts
+     * @param bool $withDelimiters put the groups of the matches between the parts
+     *
      * @return list<string>
+     *
+     * @throws RegularExpressionException
      */
-    public function split(
-        string $subject,
-        int|null $limit = null,
-        bool $withoutEmpty = false,
-        bool $delimiterCapture = false,
-    ): array {
-        $result = preg_split(
+    public function split(string $subject, int $limit = -1, bool $withoutEmpty = false, bool $withDelimiters = false): array
+    {
+        $parts = preg_split(
             (string) $this,
             $subject,
-            $limit ?? -1,
-            ($withoutEmpty ? PREG_SPLIT_NO_EMPTY : 0)|($delimiterCapture ? PREG_SPLIT_DELIM_CAPTURE : 0),
+            $limit,
+            ($withoutEmpty ? PREG_SPLIT_NO_EMPTY : 0)|($withDelimiters ? PREG_SPLIT_DELIM_CAPTURE : 0),
         );
+        self::check();
 
-        return $result === false ? throw new RegularExpressionException() : $result;
+        return $parts === false ? self::fail() : $parts;
     }
 
     /**
-     * @return OffsetCapture[]
+     * The parts between the matches, with where they start.
+     *
+     * @return list<Capture>
+     *
+     * @throws RegularExpressionException
      */
-    public function splitOffsetCapture(
-        string $subject,
-        int|null $limit = null,
-        bool $withoutEmpty = false,
-        bool $delimiterCapture = false,
-    ): array {
-        $result = preg_split(
+    public function splitWithOffsets(string $subject, int $limit = -1, bool $withoutEmpty = false, bool $withDelimiters = false): array
+    {
+        $parts = preg_split(
             (string) $this,
             $subject,
-            $limit ?? -1,
-            PREG_SPLIT_OFFSET_CAPTURE
-                |($withoutEmpty ? PREG_SPLIT_NO_EMPTY : 0)
-                |($delimiterCapture ? PREG_SPLIT_DELIM_CAPTURE : 0),
+            $limit,
+            PREG_SPLIT_OFFSET_CAPTURE|($withoutEmpty ? PREG_SPLIT_NO_EMPTY : 0)|($withDelimiters ? PREG_SPLIT_DELIM_CAPTURE : 0),
         );
+        self::check();
+        $result = [];
 
-        if ($result === false) {
-            throw new RegularExpressionException();
-        }
-
-        return array_map(static fn (array $part): OffsetCapture => new OffsetCapture($part[0], $part[1]), $result);
-    }
-
-    private function modifiersAsString(): string
-    {
-        $result = '';
-
-        foreach (self::MODIFIER_MAPPING as $flagChar => $flagValue) {
-            if (($this->modifiers&$flagValue) !== 0) {
-                $result .= $flagChar;
-            }
+        foreach ($parts === false ? self::fail() : $parts as [$text, $offset]) {
+            $result[] = new Capture($text, $offset);
         }
 
         return $result;
+    }
+
+    /**
+     * The syntax tree of the pattern, read once.
+     *
+     * @param string|null $pcreVersion read the pattern as this PCRE2 version does, such as "10.43"; the
+     *                                 installed one by default. It matters for {,3} and spaces in braces:
+     *                                 quantifiers since 10.43, text before.
+     *
+     * @throws RegularExpressionException the pattern could not be read
+     */
+    public function syntaxTree(string|null $pcreVersion = null): Pattern
+    {
+        $version = $pcreVersion ?? explode(' ', PCRE_VERSION)[0];
+
+        if (isset($this->trees[$version])) {
+            return $this->trees[$version];
+        }
+
+        $utf = $this->isUtf();
+        $mode = str_contains($this->modifiers, 'x') ? PcreGrammar::MODE_EXTENDED : PcreGrammar::MODE_NORMAL;
+        // the grammar reads UTF-8: a pattern of bytes is read as Latin-1, one character per byte
+        $source = $utf ? $this->pattern : mb_convert_encoding($this->pattern, 'UTF-8', 'ISO-8859-1');
+
+        try {
+            $root = (new Parser(PcreGrammar::grammar($mode, version_compare($version, '10.43', '>='))))->parse($source);
+        } catch (ParseException $exception) {
+            throw new RegularExpressionException('Cannot read the pattern ' . $this . ': ' . $exception->getMessage(), 0, previous: $exception);
+        }
+
+        return $this->trees[$version] = (new SyntaxTreeBuilder($utf, str_contains($this->modifiers, 'n')))->build($root);
+    }
+
+    /**
+     * Whether characters are UTF-8 code points: the u modifier or (*UTF) at the start.
+     */
+    public function isUtf(): bool
+    {
+        return str_contains($this->modifiers, 'u')
+            || preg_match('{^(?:\\(\\*[A-Z_0-9=]++\\))*?\\(\\*UTF8?\\)}', $this->pattern) === 1;
+    }
+
+    /**
+     * The same pattern written back from its syntax tree, in a canonical form.
+     *
+     * @throws RegularExpressionException
+     */
+    public function normalize(): self
+    {
+        return new self((string) $this->syntaxTree(), $this->modifiers, $this->openDelimiter);
+    }
+
+    /**
+     * The capturing groups: number => name, or null for a group without a name.
+     *
+     * @return array<int, string|null>
+     *
+     * @throws RegularExpressionException
+     */
+    public function groups(): array
+    {
+        return $this->syntaxTree()->groups;
+    }
+
+    /**
+     * The fewest characters a match can have.
+     *
+     * @return int<0, max>
+     *
+     * @throws RegularExpressionException
+     */
+    public function minLength(): int
+    {
+        return $this->syntaxTree()->getMinLength();
+    }
+
+    /**
+     * The most characters a match can have, null if there is no limit or it is not known.
+     *
+     * @return int<0, max>|null
+     *
+     * @throws RegularExpressionException
+     */
+    public function maxLength(): int|null
+    {
+        return $this->syntaxTree()->getMaxLength();
+    }
+
+    /**
+     * A random string the whole pattern matches; see StringGenerator for how and its limits.
+     *
+     *     $re->generate(minLength: 8, maxLength: 12);
+     *
+     * @param int<0, max>|null $minLength the fewest characters (code points in UTF mode, bytes otherwise)
+     * @param int<0, max>|null $maxLength the most characters
+     *
+     * @throws RegularExpressionException no such string was found
+     */
+    public function generate(int|null $minLength = null, int|null $maxLength = null, StringGenerator|null $generator = null): string
+    {
+        return ($generator ?? new StringGenerator())->generate($this, $minLength, $maxLength);
+    }
+
+    /**
+     * A random string the whole pattern does not match, most often one that misses it only just.
+     *
+     * @param int<0, max>|null $minLength the fewest characters
+     * @param int<0, max>|null $maxLength the most characters
+     *
+     * @throws RegularExpressionException no such string was found
+     */
+    public function generateNonMatching(int|null $minLength = null, int|null $maxLength = null, StringGenerator|null $generator = null): string
+    {
+        return ($generator ?? new StringGenerator())->generateNonMatching($this, $minLength, $maxLength);
+    }
+
+    /**
+     * Different random strings, all matching the whole pattern, or with $matching false all not.
+     *
+     *     $re->generateMany(10, minLength: 4);
+     *
+     * @param int $count how many, at least one
+     * @param int<0, max>|null $minLength the fewest characters
+     * @param int<0, max>|null $maxLength the most characters
+     *
+     * @return non-empty-list<string>
+     *
+     * @throws RegularExpressionException fewer were found
+     */
+    public function generateMany(
+        int $count,
+        int|null $minLength = null,
+        int|null $maxLength = null,
+        bool $matching = true,
+        StringGenerator|null $generator = null,
+    ): array {
+        return ($generator ?? new StringGenerator())->generateMany($this, $count, $minLength, $maxLength, $matching);
     }
 
     /**
      * Escapes the delimiter where the pattern has it unescaped: after an even number of backslashes.
      * An escaped delimiter ("\/") is already a literal and stays as it is.
      */
-    private function delimiterPattern(): string
+    private function delimitedPattern(): string
     {
         if ($this->openDelimiter !== $this->closeDelimiter) {
             return $this->pattern;
@@ -382,49 +445,5 @@ readonly class RegularExpression implements JsonSerializable, Stringable
             '$1\\\\' . $this->openDelimiter,
             $this->pattern,
         );
-    }
-
-    /**
-     * @param callable(array<int|string, OffsetCapture|string>): string $replacement
-     *
-     * @return Closure(array<int|string, mixed>): string
-     */
-    private function callback(callable $replacement, bool $offsetCapture): Closure
-    {
-        return $offsetCapture
-            ? fn (array $match): string => $replacement($this->prepareMatchOffsetCapture($match))
-            : fn (array $match): string => $replacement($this->prepareMatch($match));
-    }
-
-    /**
-     * The groups that took part in the match.
-     *
-     * @param array<int|string, mixed> $match
-     *
-     * @return array<int|string, string>
-     */
-    private function prepareMatch(array $match): array
-    {
-        return array_filter($match, is_string(...));
-    }
-
-    /**
-     * The groups that took part in the match, with their offsets.
-     *
-     * @param array<int|string, mixed> $match
-     *
-     * @return array<int|string, OffsetCapture>
-     */
-    private function prepareMatchOffsetCapture(array $match): array
-    {
-        $result = [];
-
-        foreach ($match as $key => $value) {
-            if (is_array($value) && \is_string($value[0] ?? null) && is_int($value[1] ?? null)) {
-                $result[$key] = new OffsetCapture($value[0], $value[1]);
-            }
-        }
-
-        return $result;
     }
 }

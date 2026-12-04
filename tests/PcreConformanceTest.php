@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Tests;
 
 use EugeneErg\RegularExpression\RegularExpression;
-use EugeneErg\RegularExpression\RegularExpressionInformation;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Throwable;
@@ -147,21 +146,15 @@ final class PcreConformanceTest extends TestCase
             return false;
         }
 
-        $modifiers = 0;
-
-        foreach (str_split($flags) as $flag) {
-            $modifiers |= RegularExpression::MODIFIER_MAPPING[$flag] ?? 0;
-        }
-
-        $info = RegularExpressionInformation::fromRegularExpression(new RegularExpression("\x01", $pattern, "\x01", $modifiers));
-        $rebuilt = (string) $info;
+        $regex = new RegularExpression($pattern, $flags, "\x01");
+        $rebuilt = (string) $regex->syntaxTree();
         $copy = "\x01" . $rebuilt . "\x01" . $flags;
 
         if (@preg_match($copy, '') === false) {
             return 'written back as ' . $rebuilt . ', which does not compile';
         }
 
-        $again = (string) RegularExpressionInformation::fromRegularExpression(new RegularExpression("\x01", $rebuilt, "\x01", $modifiers));
+        $again = (string) (new RegularExpression($rebuilt, $flags, "\x01"))->syntaxTree();
 
         if ($again !== $rebuilt) {
             return 'written back as ' . $rebuilt . ', then as ' . $again;
@@ -169,8 +162,8 @@ final class PcreConformanceTest extends TestCase
 
         $groups = self::pcreGroups($pattern, $flags);
 
-        if ($groups !== null && $groups !== $info->getGroups()) {
-            return 'groups ' . json_encode($info->getGroups()) . ', PCRE has ' . json_encode($groups);
+        if ($groups !== null && $groups !== $regex->groups()) {
+            return 'groups ' . json_encode($regex->groups()) . ', PCRE has ' . json_encode($groups);
         }
 
         // \K and (*ACCEPT) change what a match reports
@@ -186,10 +179,10 @@ final class PcreConformanceTest extends TestCase
             if ($count > 0 && $checkLengths) {
                 foreach ($expected[0] as $match) {
                     $length = str_contains($flags, 'u') ? mb_strlen($match, 'UTF-8') : strlen($match);
-                    $max = $info->getMaxLength();
+                    $max = $regex->maxLength();
 
-                    if ($length < $info->getMinLength() || ($max !== null && $length > $max)) {
-                        return 'matched ' . $length . ' characters, outside ' . $info->getMinLength() . '..' . ($max ?? '∞');
+                    if ($length < $regex->minLength() || ($max !== null && $length > $max)) {
+                        return 'matched ' . $length . ' characters, outside ' . $regex->minLength() . '..' . ($max ?? '∞');
                     }
                 }
             }

@@ -6,7 +6,6 @@ namespace Tests;
 
 use EugeneErg\RegularExpression\RegularExpression;
 use EugeneErg\RegularExpression\RegularExpressionException;
-use EugeneErg\RegularExpression\RegularExpressionInformation;
 use EugeneErg\RegularExpression\Syntax\Nodes\Backreference;
 use EugeneErg\RegularExpression\Syntax\Nodes\CharacterClass;
 use EugeneErg\RegularExpression\Syntax\Nodes\Group;
@@ -25,23 +24,23 @@ use const PCRE_VERSION;
 /**
  * @internal
  */
-final class RegularExpressionInformationTest extends TestCase
+final class PatternAnalysisTest extends TestCase
 {
     #[Test]
     public function readsAPattern(): void
     {
-        $info = RegularExpressionInformation::fromPattern('/(?<year>\\d{4})-(\\d\\d)?/');
+        $regex = RegularExpression::fromPattern('/(?<year>\\d{4})-(\\d\\d)?/');
 
-        $this->assertSame([1 => 'year', 2 => null], $info->getGroups());
-        $this->assertSame(5, $info->getMinLength());
-        $this->assertSame(7, $info->getMaxLength());
-        $this->assertSame('(?<year>\\d{4})-(\\d\\d)?', (string) $info);
+        $this->assertSame([1 => 'year', 2 => null], $regex->groups());
+        $this->assertSame(5, $regex->minLength());
+        $this->assertSame(7, $regex->maxLength());
+        $this->assertSame('(?<year>\\d{4})-(\\d\\d)?', (string) $regex->syntaxTree());
     }
 
     #[Test]
     public function buildsATree(): void
     {
-        $tree = RegularExpressionInformation::fromPattern('/a|(?<test>b[c-e])+?/')->tree;
+        $tree = RegularExpression::fromPattern('/a|(?<test>b[c-e])+?/')->syntaxTree();
 
         $this->assertCount(2, $tree->body->branches);
         $quantified = $tree->body->branches[1]->items[0];
@@ -64,7 +63,7 @@ final class RegularExpressionInformationTest extends TestCase
     #[DataProvider('provideNumbersGroupsAsPcreCases')]
     public function numbersGroupsAsPcre(string $pattern, array $groups): void
     {
-        $this->assertSame($groups, RegularExpressionInformation::fromPattern($pattern)->getGroups());
+        $this->assertSame($groups, RegularExpression::fromPattern($pattern)->groups());
     }
 
     /**
@@ -89,9 +88,9 @@ final class RegularExpressionInformationTest extends TestCase
     #[DataProvider('provideCountsLengthsCases')]
     public function countsLengths(string $pattern, int $min, int|null $max): void
     {
-        $info = RegularExpressionInformation::fromPattern($pattern);
+        $regex = RegularExpression::fromPattern($pattern);
 
-        $this->assertSame([$min, $max], [$info->getMinLength(), $info->getMaxLength()]);
+        $this->assertSame([$min, $max], [$regex->minLength(), $regex->maxLength()]);
     }
 
     /**
@@ -128,7 +127,7 @@ final class RegularExpressionInformationTest extends TestCase
     #[DataProvider('provideWritesACanonicalPatternCases')]
     public function writesACanonicalPattern(string $pattern, string $expected): void
     {
-        $this->assertSame($expected, (string) RegularExpressionInformation::fromPattern($pattern)->toRegularExpression());
+        $this->assertSame($expected, (string) RegularExpression::fromPattern($pattern)->normalize());
     }
 
     /**
@@ -176,7 +175,7 @@ final class RegularExpressionInformationTest extends TestCase
             $this->expectException(RegularExpressionException::class);
         }
 
-        $this->assertSame($expected, (string) RegularExpressionInformation::fromPattern($pattern)->toRegularExpression());
+        $this->assertSame($expected, (string) RegularExpression::fromPattern($pattern)->normalize());
     }
 
     /**
@@ -198,7 +197,7 @@ final class RegularExpressionInformationTest extends TestCase
     #[Test]
     public function resolvesRelativeReferences(): void
     {
-        $tree = RegularExpressionInformation::fromPattern('/(a)(?+1)(b)\\g{-2}/')->tree;
+        $tree = RegularExpression::fromPattern('/(a)(?+1)(b)\\g{-2}/')->syntaxTree();
         $items = $tree->body->branches[0]->items;
 
         $this->assertInstanceOf(Subroutine::class, $items[1]);
@@ -210,7 +209,7 @@ final class RegularExpressionInformationTest extends TestCase
     #[Test]
     public function writesBackARegularExpression(): void
     {
-        $regularExpression = RegularExpressionInformation::fromPattern('#a{1,}/b#i')->toRegularExpression();
+        $regularExpression = RegularExpression::fromPattern('#a{1,}/b#i')->normalize();
 
         $this->assertSame('#a+/b#i', (string) $regularExpression);
     }
@@ -218,10 +217,7 @@ final class RegularExpressionInformationTest extends TestCase
     #[Test]
     public function readsBracesAsThePcreVersion(): void
     {
-        $read = static fn (string $version): string => (string) RegularExpressionInformation::fromRegularExpression(
-            new RegularExpression('/', 'a{,3}b{ 1 , 2 }', '/'),
-            $version,
-        );
+        $read = static fn (string $version): string => (string) (new RegularExpression('a{,3}b{ 1 , 2 }'))->syntaxTree($version);
 
         // PCRE2 10.43 and later
         $this->assertSame('a{0,3}b{1,2}', $read('10.43'));
@@ -232,9 +228,9 @@ final class RegularExpressionInformationTest extends TestCase
     #[Test]
     public function readsExtendedMoreMode(): void
     {
-        $info = RegularExpressionInformation::fromPattern('/(?xx)[a b]/');
+        $regex = RegularExpression::fromPattern('/(?xx)[a b]/');
 
-        $class = $info->tree->body->branches[0]->items[1];
+        $class = $regex->syntaxTree()->body->branches[0]->items[1];
         $this->assertInstanceOf(CharacterClass::class, $class);
         $this->assertEquals([new Literal(ord('a')), new Literal(ord('b'))], $class->items);
     }
@@ -243,13 +239,13 @@ final class RegularExpressionInformationTest extends TestCase
     public function rejectsAnInvalidPattern(): void
     {
         $this->expectException(RegularExpressionException::class);
-        RegularExpressionInformation::fromPattern('/a(/');
+        RegularExpression::fromPattern('/a(/');
     }
 
     #[Test]
     public function alternationHasAtLeastOneBranch(): void
     {
-        $this->assertCount(1, RegularExpressionInformation::fromPattern('//')->tree->body->branches);
-        $this->assertSame(0, RegularExpressionInformation::fromPattern('//')->getMaxLength());
+        $this->assertCount(1, RegularExpression::fromPattern('//')->syntaxTree()->body->branches);
+        $this->assertSame(0, RegularExpression::fromPattern('//')->maxLength());
     }
 }

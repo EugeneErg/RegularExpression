@@ -7,7 +7,6 @@ namespace Tests;
 use EugeneErg\RegularExpression\Generation\StringGenerator;
 use EugeneErg\RegularExpression\RegularExpression;
 use EugeneErg\RegularExpression\RegularExpressionException;
-use EugeneErg\RegularExpression\RegularExpressionInformation;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
@@ -71,15 +70,9 @@ final class StringGeneratorTest extends TestCase
                 continue;
             }
 
-            $modifiers = 0;
-
-            foreach (str_split($data['flags']) as $flag) {
-                $modifiers |= RegularExpression::MODIFIER_MAPPING[$flag] ?? 0;
-            }
-
-            $information = RegularExpressionInformation::fromRegularExpression(new RegularExpression("\x01", $pattern, "\x01", $modifiers));
-            $whole = "\x01" . implode('', array_map(strval(...), $information->tree->options))
-                . '\\A(?:' . $information->tree->body . ")\\z\x01" . $data['flags'];
+            $regex = new RegularExpression($pattern, $data['flags'], "\x01");
+            $whole = "\x01" . implode('', array_map(strval(...), $regex->syntaxTree()->options))
+                . '\\A(?:' . $regex->syntaxTree()->body . ")\\z\x01" . $data['flags'];
             $subjects = array_map(static fn (array $subject): string => $subject['t'] ?? (string) base64_decode($subject['b'] ?? '', true), $data['subjects']);
 
             if (array_filter($subjects, static fn (string $subject): bool => @preg_match($whole, $subject) === 1) === []) {
@@ -89,7 +82,7 @@ final class StringGeneratorTest extends TestCase
             ++$feasible;
 
             try {
-                $information->generate($generator);
+                $regex->generate(generator: $generator);
             } catch (RegularExpressionException) {
                 $missed[] = $pattern;
             }
@@ -105,15 +98,15 @@ final class StringGeneratorTest extends TestCase
     #[DataProvider('provideGeneratesStringsThePatternMatchesWholeCases')]
     public function generatesStringsThePatternMatchesWhole(string $pattern): void
     {
-        $information = RegularExpressionInformation::fromPattern($pattern);
+        $regex = RegularExpression::fromPattern($pattern);
         $generator = self::generator();
         $whole = RegularExpression::fromPattern($pattern);
 
         for ($i = 0; $i < 20; ++$i) {
-            $string = $information->generate($generator);
+            $string = $regex->generate(generator: $generator);
             $match = $whole->match($string);
 
-            $this->assertSame($string, $match[0] ?? null, 'pattern ' . $pattern);
+            $this->assertSame($string, $match?->text(), 'pattern ' . $pattern);
         }
     }
 
@@ -168,10 +161,10 @@ final class StringGeneratorTest extends TestCase
             $this->expectException(RegularExpressionException::class);
         }
 
-        $information = RegularExpressionInformation::fromPattern($pattern);
-        $string = $information->generate(self::generator());
+        $regex = RegularExpression::fromPattern($pattern);
+        $string = $regex->generate(generator: self::generator());
 
-        $this->assertSame(1, preg_match('/\\A(?:' . $information->tree->body . ')\\z/', $string), $string);
+        $this->assertSame(1, preg_match('/\\A(?:' . $regex->syntaxTree()->body . ')\\z/', $string), $string);
     }
 
     /**
@@ -195,12 +188,12 @@ final class StringGeneratorTest extends TestCase
     #[Test]
     public function takesEveryBranch(): void
     {
-        $information = RegularExpressionInformation::fromPattern('/a|b|c/');
+        $regex = RegularExpression::fromPattern('/a|b|c/');
         $generator = self::generator();
         $seen = [];
 
         for ($i = 0; $i < 50; ++$i) {
-            $seen[$information->generate($generator)] = true;
+            $seen[$regex->generate(generator: $generator)] = true;
         }
 
         ksort($seen);
@@ -213,16 +206,16 @@ final class StringGeneratorTest extends TestCase
         $generator = new StringGenerator(maxRepetition: 2, randomizer: new Randomizer(new Mt19937(7)));
 
         for ($i = 0; $i < 30; ++$i) {
-            $this->assertLessThanOrEqual(3, strlen(RegularExpressionInformation::fromPattern('/a+/')->generate($generator)));
+            $this->assertLessThanOrEqual(3, strlen(RegularExpression::fromPattern('/a+/')->generate(generator: $generator)));
         }
     }
 
     #[Test]
     public function isRepeatableWithASeed(): void
     {
-        $information = RegularExpressionInformation::fromPattern('/\\w{10}/');
+        $regex = RegularExpression::fromPattern('/\\w{10}/');
 
-        $this->assertSame($information->generate(self::generator()), $information->generate(self::generator()));
+        $this->assertSame($regex->generate(generator: self::generator()), $regex->generate(generator: self::generator()));
     }
 
     #[Test]
@@ -232,7 +225,7 @@ final class StringGeneratorTest extends TestCase
         $this->expectException(RegularExpressionException::class);
         $this->expectExceptionMessage($message);
 
-        RegularExpressionInformation::fromPattern($pattern)->generate(new StringGenerator(attempts: 5, maxLength: 1000));
+        RegularExpression::fromPattern($pattern)->generate(generator: new StringGenerator(attempts: 5, maxLength: 1000));
     }
 
     /**
@@ -257,12 +250,12 @@ final class StringGeneratorTest extends TestCase
     #[DataProvider('provideAimsAtALengthCases')]
     public function aimsAtALength(string $pattern, int|null $minLength, int|null $maxLength): void
     {
-        $information = RegularExpressionInformation::fromPattern($pattern);
-        $whole = '{\\A(?:' . $information->tree->body . ')\\z}' . (str_ends_with($pattern, 'u') ? 'u' : '');
+        $regex = RegularExpression::fromPattern($pattern);
+        $whole = '{\\A(?:' . $regex->syntaxTree()->body . ')\\z}' . (str_ends_with($pattern, 'u') ? 'u' : '');
         $generator = self::generator();
 
         for ($i = 0; $i < 20; ++$i) {
-            $string = $information->generate($generator, $minLength, $maxLength);
+            $string = $regex->generate($minLength, $maxLength, $generator);
             $length = mb_strlen($string, 'UTF-8');
 
             $this->assertSame(1, preg_match($whole, $string), $string);
@@ -306,7 +299,7 @@ final class StringGeneratorTest extends TestCase
         $this->expectException(RegularExpressionException::class);
         $this->expectExceptionMessage($message);
 
-        RegularExpressionInformation::fromPattern($pattern)->generate(self::generator(), $minLength, $maxLength);
+        RegularExpression::fromPattern($pattern)->generate($minLength, $maxLength, self::generator());
     }
 
     /**
@@ -328,7 +321,7 @@ final class StringGeneratorTest extends TestCase
     #[Test]
     public function generatesDifferentStrings(): void
     {
-        $strings = RegularExpressionInformation::fromPattern('/[a-c]{2}/')->generateMany(9, self::generator());
+        $strings = RegularExpression::fromPattern('/[a-c]{2}/')->generateMany(9, generator: self::generator());
 
         $this->assertCount(9, $strings);
         $this->assertSame(['aa', 'ab', 'ac', 'ba', 'bb', 'bc', 'ca', 'cb', 'cc'], self::sorted($strings));
@@ -340,7 +333,7 @@ final class StringGeneratorTest extends TestCase
         $this->expectException(RegularExpressionException::class);
         $this->expectExceptionMessage('Only 2 different strings matching /a|b/ were found, 3 were wanted.');
 
-        RegularExpressionInformation::fromPattern('/a|b/')->generateMany(3, self::generator());
+        RegularExpression::fromPattern('/a|b/')->generateMany(3, generator: self::generator());
     }
 
     /**
@@ -351,9 +344,9 @@ final class StringGeneratorTest extends TestCase
     #[DataProvider('provideGeneratesStringsThePatternDoesNotMatchCases')]
     public function generatesStringsThePatternDoesNotMatch(string $pattern, int|null $minLength, int|null $maxLength): void
     {
-        $information = RegularExpressionInformation::fromPattern($pattern);
-        $whole = '{\\A(?:' . $information->tree->body . ')\\z}' . (str_ends_with($pattern, 'u') ? 'u' : '');
-        $strings = $information->generateMany(20, self::generator(), $minLength, $maxLength, matching: false);
+        $regex = RegularExpression::fromPattern($pattern);
+        $whole = '{\\A(?:' . $regex->syntaxTree()->body . ')\\z}' . (str_ends_with($pattern, 'u') ? 'u' : '');
+        $strings = $regex->generateMany(20, $minLength, $maxLength, false, self::generator());
 
         foreach ($strings as $string) {
             $length = mb_strlen($string, 'UTF-8');
@@ -382,7 +375,7 @@ final class StringGeneratorTest extends TestCase
     public function nearMissesAreCommon(): void
     {
         // many non-matching strings are a matching one changed a little: one character taken out, put in or changed
-        $strings = RegularExpressionInformation::fromPattern('/\\d{6}/')->generateMany(50, self::generator(), matching: false);
+        $strings = RegularExpression::fromPattern('/\\d{6}/')->generateMany(50, matching: false, generator: self::generator());
         $near = array_filter($strings, static fn (string $string): bool => preg_match('{^(?=.{5,7}$)\\d*+\\D?\\d*+$}s', $string) === 1);
 
         $this->assertGreaterThan(10, count($near));
@@ -394,6 +387,6 @@ final class StringGeneratorTest extends TestCase
         $this->expectException(RegularExpressionException::class);
         $this->expectExceptionMessage('No string that /.*/s does not match was found in 5 attempts.');
 
-        RegularExpressionInformation::fromPattern('/.*/s')->generateNonMatching(new StringGenerator(attempts: 5));
+        RegularExpression::fromPattern('/.*/s')->generateNonMatching(generator: new StringGenerator(attempts: 5));
     }
 }

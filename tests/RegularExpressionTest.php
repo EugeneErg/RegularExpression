@@ -4,12 +4,11 @@ declare(strict_types=1);
 
 namespace Tests;
 
-use EugeneErg\RegularExpression\OffsetCapture;
+use EugeneErg\RegularExpression\Capture;
+use EugeneErg\RegularExpression\MatchResult;
 use EugeneErg\RegularExpression\RegularExpression;
 use EugeneErg\RegularExpression\RegularExpressionException;
-use EugeneErg\RegularExpression\ResultCount;
-use EugeneErg\RegularExpression\ResultsCount;
-use EugeneErg\RegularExpression\Strings;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -18,345 +17,263 @@ use PHPUnit\Framework\TestCase;
  */
 final class RegularExpressionTest extends TestCase
 {
+    protected function tearDown(): void
+    {
+        ini_restore('pcre.backtrack_limit');
+        ini_restore('pcre.jit');
+    }
+
+    #[Test]
+    public function readsAPatternWithMirroredDelimiters(): void
+    {
+        $regex = RegularExpression::fromPattern('{test{2}/.}A');
+
+        $this->assertSame('test{2}/.', $regex->pattern);
+        $this->assertSame('A', $regex->modifiers);
+        $this->assertSame('{', $regex->openDelimiter);
+        $this->assertSame('}', $regex->closeDelimiter);
+        $this->assertSame('{test{2}/.}A', (string) $regex);
+    }
+
+    #[Test]
+    public function readsAPatternWithEscapedDelimiters(): void
+    {
+        $regex = RegularExpression::fromPattern('/test{2}\\/./A');
+
+        $this->assertSame('test{2}/.', $regex->pattern);
+        $this->assertSame('/test{2}\\/./A', (string) $regex);
+    }
+
+    #[Test]
+    public function readsAPatternWithLineBreaks(): void
+    {
+        $regex = RegularExpression::fromPattern("/a # comment\n b/x");
+
+        $this->assertSame("a # comment\n b", $regex->pattern);
+        $this->assertSame('x', $regex->modifiers);
+    }
+
+    #[Test]
+    public function keepsModifiers(): void
+    {
+        $this->assertSame('/(a)(?<b>b)/nJSX', (string) RegularExpression::fromPattern('/(a)(?<b>b)/nJSX'));
+    }
+
+    #[Test]
+    public function escapesTheDelimiterOnlyWhereItIsNot(): void
+    {
+        // a/b\/c\\/d: the first and the last slash need a backslash, the second has one
+        $this->assertSame('/a\\/b\\/c\\\\\\/d/', (string) new RegularExpression('a/b\\/c\\\\/d'));
+    }
+
+    #[Test]
+    public function aLiteralMatchesExactlyItsText(): void
+    {
+        $regex = RegularExpression::literal('a.b/c(d)', 'i');
+
+        $this->assertTrue($regex->matches('xA.B/C(D)x'));
+        $this->assertFalse($regex->matches('axb/c(d)'));
+    }
+
+    #[Test]
+    public function changesModifiers(): void
+    {
+        $regex = new RegularExpression('abc');
+
+        $this->assertFalse($regex->matches('ABC'));
+        $this->assertTrue($regex->withModifiers('i')->matches('ABC'));
+    }
+
     /**
-     * @throws RegularExpressionException
+     * @param callable(): mixed $make
      */
     #[Test]
-    public function fromPatternMirrorSuccess(): void
+    #[DataProvider('provideRefusesAPatternThatDoesNotCompileCases')]
+    public function refusesAPatternThatDoesNotCompile(callable $make): void
     {
-        $actual = RegularExpression::fromPattern('{test{2}/.}A');
+        $this->expectException(RegularExpressionException::class);
 
+        $make();
+    }
+
+    /**
+     * @return iterable<string, array{callable(): mixed}>
+     */
+    public static function provideRefusesAPatternThatDoesNotCompileCases(): iterable
+    {
+        yield 'no delimiters' => [static fn (): RegularExpression => RegularExpression::fromPattern('invalid pattern')];
+
+        yield 'unclosed group' => [static fn (): RegularExpression => new RegularExpression('a(')];
+
+        yield 'unknown modifier' => [static fn (): RegularExpression => new RegularExpression('a', 'iq')];
+    }
+
+    #[Test]
+    public function matchesGroupsByNumberAndName(): void
+    {
+        $match = RegularExpression::fromPattern('/(?<year>\\d{4})-(\\d\\d)?(x)?/')->match('on 2024-05!');
+
+        $this->assertInstanceOf(MatchResult::class, $match);
+        $this->assertSame('2024-05', $match->text());
+        $this->assertSame('2024-05', (string) $match);
+        $this->assertSame(3, $match->offset());
+        $this->assertSame('2024', $match->group('year'));
+        $this->assertSame('2024', $match->group(1));
+        $this->assertSame('05', $match->group(2));
+        $this->assertEquals(new Capture('05', 8), $match->capture(2));
+        $this->assertFalse($match->has(3));
+        $this->assertNull($match->group(3));
+        $this->assertSame([0 => '2024-05', 'year' => '2024', 1 => '2024', 2 => '05'], $match->groups());
+    }
+
+    #[Test]
+    public function aGroupThatDidNotTakePartIsMissing(): void
+    {
+        $match = RegularExpression::fromPattern('/(a)?b/')->match('b');
+
+        $this->assertNotNull($match);
+        $this->assertFalse($match->has(1));
+        $this->assertSame([0 => 'b'], $match->groups());
+    }
+
+    #[Test]
+    public function aGroupThatMatchedNothingIsThere(): void
+    {
+        $match = RegularExpression::fromPattern('/(a*)b/')->match('b');
+
+        $this->assertNotNull($match);
+        $this->assertTrue($match->has(1));
+        $this->assertSame('', $match->group(1));
+    }
+
+    #[Test]
+    public function noMatchIsNull(): void
+    {
+        $regex = new RegularExpression('\\d');
+
+        $this->assertNull($regex->match('abc'));
+        $this->assertFalse($regex->matches('abc'));
+        $this->assertSame([], $regex->matchAll('abc'));
+    }
+
+    #[Test]
+    public function matchesFromAnOffset(): void
+    {
+        $regex = new RegularExpression('.');
+
+        $this->assertSame('s', $regex->match('test', 2)?->text());
+        $this->assertSame(
+            [['s', 2], ['t', 3]],
+            array_map(static fn (MatchResult $match): array => [$match->text(), $match->offset()], $regex->matchAll('test', 2)),
+        );
+    }
+
+    #[Test]
+    public function replacesWithAString(): void
+    {
+        $regex = new RegularExpression('(\\d+)-(\\d+)');
+
+        $this->assertSame('a 2-1 b 4-3', $regex->replace('a 1-2 b 3-4', '$2-$1', count: $count));
+        $this->assertSame(2, $count);
+        $this->assertSame('a 2-1 b 3-4', $regex->replace('a 1-2 b 3-4', '$2-$1', 1, $count));
+        $this->assertSame(1, $count);
+    }
+
+    #[Test]
+    public function replacesWithACallback(): void
+    {
+        $result = (new RegularExpression('(?<n>\\d)'))->replace(
+            'a1b2',
+            static fn (MatchResult $match): string => '[' . $match->group('n') . '@' . $match->offset() . ']',
+            count: $count,
+        );
+
+        $this->assertSame('a[1@1]b[2@3]', $result);
+        $this->assertSame(2, $count);
+    }
+
+    #[Test]
+    public function replacesInSeveralSubjectsKeepingTheirKeys(): void
+    {
+        $this->assertSame(
+            ['x' => 'Q', 'y' => 'bb'],
+            (new RegularExpression('^a$'))->replace(['x' => 'a', 'y' => 'bb'], 'Q'),
+        );
+    }
+
+    #[Test]
+    public function filtersSubjects(): void
+    {
+        $regex = new RegularExpression('^\\d+$');
+
+        $this->assertSame([0 => '12', 2 => '3'], $regex->filter(['12', 'ab', '3']));
+        $this->assertSame([1 => 'ab'], $regex->filter(['12', 'ab', '3'], invert: true));
+    }
+
+    #[Test]
+    public function splits(): void
+    {
+        $regex = new RegularExpression('(,)');
+
+        $this->assertSame(['a', 'b', '', 'c'], $regex->split('a,b,,c'));
+        $this->assertSame(['a', 'b,,c'], $regex->split('a,b,,c', 2));
+        $this->assertSame(['a', 'b', 'c'], $regex->split('a,b,,c', withoutEmpty: true));
+        $this->assertSame(['a', ',', 'b'], $regex->split('a,b', withDelimiters: true));
         $this->assertEquals(
-            new RegularExpression('{', 'test{2}/.', '}', RegularExpression::MODIFIER_MAPPING['A']),
-            $actual,
+            [new Capture('a', 0), new Capture('b', 2), new Capture('c', 5)],
+            $regex->splitWithOffsets('a,b,,c', withoutEmpty: true),
         );
     }
 
     /**
-     * @throws RegularExpressionException
+     * A failure is never taken for "no match": the backtrack limit is reached here.
+     *
+     * @param callable(RegularExpression, string): mixed $call
      */
     #[Test]
-    public function fromPatternSuccess(): void
+    #[DataProvider('provideThrowsWhenPcreFailsCases')]
+    public function throwsWhenPcreFails(callable $call): void
     {
-        $actual = RegularExpression::fromPattern('/test{2}\\/./A');
+        ini_set('pcre.jit', '0');
+        ini_set('pcre.backtrack_limit', '1000');
 
-        $this->assertEquals(
-            new RegularExpression('/', 'test{2}/.', '/', RegularExpression::MODIFIER_MAPPING['A']),
-            $actual,
-        );
+        $this->expectException(RegularExpressionException::class);
+        $this->expectExceptionMessage('Backtrack limit exhausted');
+
+        $call(new RegularExpression('(?:\\D+|<\\d+>)*[!?]'), 'foobar foobar foobar foobar');
     }
 
     /**
-     * @throws RegularExpressionException
+     * @return iterable<string, array{callable(RegularExpression, string): mixed}>
      */
+    public static function provideThrowsWhenPcreFailsCases(): iterable
+    {
+        yield 'matches' => [static fn (RegularExpression $regex, string $subject): bool => $regex->matches($subject)];
+
+        yield 'match' => [static fn (RegularExpression $regex, string $subject): MatchResult|null => $regex->match($subject)];
+
+        yield 'matchAll' => [static fn (RegularExpression $regex, string $subject): array => $regex->matchAll($subject)];
+
+        yield 'replace' => [static fn (RegularExpression $regex, string $subject): string => $regex->replace($subject, 'x')];
+
+        yield 'replace with a callback' => [static fn (RegularExpression $regex, string $subject): string => $regex->replace($subject, static fn (): string => 'x')];
+
+        yield 'filter' => [static fn (RegularExpression $regex, string $subject): array => $regex->filter([$subject])];
+
+        yield 'split' => [static fn (RegularExpression $regex, string $subject): array => $regex->split($subject)];
+    }
+
     #[Test]
-    public function fromPatternFail(): void
+    public function throwsOnBrokenUtf8(): void
     {
         $this->expectException(RegularExpressionException::class);
 
-        RegularExpression::fromPattern('invalid pattern');
+        (new RegularExpression('.', 'u'))->match("\xff");
     }
 
     #[Test]
-    public function fromStringSuccess(): void
+    public function isJsonSerializable(): void
     {
-        $actual = RegularExpression::fromString('/test{2}\\/./A');
-
-        $this->assertEquals(new RegularExpression('{', '/test\\{2\\}\\\\/\\./A', '}'), $actual);
-    }
-
-    #[Test]
-    public function toStringSuccess(): void
-    {
-        $actual = new RegularExpression('{', 'test{2}/.', '}', RegularExpression::MODIFIER_MAPPING['A']);
-
-        $this->assertSame('{test{2}/.}A', (string) $actual);
-    }
-
-    #[Test]
-    public function matchSuccess(): void
-    {
-        $actual = RegularExpression::fromPattern('{.}')->match('test', 2);
-
-        $this->assertEquals(['s'], $actual);
-    }
-
-    #[Test]
-    public function matchOffsetCaptureSuccess(): void
-    {
-        $actual = RegularExpression::fromPattern('{.}')->matchOffsetCapture('test', 2);
-
-        $this->assertEquals([new OffsetCapture('s', 2)], $actual);
-    }
-
-    #[Test]
-    public function matchAllSuccess(): void
-    {
-        $actual = RegularExpression::fromPattern('{.}')->matchAll('test', 2);
-
-        $this->assertEquals([['s', 't']], $actual);
-    }
-
-    #[Test]
-    public function matchAllSuccessSetOrder(): void
-    {
-        $actual = RegularExpression::fromPattern('{.}')->matchAll('test', 2, true);
-
-        $this->assertEquals([['s'], ['t']], $actual);
-    }
-
-    #[Test]
-    public function matchOffsetCaptureAllSuccess(): void
-    {
-        $actual = RegularExpression::fromPattern('{.}')->matchOffsetCaptureAll('test', 2);
-
-        $this->assertEquals([[new OffsetCapture('s', 2), new OffsetCapture('t', 3)]], $actual);
-    }
-
-    #[Test]
-    public function matchOffsetCaptureAllSuccessSetOrder(): void
-    {
-        $actual = RegularExpression::fromPattern('{.}')->matchOffsetCaptureAll('test', 2, true);
-
-        $this->assertEquals([[new OffsetCapture('s', 2)], [new OffsetCapture('t', 3)]], $actual);
-    }
-
-    #[Test]
-    public function replaceSuccess(): void
-    {
-        $actual = RegularExpression::fromPattern('{.}')->replace('test', 'Q', 2);
-
-        $this->assertEquals(new ResultCount(2, 'QQst'), $actual);
-    }
-
-    #[Test]
-    public function replaceSuccessFilter(): void
-    {
-        $actual = RegularExpression::fromPattern('{^.$}')->replace('test', 'Q', 2, true);
-
-        $this->assertNull($actual);
-    }
-
-    #[Test]
-    public function replaceCallbackSuccess(): void
-    {
-        $step = 0;
-
-        $actual = RegularExpression::fromPattern('{.}')
-            ->replaceCallback(
-                'test',
-                function (array $match) use (&$step): string {
-                    $this->assertEquals([['t', 'e'][$step]], $match);
-                    ++$step;
-
-                    return 'Q';
-                },
-                2,
-            );
-
-        $this->assertEquals(new ResultCount(2, 'QQst'), $actual);
-    }
-
-    #[Test]
-    public function replaceCallbackSuccessOffsetCapture(): void
-    {
-        $step = 0;
-
-        $actual = RegularExpression::fromPattern('{.}')
-            ->replaceCallback(
-                'test',
-                function (array $match) use (&$step): string {
-                    $this->assertEquals([[new OffsetCapture('t', 0), new OffsetCapture('e', 1)][$step]], $match);
-                    ++$step;
-
-                    return 'Q';
-                },
-                2,
-                true,
-            );
-
-        $this->assertEquals(new ResultCount(2, 'QQst'), $actual);
-    }
-
-    #[Test]
-    public function multiReplaceSuccess(): void
-    {
-        $actual = RegularExpression::fromPattern('{.}')
-            ->multiReplace(new Strings('test'), 'Q', 2);
-
-        $this->assertEquals(new ResultsCount(2, new Strings('QQst')), $actual);
-    }
-
-    #[Test]
-    public function multiReplaceSuccessFilter(): void
-    {
-        $actual = RegularExpression::fromPattern('{^.$}')
-            ->multiReplace(new Strings('test'), 'Q', 2, true);
-
-        $this->assertEquals(new ResultsCount(0, new Strings()), $actual);
-    }
-
-    #[Test]
-    public function multiReplaceCallbackSuccess(): void
-    {
-        $step = 0;
-
-        $actual = RegularExpression::fromPattern('{.}')
-            ->multiReplaceCallback(
-                new Strings('test'),
-                function (array $match) use (&$step): string {
-                    $this->assertEquals([['t', 'e'][$step]], $match);
-                    ++$step;
-
-                    return 'Q';
-                },
-                2,
-            );
-
-        $this->assertEquals(new ResultsCount(2, new Strings('QQst')), $actual);
-    }
-
-    #[Test]
-    public function multiReplaceCallbackSuccessOffsetCapture(): void
-    {
-        $step = 0;
-
-        $actual = RegularExpression::fromPattern('{.}')
-            ->multiReplaceCallback(
-                new Strings('test'),
-                function (array $match) use (&$step): string {
-                    $this->assertEquals([[new OffsetCapture('t', 0), new OffsetCapture('e', 1)][$step]], $match);
-                    ++$step;
-
-                    return 'Q';
-                },
-                2,
-                true,
-            );
-
-        $this->assertEquals(new ResultsCount(2, new Strings('QQst')), $actual);
-    }
-
-    #[Test]
-    public function splitSuccess(): void
-    {
-        $actual = RegularExpression::fromPattern('{(.)}')->split('test', 2);
-
-        $this->assertEquals(['', 'est'], $actual);
-    }
-
-    #[Test]
-    public function splitSuccessWithoutEmpty(): void
-    {
-        $actual = RegularExpression::fromPattern('{(.)}')->split('test', 2, true);
-
-        $this->assertEquals([], $actual);
-    }
-
-    #[Test]
-    public function splitSuccessDelimiterCapture(): void
-    {
-        $actual = RegularExpression::fromPattern('{(.)}')->split('test', 2, false, true);
-
-        $this->assertEquals(['', 't', 'est'], $actual);
-    }
-
-    #[Test]
-    public function splitSuccessWithoutEmptyDelimiterCapture(): void
-    {
-        $actual = RegularExpression::fromPattern('{(.)}')->split('test', 2, true, true);
-
-        $this->assertEquals(['t', 'e', 's', 't'], $actual);
-    }
-
-    #[Test]
-    public function splitOffsetCaptureSuccess(): void
-    {
-        $actual = RegularExpression::fromPattern('{(.)}')->splitOffsetCapture('test', 2);
-
-        $this->assertEquals([new OffsetCapture('', 0), new OffsetCapture('est', 1)], $actual);
-    }
-
-    #[Test]
-    public function splitOffsetCaptureSuccessWithoutEmpty(): void
-    {
-        $actual = RegularExpression::fromPattern('{(.)}')->splitOffsetCapture('test', 2, true);
-
-        $this->assertEquals([], $actual);
-    }
-
-    #[Test]
-    public function splitOffsetCaptureSuccessDelimiterCapture(): void
-    {
-        $actual = RegularExpression::fromPattern('{(.)}')->splitOffsetCapture('test', 2, false, true);
-
-        $this->assertEquals([
-            new OffsetCapture('', 0),
-            new OffsetCapture('t', 0),
-            new OffsetCapture('est', 1),
-        ], $actual);
-    }
-
-    #[Test]
-    public function splitOffsetCaptureSuccessWithoutEmptyDelimiterCapture(): void
-    {
-        $actual = RegularExpression::fromPattern('{(.)}')->splitOffsetCapture('test', 2, true, true);
-
-        $this->assertEquals([
-            new OffsetCapture('t', 0),
-            new OffsetCapture('e', 1),
-            new OffsetCapture('s', 2),
-            new OffsetCapture('t', 3),
-        ], $actual);
-    }
-
-    #[Test]
-    public function grepSuccess(): void
-    {
-        $actual = RegularExpression::fromPattern('{.}')->grep(new Strings('test'));
-
-        $this->assertEquals(['test'], $actual);
-    }
-
-    #[Test]
-    public function grepSuccessInvert(): void
-    {
-        $actual = RegularExpression::fromPattern('{.}')->grep(new Strings('test'), true);
-
-        $this->assertEquals([], $actual);
-    }
-
-    #[Test]
-    public function invalidPatternThrows(): void
-    {
-        $this->expectException(RegularExpressionException::class);
-
-        new RegularExpression('/', 'a(', '/');
-    }
-
-    #[Test]
-    public function delimiterIsEscapedOnlyWhereItIsNot(): void
-    {
-        // a/b\/c\\/d: a plain delimiter, an escaped one, and one after an escaped backslash
-        $pattern = 'a/b\\/c\\\\/d';
-
-        $this->assertSame('/a\\/b\\/c\\\\\\/d/', (string) new RegularExpression('/', $pattern, '/'));
-    }
-
-    #[Test]
-    public function modifiers(): void
-    {
-        $actual = RegularExpression::fromPattern('/(a)(?<b>b)/nJSX');
-
-        $this->assertSame('/(a)(?<b>b)/SXJn', (string) $actual);
-        $this->assertSame(['ab', 'b' => 'b', 1 => 'b'], $actual->match('ab'));
-    }
-
-    #[Test]
-    public function patternWithLineBreaks(): void
-    {
-        $actual = RegularExpression::fromPattern("/a # comment\n b/x");
-
-        $this->assertSame("a # comment\n b", $actual->pattern);
+        $this->assertSame('"\\/a\\/i"', json_encode(new RegularExpression('a', 'i')));
     }
 }
