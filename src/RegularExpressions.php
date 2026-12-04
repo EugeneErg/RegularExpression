@@ -4,193 +4,68 @@ declare(strict_types=1);
 
 namespace EugeneErg\RegularExpression;
 
-use ArgumentCountError;
-use Closure;
+use InvalidArgumentException;
 
 use function count;
 use function is_array;
-use function is_int;
+use function is_callable;
+use function is_string;
 
-use const PREG_OFFSET_CAPTURE;
-use const PREG_UNMATCHED_AS_NULL;
-
-readonly class RegularExpressions
+/**
+ * Several patterns applied one after another, as preg_replace() does with an array of patterns:
+ * each to what the ones before it made.
+ *
+ *     $cleanup = new RegularExpressions(
+ *         RegularExpression::fromPattern('/\s+/'),
+ *         RegularExpression::fromPattern('/^ | $/'),
+ *     );
+ *     $cleanup->replace('  a   b  ', [' ', '']);   // "a b"
+ */
+final readonly class RegularExpressions
 {
     /**
-     * @var RegularExpression[]
+     * @var list<RegularExpression>
      */
     public array $items;
 
     public function __construct(RegularExpression ...$regularExpressions)
     {
-        $this->items = $regularExpressions;
-    }
-
-    public function replace(
-        string $subject,
-        string|Strings $replacement,
-        int|null $limit = null,
-        bool $filter = false,
-    ): ResultCount {
-        /** @var string $result */
-        [$result, $count] = $this->replaceSome($subject, $replacement, $limit, $filter);
-
-        return new ResultCount($count, $result);
+        $this->items = array_values($regularExpressions);
     }
 
     /**
-     * @param callable(array<int|string, OffsetCapture|string>): string|Callables $replacement
-     *                                                                                         one callback, or one per pattern
-     */
-    public function replaceCallback(
-        string $subject,
-        callable|Callables $replacement,
-        int|null $limit = null,
-        bool $offsetCapture = false,
-    ): ResultCount {
-        /** @var string $result */
-        [$result, $count] = $this->replaceSomeCallback($subject, $replacement, $limit, $offsetCapture);
-
-        return new ResultCount($count, $result);
-    }
-
-    public function multiReplace(
-        Strings $subject,
-        string|Strings $replacement,
-        int|null $limit = null,
-        bool $filter = false,
-    ): ResultsCount {
-        /** @var string[] $result */
-        [$result, $count] = $this->replaceSome($subject, $replacement, $limit, $filter);
-
-        return new ResultsCount($count, new Strings(...$result));
-    }
-
-    /**
-     * @param callable(array<int|string, OffsetCapture|string>): string|Callables $replacement
-     */
-    public function multiReplaceCallback(
-        Strings $subject,
-        callable|Callables $replacement,
-        int|null $limit = null,
-        bool $offsetCapture = false,
-    ): ResultsCount {
-        /** @var string[] $result */
-        [$result, $count] = $this->replaceSomeCallback($subject, $replacement, $limit, $offsetCapture);
-
-        return new ResultsCount($count, new Strings(...$result));
-    }
-
-    /**
-     * @return array{0: string|string[], 1: int}
-     */
-    private function replaceSome(
-        string|Strings $subject,
-        string|Strings $replacement,
-        int|null $limit,
-        bool $filter,
-    ): array {
-        $result = $filter
-            ? preg_filter(
-                array_map(static fn (RegularExpression $value): string => (string) $value, $this->items),
-                $replacement instanceof Strings ? $replacement->items : $replacement,
-                $subject instanceof Strings ? $subject->items : $subject,
-                $limit ?? -1,
-                $count,
-            )
-            : preg_replace(
-                array_map(static fn (RegularExpression $value): string => (string) $value, $this->items),
-                $replacement instanceof Strings ? $replacement->items : $replacement,
-                $subject instanceof Strings ? $subject->items : $subject,
-                $limit ?? -1,
-                $count,
-            );
-
-        /** @var string|string[] $result */
-        return [$result, $count];
-    }
-
-    /**
-     * @param callable(array<int|string, OffsetCapture|string>): string|Callables $replacement
+     * @template S of string|array<array-key, string>
      *
-     * @return array{0: string|string[], 1: int}
+     * @param S $subject one string, or several: their keys are kept
+     * @param callable(MatchResult): string|list<callable(MatchResult): string|string>|string $replacement
+     *                                                                                                     one for all the patterns, or one for each
+     * @param int $limit the most replacements of each pattern in each subject, -1 for all
+     *
+     * @param-out int $count how many were made
+     *
+     * @return (S is string ? string : array<array-key, string>)
+     *
+     * @throws InvalidArgumentException not one replacement for each pattern
+     * @throws RegularExpressionException
      */
-    private function replaceSomeCallback(
-        string|Strings $subject,
-        callable|Callables $replacement,
-        int|null $limit,
-        bool $offsetCapture,
-    ): array {
-        $count = 0;
-
-        if ($replacement instanceof Callables) {
-            if (count($replacement->items) !== count($this->items)) {
-                throw new ArgumentCountError('The number of elements in replacement does not match the number of patterns.', 0);
-            }
-
-            $patterns = [];
-
-            foreach (array_values($this->items) as $index => $regularExpression) {
-                $patterns[(string) $regularExpression] = $this->callback($replacement->items[$index], $offsetCapture);
-            }
-
-            $result = preg_replace_callback_array(
-                $patterns,
-                $subject instanceof Strings ? $subject->items : $subject,
-                $limit ?? -1,
-                $count,
-                PREG_UNMATCHED_AS_NULL|($offsetCapture ? PREG_OFFSET_CAPTURE : 0),
-            );
-        } else {
-            $result = preg_replace_callback(
-                array_map(static fn (RegularExpression $value): string => (string) $value, $this->items),
-                $this->callback($replacement, $offsetCapture),
-                $subject instanceof Strings ? $subject->items : $subject,
-                $limit ?? -1,
-                $count,
-                PREG_UNMATCHED_AS_NULL|($offsetCapture ? PREG_OFFSET_CAPTURE : 0),
-            );
+    public function replace(string|array $subject, string|callable|array $replacement, int $limit = -1, int|null &$count = null): string|array
+    {
+        if (is_array($replacement) && !is_callable($replacement) && count($replacement) !== count($this->items)) {
+            throw new InvalidArgumentException(count($this->items) . ' replacements are needed, ' . count($replacement) . ' are given.');
         }
 
-        // the count preg_replace_callback_array() gives by reference is not typed
-        return [$result ?? throw new RegularExpressionException(), is_int($count) ? $count : 0];
-    }
+        $count = 0;
+        $result = $subject;
 
-    /**
-     * @param callable(array<int|string, OffsetCapture|string>): string $replacement
-     *
-     * @return Closure(array<int|string, mixed>): string
-     */
-    private function callback(callable $replacement, bool $offsetCapture): Closure
-    {
-        return $offsetCapture
-            ? fn (array $match): string => $replacement($this->prepareMatchOffsetCapture($match))
-            : fn (array $match): string => $replacement($this->prepareMatch($match));
-    }
+        foreach ($this->items as $index => $regularExpression) {
+            $each = is_array($replacement) && !is_callable($replacement) ? $replacement[$index] ?? null : $replacement;
 
-    /**
-     * @param array<int|string, mixed> $match
-     *
-     * @return array<int|string, string>
-     */
-    private function prepareMatch(array $match): array
-    {
-        return array_filter($match, is_string(...));
-    }
-
-    /**
-     * @param array<int|string, mixed> $match
-     *
-     * @return array<int|string, OffsetCapture>
-     */
-    private function prepareMatchOffsetCapture(array $match): array
-    {
-        $result = [];
-
-        foreach ($match as $key => $value) {
-            if (is_array($value) && \is_string($value[0] ?? null) && is_int($value[1] ?? null)) {
-                $result[$key] = new OffsetCapture($value[0], $value[1]);
+            if (!is_string($each) && !is_callable($each)) {
+                throw new InvalidArgumentException('Replacement ' . $index . ' is neither a string nor a callable.');
             }
+
+            $result = $regularExpression->replace($result, $each, $limit, $made);
+            $count += $made;
         }
 
         return $result;

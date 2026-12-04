@@ -6,7 +6,6 @@ namespace EugeneErg\RegularExpression\Generation;
 
 use EugeneErg\RegularExpression\RegularExpression;
 use EugeneErg\RegularExpression\RegularExpressionException;
-use EugeneErg\RegularExpression\RegularExpressionInformation;
 use EugeneErg\RegularExpression\Syntax\Nodes\Alternation;
 use EugeneErg\RegularExpression\Syntax\Nodes\Assertion;
 use EugeneErg\RegularExpression\Syntax\Nodes\Backreference;
@@ -38,7 +37,7 @@ use const PHP_INT_MAX;
  * Random strings a pattern matches as a whole.
  *
  *     $generator = new StringGenerator();
- *     $generator->generate(RegularExpressionInformation::fromPattern('/[A-Z]\d{2,4}/'));   // "K738"
+ *     $generator->generate(RegularExpression::fromPattern('/[A-Z]\d{2,4}/'));   // "K738"
  *
  * The tree is walked and every part produces text: a branch at random, a repeat count at random
  * (unlimited repeats up to $maxRepetition more than the minimum), a character from those its class
@@ -254,16 +253,11 @@ final class StringGenerator
      * The pattern anchored at both ends: the generated string must be matched as a whole. Built from
      * the tree, which has no comments that could swallow the closing parenthesis in x mode.
      */
-    private static function wholeMatch(RegularExpressionInformation $information): string
+    private static function wholeMatch(RegularExpression $regex): string
     {
-        $tree = $information->tree;
-        $modifiers = (string) preg_replace(
-            '{^.*\\x01}s',
-            '',
-            (string) new RegularExpression("\x01", 'a', "\x01", $information->regularExpression->modifiers),
-        );
+        $tree = $regex->syntaxTree();
 
-        return "\x01" . implode('', array_map(strval(...), $tree->options)) . '\\A(?:' . $tree->body . ")\\z\x01" . $modifiers;
+        return "\x01" . implode('', array_map(strval(...), $tree->options)) . '\\A(?:' . $tree->body . ")\\z\x01" . $regex->modifiers;
     }
 
     private static function checkable(SyntaxNode $item, bool $top): bool
@@ -312,7 +306,7 @@ final class StringGenerator
     /**
      * A string the whole pattern matches.
      *
-     *     $generator->generate(RegularExpressionInformation::fromPattern('/\w+/'), minLength: 8, maxLength: 12);
+     *     $generator->generate(RegularExpression::fromPattern('/\w+/'), minLength: 8, maxLength: 12);
      *
      * With a length the walk aims at it: a length is chosen between the bounds, and branches and
      * repeat counts are chosen so that the parts add up to it. Where the length of a part is not
@@ -323,18 +317,18 @@ final class StringGenerator
      *
      * @throws RegularExpressionException no string was found in $attempts tries, or none can have that length
      */
-    public function generate(RegularExpressionInformation $information, int|null $minLength = null, int|null $maxLength = null): string
+    public function generate(RegularExpression $regex, int|null $minLength = null, int|null $maxLength = null): string
     {
         self::checkLengths($minLength, $maxLength);
-        $whole = self::wholeMatch($information);
-        [$lowest, $highest] = $this->lengths($information, $minLength, $maxLength);
+        $whole = self::wholeMatch($regex);
+        [$lowest, $highest] = $this->lengths($regex, $minLength, $maxLength);
         $aim = $minLength !== null || $maxLength !== null;
 
         for ($attempt = 0; $attempt < $this->attempts; ++$attempt) {
-            $this->start($information);
+            $this->start($regex);
 
             try {
-                $result = $this->node($information->tree->body, $aim ? $this->randomizer->getInt($lowest, $highest) : null);
+                $result = $this->node($regex->syntaxTree()->body, $aim ? $this->randomizer->getInt($lowest, $highest) : null);
             } catch (Unsatisfiable) {
                 continue;
             } catch (Accepted $accepted) {
@@ -348,7 +342,7 @@ final class StringGenerator
         }
 
         throw new RegularExpressionException(
-            'No string matching ' . $information->regularExpression . self::described($minLength, $maxLength)
+            'No string matching ' . $regex . self::described($minLength, $maxLength)
             . ' was found in ' . $this->attempts . ' attempts.',
             0,
         );
@@ -363,7 +357,7 @@ final class StringGenerator
      *
      * @throws RegularExpressionException no such string was found in $attempts tries (/.*\/s matches every string)
      */
-    public function generateNonMatching(RegularExpressionInformation $information, int|null $minLength = null, int|null $maxLength = null): string
+    public function generateNonMatching(RegularExpression $regex, int|null $minLength = null, int|null $maxLength = null): string
     {
         self::checkLengths($minLength, $maxLength);
 
@@ -371,13 +365,13 @@ final class StringGenerator
             throw new RegularExpressionException('The minimum length ' . $minLength . ' is greater than the maximum ' . $maxLength . '.', 0);
         }
 
-        $whole = self::wholeMatch($information);
+        $whole = self::wholeMatch($regex);
         $lowest = $minLength ?? 0;
-        $highest = $maxLength ?? max($lowest, ($information->getMaxLength() ?? $information->getMinLength() + $this->maxRepetition) + 2);
-        $this->start($information);
+        $highest = $maxLength ?? max($lowest, ($regex->maxLength() ?? $regex->minLength() + $this->maxRepetition) + 2);
+        $this->start($regex);
 
         for ($attempt = 0; $attempt < $this->attempts; ++$attempt) {
-            $characters = $this->randomizer->getInt(0, 3) === 0 ? null : $this->nearMatch($information);
+            $characters = $this->randomizer->getInt(0, 3) === 0 ? null : $this->nearMatch($regex);
             $characters ??= $this->randomCharacters($this->randomizer->getInt($lowest, $highest));
             $result = implode('', $this->mutate($characters, $lowest, $highest));
 
@@ -388,7 +382,7 @@ final class StringGenerator
         }
 
         throw new RegularExpressionException(
-            'No string that ' . $information->regularExpression . ' does not match' . self::described($minLength, $maxLength)
+            'No string that ' . $regex . ' does not match' . self::described($minLength, $maxLength)
             . ' was found in ' . $this->attempts . ' attempts.',
             0,
         );
@@ -407,7 +401,7 @@ final class StringGenerator
      *                                    (/a|b/ has only two strings)
      */
     public function generateMany(
-        RegularExpressionInformation $information,
+        RegularExpression $regex,
         int $count,
         int|null $minLength = null,
         int|null $maxLength = null,
@@ -422,14 +416,14 @@ final class StringGenerator
 
         while (count($found) < $count) {
             $string = $matching
-                ? $this->generate($information, $minLength, $maxLength)
-                : $this->generateNonMatching($information, $minLength, $maxLength);
+                ? $this->generate($regex, $minLength, $maxLength)
+                : $this->generateNonMatching($regex, $minLength, $maxLength);
 
             if (isset($found[$string])) {
                 if (++$repeats >= $this->attempts) {
                     throw new RegularExpressionException(
                         'Only ' . count($found) . ' different strings ' . ($matching ? 'matching' : 'not matching') . ' '
-                        . $information->regularExpression . self::described($minLength, $maxLength) . ' were found, '
+                        . $regex . self::described($minLength, $maxLength) . ' were found, '
                         . $count . ' were wanted.',
                         0,
                     );
@@ -452,27 +446,27 @@ final class StringGenerator
      *
      * @throws RegularExpressionException no string of the pattern can have a wanted length
      */
-    private function lengths(RegularExpressionInformation $information, int|null $minLength, int|null $maxLength): array
+    private function lengths(RegularExpression $regex, int|null $minLength, int|null $maxLength): array
     {
-        $this->start($information);
-        $patternMin = $this->partLengths()->min($information->tree->body);
+        $this->start($regex);
+        $patternMin = $this->partLengths()->min($regex->syntaxTree()->body);
         // a pattern that never ends is left to the attempts to find out
-        $patternMin = $patternMin === Lengths::IMPOSSIBLE ? $information->getMinLength() : $patternMin;
-        $patternMax = $this->partLengths()->max($information->tree->body);
+        $patternMin = $patternMin === Lengths::IMPOSSIBLE ? $regex->minLength() : $patternMin;
+        $patternMax = $this->partLengths()->max($regex->syntaxTree()->body);
         $lowest = max($minLength ?? 0, $patternMin);
         $highest = $maxLength ?? max($lowest, ($patternMax ?? $patternMin) + $this->maxRepetition);
         $highest = $patternMax === null ? $highest : min($highest, $patternMax);
 
         if ($patternMin > $this->maxLength) {
             throw new RegularExpressionException(
-                'Every string matching ' . $information->regularExpression . ' is longer than ' . $this->maxLength . '.',
+                'Every string matching ' . $regex . ' is longer than ' . $this->maxLength . '.',
                 0,
             );
         }
 
         if ($lowest > $highest) {
             throw new RegularExpressionException(
-                'No string matching ' . $information->regularExpression . self::described($minLength, $maxLength)
+                'No string matching ' . $regex . self::described($minLength, $maxLength)
                 . ' can exist: its strings have ' . $patternMin . ' to ' . ($patternMax ?? 'any number of') . ' characters.',
                 0,
             );
@@ -516,15 +510,15 @@ final class StringGenerator
      *
      * @return list<string>|null
      */
-    private function nearMatch(RegularExpressionInformation $information): array|null
+    private function nearMatch(RegularExpression $regex): array|null
     {
-        $whole = self::wholeMatch($information);
+        $whole = self::wholeMatch($regex);
 
         for ($try = 0; $try < 5; ++$try) {
-            $this->start($information);
+            $this->start($regex);
 
             try {
-                $result = $this->node($information->tree->body);
+                $result = $this->node($regex->syntaxTree()->body);
             } catch (Unsatisfiable) {
                 continue;
             } catch (Accepted $accepted) {
@@ -619,14 +613,13 @@ final class StringGenerator
         return array_values($characters);
     }
 
-    private function start(RegularExpressionInformation $information): void
+    private function start(RegularExpression $regex): void
     {
-        $modifiers = $information->regularExpression->modifiers;
-        $this->utf = ($modifiers&RegularExpression::PCRE_UTF8) !== 0
-            || preg_match('{^(?:\\(\\*[A-Z_0-9=]++\\))*?\\(\\*UTF8?\\)}', $information->regularExpression->pattern) === 1;
-        $this->caseless = ($modifiers&RegularExpression::PCRE_CASELESS) !== 0;
-        $this->dotAll = ($modifiers&RegularExpression::PCRE_DOTALL) !== 0;
-        $this->multiline = ($modifiers&RegularExpression::PCRE_MULTILINE) !== 0;
+        $modifiers = $regex->modifiers;
+        $this->utf = $regex->isUtf();
+        $this->caseless = str_contains($modifiers, 'i');
+        $this->dotAll = str_contains($modifiers, 's');
+        $this->multiline = str_contains($modifiers, 'm');
         $this->before = '';
         $this->following = 0;
         $this->behind = '';
@@ -636,13 +629,13 @@ final class StringGenerator
         $this->steps = 0;
         $this->captures = [];
         $this->calls = [];
-        $this->pattern = $information->tree->body;
-        $this->alphabet = array_values(array_unique($this->split($information->regularExpression->pattern)));
+        $this->pattern = $regex->syntaxTree()->body;
+        $this->alphabet = array_values(array_unique($this->split($regex->pattern)));
         $this->groups = [];
         $this->names = [];
         $this->numbered = [];
-        $this->collectGroups($information->tree->body);
-        $this->lengths = $this->patternLengths[$information->tree] ??= new Lengths($information->tree->body, $this->groups, $this->names, $this->numbered);
+        $this->collectGroups($regex->syntaxTree()->body);
+        $this->lengths = $this->patternLengths[$regex->syntaxTree()] ??= new Lengths($regex->syntaxTree()->body, $this->groups, $this->names, $this->numbered);
     }
 
     /**
