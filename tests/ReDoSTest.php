@@ -90,7 +90,7 @@ final class ReDoSTest extends TestCase
 
         yield 'a required character PCRE finds missing' => ['/\\d+\\d+x/'];
 
-        yield 'bounded' => ['/^\d{3}-\d{2,40}$/'];
+        yield 'bounded' => ['/^\\d{3}-\\d{2,40}$/'];
     }
 
     #[Test]
