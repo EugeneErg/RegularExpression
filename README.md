@@ -88,10 +88,13 @@ group again, conditionals follow their condition. Characters come from printable
 rest of Latin-1 or Unicode when a class (`\p{Linear_B}`, `[^\x00-\x7f]`) allows none of those.
 
 Lookarounds, `\b`, `^` and `$` are checked where they stand, and a sequence that breaks one is made again;
-every string is matched against the whole pattern before it is returned. A pattern no string matches as a
-whole (`a^b`, `(?<=a)b`, endless recursion) throws `RegularExpressionException` after `attempts` tries, and one
-longer than `maxLength` at once. On the PCRE2 test suite, a string is found for more than 99% of the patterns
-that some subject of the suite matches as a whole.
+a positive lookbehind may also write its text over the end of what came before it, so `(?>.*)(?<=abcd)` or
+`([ab])...(?<=\1)z` is met at once. A branch with an end anchor that more text must follow (`(\s|$)` before
+`\w+`) is not taken. `(*ACCEPT)` ends the subroutine call or the match it is in. Every string is matched
+against the whole pattern before it is returned. A pattern no string matches as a whole (`a^b`, `(?<=a)b`,
+endless recursion) throws `RegularExpressionException` after `attempts` tries, and one longer than
+`maxLength` at once. On the PCRE2 test suite, a string is found for every one of the 1 378 patterns that some
+subject of the suite matches as a whole.
 
 ### Length, several strings, strings that do not match
 

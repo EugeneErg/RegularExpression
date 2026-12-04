@@ -12,6 +12,7 @@ use EugeneErg\RegularExpression\Syntax\Nodes\Quantified;
 use EugeneErg\RegularExpression\Syntax\Nodes\Sequence;
 use EugeneErg\RegularExpression\Syntax\Nodes\Subroutine;
 use EugeneErg\RegularExpression\Syntax\Nodes\SyntaxNode;
+use EugeneErg\RegularExpression\Syntax\Nodes\Verb;
 use WeakMap;
 
 use function array_key_exists;
@@ -66,6 +67,11 @@ final class Lengths
     private WeakMap $maximums;
 
     /**
+     * whether the pattern has (*ACCEPT).
+     */
+    private bool $accepts;
+
+    /**
      * @var list<int|string> the groups whose most characters are being worked out
      */
     private array $active = [];
@@ -83,6 +89,7 @@ final class Lengths
     ) {
         $this->minimums = new WeakMap();
         $this->maximums = new WeakMap();
+        $this->accepts = self::hasAccept($pattern);
         $targets = [0, ...array_keys($groups)];
         $this->groupMin = array_fill_keys($targets, self::IMPOSSIBLE);
         $this->capturedMin = array_fill_keys(array_keys($numbered), self::IMPOSSIBLE);
@@ -118,6 +125,26 @@ final class Lengths
         $this->minimums = new WeakMap();
     }
 
+    private static function hasAccept(SyntaxNode $node): bool
+    {
+        $children = match (true) {
+            $node instanceof Alternation => $node->branches,
+            $node instanceof Sequence => $node->items,
+            $node instanceof Quantified => [$node->node],
+            $node instanceof Group => [$node->body],
+            $node instanceof Conditional => $node->condition instanceof Group ? [$node->condition, $node->body] : [$node->body],
+            default => [],
+        };
+
+        foreach ($children as $child) {
+            if (self::hasAccept($child)) {
+                return true;
+            }
+        }
+
+        return $node instanceof Verb && $node->name === 'ACCEPT';
+    }
+
     private static function add(int $a, int $b): int
     {
         return min(self::IMPOSSIBLE, $a + $b);
@@ -128,6 +155,11 @@ final class Lengths
      */
     public function min(SyntaxNode $node): int
     {
+        if ($this->accepts) {
+            // (*ACCEPT) can end a match or a call anywhere: nothing more is sure
+            return 0;
+        }
+
         if (isset($this->minimums[$node])) {
             return $this->minimums[$node];
         }

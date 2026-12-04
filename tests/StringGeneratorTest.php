@@ -97,7 +97,7 @@ final class StringGeneratorTest extends TestCase
         ini_set('pcre.jit', $jit);
 
         $this->assertGreaterThan(400, $feasible);
-        $this->assertLessThan(0.03 * $feasible, count($missed), implode("\n", $missed));
+        $this->assertLessThan(0.01 * $feasible, count($missed), implode("\n", $missed));
     }
 
     #[Test]
@@ -144,6 +144,18 @@ final class StringGeneratorTest extends TestCase
         yield 'lookaround checked at the end' => ['/\\w+(?<=x)!/'];
 
         yield 'extended mode' => ["/a b # comment\n c/x"];
+
+        yield 'lookbehind after anything' => ['/(?>.*)(?<=(abcd)|(xyz))/'];
+
+        yield 'lookbehind with a backreference' => ['/([ab])...(?<=\\1)z/'];
+
+        yield 'an end anchor that cannot be taken' => ['/(?:\\d+(?:\\s|$)){30}\\w+/'];
+
+        yield 'recursion into a named group' => ['/(?<A>a) (b)(c)  (?<A>d  (?(R&A)$ | (?4)) )/Jx'];
+
+        yield 'accept ends a call' => ['/(?1)c(?(DEFINE)((*ACCEPT)b))/'];
+
+        yield 'accept in the middle of a call' => ['/(?1)b(?(DEFINE)(a(*ACCEPT)x))/'];
     }
 
     #[Test]
