@@ -173,6 +173,23 @@ runs them, with JIT off and the default backtrack limit. A repeat is reported on
 its own optimisations (a required character missing, auto-possessification) never raise a false alarm.
 An empty list is not a proof of safety; the search stops after `findReDoS(seconds: 5.0)`.
 
+## PCRE versions
+
+PHP uses the PCRE2 it was built with: 10.42 in PHP 8.3, newer in PHP 8.4, the system's one in many
+distributions (`PCRE_VERSION` says which). `pcreRequirements()` lists the syntax a pattern uses that not every
+release has, with the release that brought it; `minimumPcreVersion()` gives the oldest that reads the pattern:
+
+```php
+RegularExpression::fromPattern('/(*pla:\d)(?1(2))/')->pcreRequirements();
+// ['calls that return groups: (?1(2,3))' => '10.47', 'alphabetic assertion names: (*pla:…), (*atomic:…)' => '10.33']
+
+RegularExpression::fromPattern('/a{,3}/')->minimumPcreVersion();   // "10.43": text before, a quantifier since
+```
+
+The versions come from PCRE2's ChangeLog, from 10.23 on. They are checked against PCRE2 10.42 itself on the
+PCRE2 test suite: every pattern 10.42 compiles needs nothing newer, and every one it rejects that a newer PCRE
+compiles needs something newer. `syntaxTree('10.42')` reads a pattern as a given version does.
+
 ## PHPStan
 
 The package has a PHPStan extension; with `phpstan/extension-installer` it is on by itself, otherwise

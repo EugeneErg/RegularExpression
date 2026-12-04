@@ -20,6 +20,7 @@ use PHPUnit\Framework\TestCase;
 use function is_string;
 use function ord;
 
+use const FILE_IGNORE_NEW_LINES;
 use const JSON_THROW_ON_ERROR;
 use const PCRE_VERSION;
 
@@ -342,5 +343,72 @@ final class PatternAnalysisTest extends TestCase
         }
 
         $this->assertGreaterThan(3000, $count);
+    }
+
+    /**
+     * @param array<string, string> $requirements
+     */
+    #[Test]
+    #[DataProvider('provideListsWhatNeedsANewerPcreCases')]
+    public function listsWhatNeedsANewerPcre(string $pattern, array $requirements): void
+    {
+        $this->assertSame($requirements, RegularExpression::fromPattern($pattern)->pcreRequirements());
+    }
+
+    /**
+     * @return iterable<string, array{string, array<string, string>}>
+     */
+    public static function provideListsWhatNeedsANewerPcreCases(): iterable
+    {
+        yield 'nothing' => ['/^(?<a>\\w+)\\1$/i', []];
+
+        yield 'alphabetic assertions' => ['/(*pla:a)b/', ['alphabetic assertion names: (*pla:…), (*atomic:…)' => '10.33']];
+
+        yield 'not in a class or an escape' => ['/[(*pla:]\\(*pla:/', []];
+
+        yield 'options' => ['/(?^n)a(?x:b)/', ['(?^) to unset the options' => '10.32', 'options n and xx: (?n), (?xx)' => '10.30']];
+
+        yield 'verb names' => ['/a(*COMMIT:x)/', ['names on (*ACCEPT), (*FAIL) and (*COMMIT)' => '10.32']];
+
+        yield 'non-atomic assertions' => ['/(?*a)/', ['(?*…) and (?<*…) for non-atomic assertions' => '10.35', 'non-atomic assertions (*napla:…)' => '10.34']];
+    }
+
+    /**
+     * Checked on the suite against PCRE2 10.42 itself: what it compiles needs nothing newer, what it
+     * rejects and the installed PCRE compiles needs something newer.
+     */
+    #[Test]
+    public function knowsWhatPcre1042Lacks(): void
+    {
+        $rejects = file(__DIR__ . '/Fixtures/pcre2-10.42-rejects.txt', FILE_IGNORE_NEW_LINES);
+        $rejected = array_flip(array_map(intval(...), $rejects === false ? [] : $rejects));
+        $lines = file(__DIR__ . '/Fixtures/pcre2-testdata.jsonl');
+        $wrong = [];
+        $newer = 0;
+
+        foreach ($lines === false ? [] : $lines as $index => $line) {
+            /** @var array{pattern: array{t?: string, b?: string}, flags: string} $data */
+            $data = json_decode($line, true, flags: JSON_THROW_ON_ERROR);
+            $pattern = $data['pattern']['t'] ?? base64_decode($data['pattern']['b'] ?? '', true);
+
+            if (!is_string($pattern) || @preg_match("\x01" . $pattern . "\x01" . $data['flags'], '') === false) {
+                continue;
+            }
+
+            $minimum = (new RegularExpression($pattern, $data['flags'], "\x01"))->minimumPcreVersion();
+            $needsNewer = version_compare($minimum, '10.42', '>');
+            $newer += (int) $needsNewer;
+
+            if ($needsNewer !== isset($rejected[$index])) {
+                $wrong[] = $minimum . ' ' . $pattern;
+            }
+        }
+
+        $this->assertSame([], $wrong);
+
+        if (version_compare(explode(' ', PCRE_VERSION)[0], '10.45', '>=')) {
+            // the suite's newer patterns are there to check
+            $this->assertGreaterThan(20, $newer);
+        }
     }
 }

@@ -13,6 +13,7 @@ use EugeneErg\RegularExpression\Syntax\Explainer;
 use EugeneErg\RegularExpression\Syntax\Nodes\Pattern;
 use EugeneErg\RegularExpression\Syntax\PcreGrammar;
 use EugeneErg\RegularExpression\Syntax\SyntaxTreeBuilder;
+use EugeneErg\RegularExpression\Syntax\VersionRequirements;
 use JsonSerializable;
 use Stringable;
 
@@ -407,6 +408,32 @@ final class RegularExpression implements JsonSerializable, Stringable
     public function normalize(): self
     {
         return new self((string) $this->syntaxTree(), $this->modifiers, $this->openDelimiter);
+    }
+
+    /**
+     * The syntax the pattern uses that not every PCRE2 release has, with the release that brought each:
+     *
+     *     RegularExpression::fromPattern('/(*pla:a)(?1(2))/')->pcreRequirements();
+     *     // ['calls that return groups: (?1(2,3))' => '10.47', 'alphabetic assertion names: …' => '10.33']
+     *
+     * @return array<string, string> feature => PCRE2 version, the newest first
+     *
+     * @throws RegularExpressionException
+     */
+    public function pcreRequirements(): array
+    {
+        return (new VersionRequirements())->of($this);
+    }
+
+    /**
+     * The oldest PCRE2 release that reads the pattern as the installed one does: "10.30" for a pattern
+     * that needs nothing newer.
+     *
+     * @throws RegularExpressionException
+     */
+    public function minimumPcreVersion(): string
+    {
+        return array_values($this->pcreRequirements())[0] ?? '10.30';
     }
 
     /**
