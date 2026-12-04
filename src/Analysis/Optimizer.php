@@ -463,6 +463,18 @@ final class Optimizer
     private function characterClassNode(CharacterClass $class): SyntaxNode
     {
         if ($this->on(self::CLASSES)) {
+            $items = [];
+
+            foreach ($class->items as $item) {
+                $single = $item instanceof Range && $item->from->codePoint === $item->to->codePoint;
+                $items[] = $single ? $item->from : $item;
+
+                if ($single) {
+                    $this->changes[] = sprintf('the range %s becomes %s', $item->toClassString(), $item->from->toClassString());
+                }
+            }
+
+            $class = new CharacterClass($class->negative, ...$items);
             [$class, $removed] = Linter::withoutDuplicates($class, $this->caseless);
 
             if ($removed !== []) {

@@ -108,6 +108,8 @@ final class OptimizerTest extends TestCase
 
         yield 'one member' => ['/[.]/', '/\\./'];
 
+        yield 'a range of one' => ['/[a-ax]/', '/[ax]/'];
+
         yield 'a branch twice' => ['/x(?:ab|cd|ab)/', '/x(?:ab|cd)/'];
 
         yield 'unused modifiers' => ['/^\\d+$/is', '/^\\d+$/'];
