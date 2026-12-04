@@ -524,6 +524,20 @@ final class RegularExpression implements JsonSerializable, Stringable
     }
 
     /**
+     * A random string in which the pattern finds a match, as preg_match() searches: for patterns that
+     * look for something in a text, such as (And|Or)(?=[A-Z]), which no string matches as a whole.
+     *
+     * @param int<0, max>|null $minLength the fewest characters of the whole string
+     * @param int<0, max>|null $maxLength the most characters
+     *
+     * @throws RegularExpressionException no such string was found
+     */
+    public function generateContaining(int|null $minLength = null, int|null $maxLength = null, StringGenerator|null $generator = null): string
+    {
+        return ($generator ?? new StringGenerator())->generateContaining($this, $minLength, $maxLength);
+    }
+
+    /**
      * A random string the whole pattern does not match, most often one that misses it only just.
      *
      * @param int<0, max>|null $minLength the fewest characters

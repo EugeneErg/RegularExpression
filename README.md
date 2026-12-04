@@ -53,6 +53,16 @@ endless recursion) throws `RegularExpressionException` after `attempts` tries, a
 `maxLength` at once. On the PCRE2 test suite, a string is found for every one of the 1 378 patterns that some
 subject of the suite matches as a whole.
 
+### Patterns for searching
+
+A pattern made to search a text may match no string as a whole: `(And|Or)(?=[A-Z])` wants a letter after the
+match. `generateContaining()` makes a string the pattern finds a match in, as `preg_match()` searches — the
+lookaheads at its end and the lookbehinds at its start made into text around the match:
+
+```php
+RegularExpression::fromPattern('/(And|Or)(?=[A-Z])/')->generateContaining();   // e.g. "OrR"
+```
+
 ### With Faker
 
 ```php

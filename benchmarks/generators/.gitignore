@@ -2,3 +2,7 @@
 /composer.lock
 /feasible.txt
 /result-*.txt
+/corpus-lines.txt
+/corpus-*.txt
+/corpus/vendor/
+/corpus/composer.lock
