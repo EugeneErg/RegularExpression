@@ -76,6 +76,32 @@ final class VersionRequirements
     }
 
     /**
+     * (b?c){0}: before 10.43 PCRE refused a part of variable length in a lookbehind even repeated no times.
+     */
+    private static function variableNotRepeated(SyntaxNode $node): bool
+    {
+        if ($node instanceof Quantified && $node->max === 0) {
+            return $node->node->getMinLength() !== $node->node->getMaxLength();
+        }
+
+        $children = match (true) {
+            $node instanceof Alternation => $node->branches,
+            $node instanceof Sequence => $node->items,
+            $node instanceof Quantified => [$node->node],
+            $node instanceof Group => $node->isAssertion() ? [] : [$node->body],
+            default => [],
+        };
+
+        foreach ($children as $child) {
+            if (self::variableNotRepeated($child)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * Each piece of syntax the pattern uses that not every PCRE2 has, with the version that brought it.
      *
      * @return array<string, string> feature => version, the newest first
@@ -126,11 +152,15 @@ final class VersionRequirements
             $node instanceof Group && in_array($node->kind, [Group::SCRIPT_RUN, Group::ATOMIC_SCRIPT_RUN], true) => $this->add('10.33', 'script runs (*sr:…)'),
             $node instanceof Verb && $node->argument !== null && in_array($node->name, ['ACCEPT', 'FAIL', 'F', 'COMMIT'], true) => $this->add('10.32', 'names on (*ACCEPT), (*FAIL) and (*COMMIT)'),
             $node instanceof UnicodeProperty => $this->property($node),
-            $node instanceof Group && in_array($node->kind, [Group::LOOKBEHIND, Group::NEGATIVE_LOOKBEHIND, Group::NON_ATOMIC_LOOKBEHIND], true)
-                && array_filter($node->body->branches, $this->variable(...)) !== [] => $this->add('10.43', 'lookbehinds of variable length: (?<=ab?)'),
             $node instanceof CharacterClass => array_map(fn ($item) => $item instanceof UnicodeProperty ? $this->property($item) : null, $node->items),
             default => null,
         };
+
+        // apart from the match above: a non-atomic lookbehind can be of variable length too
+        if ($node instanceof Group && in_array($node->kind, [Group::LOOKBEHIND, Group::NEGATIVE_LOOKBEHIND, Group::NON_ATOMIC_LOOKBEHIND], true)
+            && array_filter($node->body->branches, $this->variable(...)) !== []) {
+            $this->add('10.43', 'lookbehinds of variable length: (?<=ab?)');
+        }
 
         if ($node instanceof Group && $node->name !== null && strlen($node->name) > 32) {
             $this->add('10.44', 'group names longer than 32 characters');
@@ -169,8 +199,8 @@ final class VersionRequirements
         }
 
         // the node's own lengths do not know calls; the worked-out ones give up on (*ACCEPT): both must say so
-        return $branch->getMinLength() !== $branch->getMaxLength()
-            && $this->lengths?->min($branch) !== $this->lengths?->max($branch);
+        return $branch->getMinLength() !== $branch->getMaxLength() && $this->lengths?->min($branch) !== $this->lengths?->max($branch)
+            || self::variableNotRepeated($branch);
     }
 
     private function options(string $letters, bool $reset): void
