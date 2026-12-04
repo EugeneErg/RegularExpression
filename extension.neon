@@ -1,0 +1,45 @@
+# PHPStan extension of eugene-erg/regular-expression. With phpstan/extension-installer it is included
+# by itself; without it, add to your phpstan.neon:
+#
+#   includes:
+#       - vendor/eugene-erg/regular-expression/extension.neon
+#
+# For patterns written as constant strings — new RegularExpression('…'), RegularExpression::fromPattern('…'),
+# literal(), withModifiers() — it reports patterns that do not compile, group('…') of a group the pattern
+# does not have, and ReDoS with the input that proves it; and match(), matchAll(), group() and the
+# callback of replace() get types that know the groups.
+
+parameters:
+    regularExpression:
+        reDoS: true
+        reDoSSeconds: 1.0
+
+parametersSchema:
+    regularExpression: structure([
+        reDoS: bool()
+        reDoSSeconds: float()
+    ])
+
+services:
+    -
+        class: EugeneErg\RegularExpression\PHPStan\RegularExpressionTypeResolver
+        tags: [phpstan.broker.expressionTypeResolverExtension]
+    -
+        class: EugeneErg\RegularExpression\PHPStan\MatchReturnTypeExtension
+        tags: [phpstan.broker.dynamicMethodReturnTypeExtension]
+    -
+        class: EugeneErg\RegularExpression\PHPStan\GroupReturnTypeExtension
+        tags: [phpstan.broker.dynamicMethodReturnTypeExtension]
+    -
+        class: EugeneErg\RegularExpression\PHPStan\ReplacementClosureTypeExtension
+        tags: [phpstan.methodParameterClosureTypeExtension]
+    -
+        class: EugeneErg\RegularExpression\PHPStan\ReDoSRule
+        arguments:
+            enabled: %regularExpression.reDoS%
+            seconds: %regularExpression.reDoSSeconds%
+        tags: [phpstan.rules.rule]
+
+rules:
+    - EugeneErg\RegularExpression\PHPStan\InvalidPatternRule
+    - EugeneErg\RegularExpression\PHPStan\UnknownGroupRule

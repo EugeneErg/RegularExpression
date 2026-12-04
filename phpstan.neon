@@ -18,6 +18,8 @@ parameters:
   # Пути для исключения из анализа
   excludePaths:
     - vendor/*
+    # code the tests of the PHPStan extension analyse: wrong on purpose
+    - tests/PHPStan/data/*
 
   # МАКСИМАЛЬНАЯ СТРОГОСТЬ: Включение всех возможных проверок
   checkClassCaseSensitivity: true

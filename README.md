@@ -173,6 +173,25 @@ runs them, with JIT off and the default backtrack limit. A repeat is reported on
 its own optimisations (a required character missing, auto-possessification) never raise a false alarm.
 An empty list is not a proof of safety; the search stops after `findReDoS(seconds: 5.0)`.
 
+## PHPStan
+
+The package has a PHPStan extension; with `phpstan/extension-installer` it is on by itself, otherwise
+include `vendor/eugene-erg/regular-expression/extension.neon`. For patterns written as constant strings:
+
+```php
+$m = RegularExpression::fromPattern('/(?<user>\w+)@(?<host>[\w.]+)/')->match($email);
+
+$m?->group('user');   // string|null — and string once $m is not null: the group takes part in every match
+$m?->group('hots');   // error: /(?<user>\w+)@(?<host>[\w.]+)/ has no group "hots"; its groups are 0, 1 "user", 2 "host".
+new RegularExpression('(');               // error: Invalid regular expression: … missing closing parenthesis at offset 1.
+RegularExpression::fromPattern('/^(a+)+$/');   // error: … can backtrack without end (exponential ReDoS) at (a+)+ …
+```
+
+- `match()`, `matchAll()`, `group()`, `capture()`, `has()` and an untyped `replace()` callback parameter get
+  types that know the groups: `string` for a group in every match, `string|null` for an optional one.
+- The ReDoS check runs the patterns through PCRE at analysis (1 s each at most). Switch it off or give it
+  more time: `parameters: regularExpression: {reDoS: false, reDoSSeconds: 1.0}`.
+
 ## Explaining
 
 `explain()` reads the pattern out in plain English, one part per line:
