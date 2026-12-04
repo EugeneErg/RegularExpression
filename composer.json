@@ -31,6 +31,13 @@
   "suggest": {
     "fakerphp/faker": "for RegularExpressionProvider: $faker->regex('/[A-Z]{3}-\\d{4}/')"
   },
+  "extra": {
+    "phpstan": {
+      "includes": [
+        "extension.neon"
+      ]
+    }
+  },
   "config": {
     "allow-plugins": {
       "phpstan/extension-installer": true
