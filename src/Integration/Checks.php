@@ -8,11 +8,10 @@ use EugeneErg\RegularExpression\Analysis\Finding;
 use EugeneErg\RegularExpression\Analysis\Vulnerability;
 use EugeneErg\RegularExpression\RegularExpression;
 use EugeneErg\RegularExpression\RegularExpressionException;
+use EugeneErg\RegularExpression\Text\Utf8;
 
 use function in_array;
 use function json_encode;
-use function mb_strlen;
-use function mb_substr;
 use function preg_replace;
 use function sprintf;
 
@@ -65,9 +64,9 @@ final class Checks
 
     private static function vulnerability(string $source, Vulnerability $vulnerability): string
     {
-        $length = mb_strlen($vulnerability->attack, 'UTF-8');
+        $length = Utf8::length($vulnerability->attack);
         $attack = $length > 40
-            ? mb_substr($vulnerability->attack, 0, 20, 'UTF-8') . '…' . mb_substr($vulnerability->attack, -10, null, 'UTF-8')
+            ? Utf8::substring($vulnerability->attack, 0, 20) . '…' . Utf8::substring($vulnerability->attack, -10)
             : $vulnerability->attack;
 
         return sprintf(

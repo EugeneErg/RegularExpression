@@ -28,6 +28,7 @@ use EugeneErg\RegularExpression\Syntax\Nodes\Subroutine;
 use EugeneErg\RegularExpression\Syntax\Nodes\SyntaxNode;
 use EugeneErg\RegularExpression\Syntax\Nodes\UnicodeProperty;
 use EugeneErg\RegularExpression\Syntax\Nodes\Verb;
+use EugeneErg\RegularExpression\Text\Utf8;
 use LogicException;
 
 use function array_slice;
@@ -271,8 +272,8 @@ final class SyntaxTreeBuilder
         $text = $quote->groups['text'] ?? '';
 
         return array_map(
-            fn (string $char): Literal => new Literal(self::code(mb_ord($char, 'UTF-8')), $this->utf),
-            $text === '' ? [] : mb_str_split($text, 1, 'UTF-8'),
+            fn (string $char): Literal => new Literal(self::code(Utf8::ord($char)), $this->utf),
+            Utf8::characters($text),
         );
     }
 
@@ -543,8 +544,8 @@ final class SyntaxTreeBuilder
         $groups = $token->groups;
 
         return match ($token->name) {
-            PcreGrammar::CHAR => new Literal(self::code(mb_ord($token->text, 'UTF-8')), $this->utf),
-            PcreGrammar::ESCAPED => new Literal(self::code(mb_ord($groups['char'] ?? '', 'UTF-8')), $this->utf),
+            PcreGrammar::CHAR => new Literal(self::code(Utf8::ord($token->text)), $this->utf),
+            PcreGrammar::ESCAPED => new Literal(self::code(Utf8::ord($groups['char'] ?? '')), $this->utf),
             PcreGrammar::CONTROL => new Literal(
                 isset($groups['char'])
                     ? ord(strtoupper($groups['char'])) ^ 0x40

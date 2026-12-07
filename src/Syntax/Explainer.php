@@ -26,6 +26,7 @@ use EugeneErg\RegularExpression\Syntax\Nodes\Subroutine;
 use EugeneErg\RegularExpression\Syntax\Nodes\SyntaxNode;
 use EugeneErg\RegularExpression\Syntax\Nodes\UnicodeProperty;
 use EugeneErg\RegularExpression\Syntax\Nodes\Verb;
+use EugeneErg\RegularExpression\Text\Utf8;
 
 use function count;
 use function is_int;
@@ -250,7 +251,7 @@ final class Explainer
 
         return '"' . preg_replace_callback(
             // bytes beyond ASCII of a pattern without u are shown as \xHH
-            mb_check_encoding($text, 'UTF-8') ? '{[\\x00-\\x1f\\x7f"\\\\]}' : '{[\\x00-\\x1f\\x7f-\\xff"\\\\]}',
+            Utf8::isValid($text) ? '{[\\x00-\\x1f\\x7f"\\\\]}' : '{[\\x00-\\x1f\\x7f-\\xff"\\\\]}',
             static fn (array $match): string => $names[$match[0]] ?? ($match[0] === '"' || $match[0] === '\\' ? '\\' . $match[0] : sprintf('\\x%02x', ord($match[0]))),
             $text,
         ) . '"';

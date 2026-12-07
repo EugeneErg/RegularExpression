@@ -13,6 +13,7 @@ use EugeneErg\RegularExpression\Syntax\Nodes\Group;
 use EugeneErg\RegularExpression\Syntax\Nodes\Quantified;
 use EugeneErg\RegularExpression\Syntax\Nodes\Sequence;
 use EugeneErg\RegularExpression\Syntax\Nodes\SyntaxNode;
+use EugeneErg\RegularExpression\Text\Utf8;
 use Random\Engine\Mt19937;
 use Random\Randomizer;
 
@@ -291,7 +292,7 @@ final class ReDoSDetector
         $characters = [];
 
         foreach ($strings as $string) {
-            $characters[] = mb_substr($string, 0, 1, 'UTF-8');
+            $characters[] = Utf8::substring($string, 0, 1);
         }
 
         return array_slice(array_values(array_unique([...$characters, ...$strings])), 0, 4);

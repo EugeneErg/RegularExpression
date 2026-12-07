@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace EugeneErg\RegularExpression\Syntax\Nodes;
 
+use EugeneErg\RegularExpression\Text\Utf8;
+
 use function chr;
 use function sprintf;
 
@@ -41,7 +43,7 @@ final readonly class Literal implements ClassItem, SyntaxNode
      */
     public function value(): string
     {
-        return $this->utf ? mb_chr($this->codePoint, 'UTF-8') : chr($this->codePoint);
+        return $this->utf ? Utf8::chr($this->codePoint) : chr($this->codePoint);
     }
 
     public function getMinLength(): int

@@ -24,6 +24,7 @@ use EugeneErg\RegularExpression\Syntax\Nodes\Sequence;
 use EugeneErg\RegularExpression\Syntax\Nodes\Subroutine;
 use EugeneErg\RegularExpression\Syntax\Nodes\SyntaxNode;
 use EugeneErg\RegularExpression\Syntax\Nodes\UnicodeProperty;
+use EugeneErg\RegularExpression\Text\Utf8;
 
 use function array_map;
 use function array_slice;
@@ -35,7 +36,6 @@ use function implode;
 use function in_array;
 use function is_int;
 use function max;
-use function mb_ord;
 use function min;
 use function preg_match;
 use function preg_match_all;
@@ -277,9 +277,9 @@ final class Linter
             return $codePoint >= 0x41 && $codePoint <= 0x5A || $codePoint >= 0x61 && $codePoint <= 0x7A;
         }
 
-        $char = mb_chr($codePoint, 'UTF-8');
+        $char = Utf8::chr($codePoint);
 
-        return mb_strtolower($char, 'UTF-8') !== mb_strtoupper($char, 'UTF-8');
+        return Utf8::isCased($char);
     }
 
     private static function calls(Alternation $body): bool
@@ -1431,7 +1431,7 @@ final class Linter
         // characters that cannot be seen
         if (preg_match_all('{(?![ \\t\\n\\r])[' . Optimizer::INVISIBLE . ']}u', $source, $found) > 0) {
             foreach (array_unique($found[0]) as $char) {
-                $code = sprintf('\\x{%x}', mb_ord($char, 'UTF-8'));
+                $code = sprintf('\\x{%x}', Utf8::ord($char));
                 $this->report('literal.invisible', Finding::INFO, sprintf('a character that cannot be seen, %s, written as it is', $code), $code, $code);
             }
         }
