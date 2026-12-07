@@ -40,7 +40,7 @@ final class Plugin implements PluginEntryPointInterface
         Hooks::$frameworks = self::flag($config, 'frameworks', true);
 
         // Psalm takes only classes already loaded
-        foreach ([Hooks::class, ClassHooks::class, FunctionHooks::class] as $hooks) {
+        foreach ([Hooks::class, ClassHooks::class, FunctionHooks::class, Types::class] as $hooks) {
             class_exists($hooks);
             $registration->registerHooksFromClass($hooks);
         }

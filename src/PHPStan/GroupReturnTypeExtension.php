@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace EugeneErg\RegularExpression\PHPStan;
 
 use EugeneErg\RegularExpression\Capture;
+use EugeneErg\RegularExpression\Integration\Groups;
 use EugeneErg\RegularExpression\MatchResult;
 use PhpParser\Node\Expr\MethodCall;
 use PHPStan\Analyser\Scope;
@@ -55,7 +56,7 @@ final class GroupReturnTypeExtension implements DynamicMethodReturnTypeExtension
             return null;
         }
 
-        $groups = Patterns::groups($type->source);
+        $groups = Groups::of($type->source);
         $sure = $groups[$values[0]] ?? null;
         $value = $methodReflection->getName() === 'capture' ? new ObjectType(Capture::class) : new StringType();
 

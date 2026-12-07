@@ -14,6 +14,7 @@ use EugeneErg\RegularExpression\RegularExpression;
 use EugeneErg\RegularExpression\RegularExpressionException;
 use PhpParser\Node;
 use PhpParser\Node\AttributeGroup;
+use PhpParser\Node\Expr\New_;
 use Psalm\CodeLocation;
 use Psalm\Issue\PluginIssue;
 use Psalm\IssueBuffer;
@@ -39,6 +40,15 @@ final class Hooks implements AfterExpressionAnalysisInterface
         $values = new NodeValues($source);
         $checks = self::$checks ??= new Checks();
         $regex = LibraryPatterns::of($expr, $values);
+
+        // new RegularExpression('…'): no provider gives the type of a new, so it is set here
+        if ($expr instanceof New_ && $regex instanceof RegularExpression) {
+            $type = Types::regularExpression($expr, $values);
+
+            if ($type !== null) {
+                $source->getNodeTypeProvider()->setType($expr, $type);
+            }
+        }
 
         if ($regex instanceof RegularExpressionException) {
             self::report(new InvalidRegularExpression(Checks::invalid($regex), new CodeLocation($source, $expr)), $source);
