@@ -304,8 +304,13 @@ or in `psalm.xml`, with the settings of the PHPStan extension, all optional:
 </plugins>
 ```
 
-The issues are `InvalidRegularExpression`, `RegularExpressionReDoS` and `RegularExpressionLint`, to suppress or
-set to `info` as any other. The types of groups in `match()` are PHPStan's only, for now.
+The issues are `InvalidRegularExpression`, `RegularExpressionReDoS`, `RegularExpressionLint` and
+`UnknownRegularExpressionGroup`, to suppress or set to `info` as any other.
+
+The groups are typed as in PHPStan: for Psalm, `RegularExpression` and `MatchResult` take the pattern as a
+template, `RegularExpression<'/(?<user>\w+)@/'>`, which `match()` and `matchAll()` carry on, so `group('user')`
+is `string` and an optional group `string|null`. `RegularExpression` alone still means any pattern. The callback
+of `replace()` is not typed this way in Psalm.
 
 ## Explaining
 

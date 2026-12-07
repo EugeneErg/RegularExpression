@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace EugeneErg\RegularExpression\PHPStan;
 
-use EugeneErg\RegularExpression\RegularExpression;
+use EugeneErg\RegularExpression\Integration\Groups;
 use PhpParser\Node;
 use PhpParser\Node\Expr\MethodCall;
 use PhpParser\Node\Identifier;
@@ -16,7 +16,6 @@ use function count;
 use function in_array;
 use function is_int;
 use function is_string;
-use function sprintf;
 
 /**
  * group('naem') of a match of a known pattern without such a group: always null, most likely a typo.
@@ -49,28 +48,8 @@ final class UnknownGroupRule implements Rule
             return [];
         }
 
-        $groups = Patterns::groups($type->source);
+        $message = Groups::unknown($type->source, $values[0]);
 
-        if (isset($groups[$values[0]])) {
-            return [];
-        }
-
-        // the groups by number, with their names: 0, 1 "year", 2
-        $known = ['0'];
-
-        foreach (RegularExpression::fromPattern($type->source)->groups() as $number => $name) {
-            $known[$number] = $number . ($name === null ? '' : ' "' . $name . '"');
-        }
-
-        ksort($known);
-
-        return [
-            RuleErrorBuilder::message(sprintf(
-                '%s has no group %s; its groups are %s.',
-                $type->source,
-                is_int($values[0]) ? $values[0] : '"' . $values[0] . '"',
-                implode(', ', $known),
-            ))->identifier('regularExpression.unknownGroup')->build(),
-        ];
+        return $message === null ? [] : [RuleErrorBuilder::message($message)->identifier('regularExpression.unknownGroup')->build()];
     }
 }

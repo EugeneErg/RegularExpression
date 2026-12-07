@@ -28,15 +28,15 @@ use const PHP_BINARY;
  */
 final class PluginTest extends TestCase
 {
-    private const ISSUES = ['InvalidRegularExpression', 'RegularExpressionReDoS', 'RegularExpressionLint'];
+    private const ISSUES = ['InvalidRegularExpression', 'RegularExpressionReDoS', 'RegularExpressionLint', 'UnknownRegularExpressionGroup', 'Trace'];
 
     /**
      * @return list<array{int, string, string}>
      */
-    private static function issues(): array
+    private static function issues(string $file): array
     {
         $output = (string) shell_exec(sprintf(
-            '%s %s --config=%s --no-cache --no-progress --threads=1 --output-format=json 2>/dev/null',
+            '%s %s --config=%s --no-cache --no-progress --threads=1 --show-info=true --output-format=json 2>/dev/null',
             escapeshellarg(PHP_BINARY),
             escapeshellarg(__DIR__ . '/../../vendor/bin/psalm'),
             escapeshellarg(__DIR__ . '/psalm.xml'),
@@ -45,7 +45,7 @@ final class PluginTest extends TestCase
 
         foreach ((array) json_decode($output === '' ? '[]' : $output, true, flags: JSON_THROW_ON_ERROR) as $issue) {
             if (!is_array($issue) || !is_string($issue['type'] ?? null) || !in_array($issue['type'], self::ISSUES, true)
-                || !is_string($issue['file_name'] ?? null) || basename($issue['file_name']) !== 'code.php'
+                || !is_string($issue['file_name'] ?? null) || basename($issue['file_name']) !== $file
                 || !is_int($issue['line_from'] ?? null) || !is_string($issue['message'] ?? null)) {
                 continue;
             }
@@ -72,6 +72,23 @@ final class PluginTest extends TestCase
             [35, 'RegularExpressionLint', 'Symfony Regex constraint /^[A-z]+$/D: the range A-z takes the punctuation between letters and digits too, at A-z. Write A-Za-z instead.'],
             [38, 'RegularExpressionLint', 'Symfony route requirement for {x} a\\bb: \\b between a and b is never true: this never matches, at \\b.'],
             [39, 'InvalidRegularExpression', 'Symfony Regex constraint /^(/: invalid regular expression: Compilation failed: missing closing parenthesis at offset 2.'],
-        ], self::issues());
+        ], self::issues('code.php'));
+    }
+
+    #[Test]
+    public function typesTheGroups(): void
+    {
+        $this->assertSame([
+            [14, 'Trace', '$regex: EugeneErg\\RegularExpression\\RegularExpression<\'/(?<user>\\\\w+)@(?<host>[\\\\w.]+)(?<tld>\\\\.com)?/\'>'],
+            [17, 'Trace', '$m: EugeneErg\\RegularExpression\\MatchResult<\'/(?<user>\\\\w+)@(?<host>[\\\\w.]+)(?<tld>\\\\.com)?/\'>|null'],
+            [21, 'Trace', '$user: string'],
+            [24, 'Trace', '$tld: null|string'],
+            [27, 'Trace', '$has: true'],
+            [27, 'UnknownRegularExpressionGroup', '/(?<user>\\w+)@(?<host>[\\w.]+)(?<tld>\\.com)?/ has no group "hots"; its groups are 0, 1 "user", 2 "host", 3 "tld".'],
+            [33, 'Trace', '$new: EugeneErg\\RegularExpression\\RegularExpression<\'/(a)(b)?/\'>'],
+            [36, 'Trace', '$all: list<EugeneErg\\RegularExpression\\MatchResult<\'/(a)(b)?/\'>>'],
+            [39, 'Trace', '$b: null|string'],
+            [45, 'Trace', '$i: EugeneErg\\RegularExpression\\RegularExpression<\'/(x)/i\'>'],
+        ], self::issues('types.php'));
     }
 }
