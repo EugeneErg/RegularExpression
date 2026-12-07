@@ -93,7 +93,12 @@ final class Types implements AfterClassLikeVisitInterface, MethodReturnTypeProvi
     {
         $arg = $event->getCallArgs()[0] ?? null;
         $type = $arg === null ? null : $event->getSource()->getNodeTypeProvider()->getType($arg->value);
-        $value = $type?->isSingleIntLiteral() ? $type->getSingleIntLiteral()->value : ($type?->isSingleStringLiteral() ? $type->getSingleStringLiteral()->value : null);
+        $value = match (true) {
+            $type === null => null,
+            $type->isSingleIntLiteral() => $type->getSingleIntLiteral()->value,
+            $type->isSingleStringLiteral() => $type->getSingleStringLiteral()->value,
+            default => null,
+        };
 
         if ($value === null) {
             return null;
