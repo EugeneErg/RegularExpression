@@ -21,6 +21,7 @@ use EugeneErg\RegularExpression\Syntax\Nodes\Sequence;
 use EugeneErg\RegularExpression\Syntax\Nodes\Subroutine;
 use EugeneErg\RegularExpression\Syntax\Nodes\SyntaxNode;
 use EugeneErg\RegularExpression\Syntax\Nodes\UnicodeProperty;
+use EugeneErg\RegularExpression\Text\Utf8;
 use Random\Engine\Mt19937;
 use Random\Randomizer;
 use Throwable;
@@ -32,7 +33,6 @@ use function implode;
 use function in_array;
 use function ini_get;
 use function ini_set;
-use function mb_ord;
 use function preg_match_all;
 use function preg_replace_callback;
 use function sprintf;
@@ -174,7 +174,7 @@ final class Optimizer
         // characters that cannot be seen are written as \x{…}, never as they are
         return str_contains($modifiers, 'u') ? (string) preg_replace_callback(
             '{(?![ ])[' . self::INVISIBLE . ']}u',
-            static fn (array $match): string => sprintf('\\x{%x}', mb_ord($match[0], 'UTF-8')),
+            static fn (array $match): string => sprintf('\\x{%x}', Utf8::ord($match[0])),
             $pattern,
         ) : $pattern;
     }

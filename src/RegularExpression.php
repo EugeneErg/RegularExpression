@@ -18,6 +18,7 @@ use EugeneErg\RegularExpression\Syntax\Nodes\Pattern;
 use EugeneErg\RegularExpression\Syntax\PcreGrammar;
 use EugeneErg\RegularExpression\Syntax\SyntaxTreeBuilder;
 use EugeneErg\RegularExpression\Syntax\VersionRequirements;
+use EugeneErg\RegularExpression\Text\Utf8;
 use JsonSerializable;
 use Stringable;
 
@@ -384,7 +385,7 @@ final class RegularExpression implements JsonSerializable, Stringable
         $utf = $this->isUtf();
         $mode = str_contains($this->modifiers, 'x') ? PcreGrammar::MODE_EXTENDED : PcreGrammar::MODE_NORMAL;
         // the grammar reads UTF-8: a pattern of bytes is read as Latin-1, one character per byte
-        $source = $utf ? $this->pattern : mb_convert_encoding($this->pattern, 'UTF-8', 'ISO-8859-1');
+        $source = $utf ? $this->pattern : Utf8::fromLatin1($this->pattern);
 
         try {
             $root = (new Parser(PcreGrammar::grammar($mode, version_compare($version, '10.43', '>='))))->parse($source);

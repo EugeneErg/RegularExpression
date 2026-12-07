@@ -20,6 +20,7 @@ use EugeneErg\RegularExpression\Syntax\Nodes\Sequence;
 use EugeneErg\RegularExpression\Syntax\Nodes\Subroutine;
 use EugeneErg\RegularExpression\Syntax\Nodes\SyntaxNode;
 use EugeneErg\RegularExpression\Syntax\Nodes\Verb;
+use EugeneErg\RegularExpression\Text\Utf8;
 use LogicException;
 use Random\Randomizer;
 use WeakMap;
@@ -281,7 +282,7 @@ final class StringGenerator
      */
     private static function characters(array $codes): array
     {
-        return array_map(static fn (int $code): string => mb_chr($code, 'UTF-8'), $codes);
+        return array_map(static fn (int $code): string => Utf8::chr($code), $codes);
     }
 
     /**
@@ -578,7 +579,7 @@ final class StringGenerator
      */
     private function length(string $string): int
     {
-        return $this->utf ? mb_strlen($string, 'UTF-8') : strlen($string);
+        return $this->utf ? Utf8::length($string) : strlen($string);
     }
 
     /**
@@ -587,7 +588,7 @@ final class StringGenerator
     private function split(string $string): array
     {
         // a string of bytes that is valid UTF-8 is changed a character at a time, so it stays valid
-        return $this->utf || mb_check_encoding($string, 'UTF-8') ? mb_str_split($string, 1, 'UTF-8') : str_split($string);
+        return $this->utf || Utf8::isValid($string) ? Utf8::characters($string) : str_split($string);
     }
 
     /**
@@ -735,7 +736,7 @@ final class StringGenerator
             $regex->isUtf(),
             // the characters of the pattern, whole: é is one even without UTF mode
             array_values(array_unique(
-                mb_check_encoding($regex->pattern, 'UTF-8') ? mb_str_split($regex->pattern, 1, 'UTF-8') : str_split($regex->pattern),
+                Utf8::characters($regex->pattern),
             )),
             $this->groups,
             $this->names,
@@ -970,7 +971,7 @@ final class StringGenerator
             }
 
             $rest = $this->length($text) - $this->length($scanned);
-            $tail = $rest <= 0 ? '' : ($this->utf ? mb_substr($text, -$rest, null, 'UTF-8') : substr($text, -$rest));
+            $tail = $rest <= 0 ? '' : ($this->utf ? Utf8::substring($text, -$rest) : substr($text, -$rest));
             $replaced = $scanned . $tail;
             $whole = substr($whole, 0, $start) . $replaced . substr($whole, $start + strlen($text));
             $this->captures[$key] = $replaced;
@@ -1000,7 +1001,7 @@ final class StringGenerator
 
         $keep = max(0, $this->length($result) - $this->length($behind));
 
-        return ($this->utf ? mb_substr($result, 0, $keep, 'UTF-8') : substr($result, 0, $keep)) . $behind;
+        return ($this->utf ? Utf8::substring($result, 0, $keep) : substr($result, 0, $keep)) . $behind;
     }
 
     /**
@@ -1031,9 +1032,7 @@ final class StringGenerator
             return $value;
         }
 
-        $other = $this->utf ? mb_strtoupper($value, 'UTF-8') : strtoupper($value);
-
-        return $other === $value ? ($this->utf ? mb_strtolower($value, 'UTF-8') : strtolower($value)) : $other;
+        return Utf8::otherCase($value, $this->utf);
     }
 
     /**
