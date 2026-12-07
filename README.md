@@ -307,6 +307,33 @@ or in `psalm.xml`, with the settings of the PHPStan extension, all optional:
 The issues are `InvalidRegularExpression`, `RegularExpressionReDoS` and `RegularExpressionLint`, to suppress or
 set to `info` as any other. The types of groups in `match()` are PHPStan's only, for now.
 
+## Rector
+
+Two Rector rules rewrite the patterns written in the code:
+
+```php
+use EugeneErg\RegularExpression\Rector\LiteralPregToStringFunctionRector;
+use EugeneErg\RegularExpression\Rector\OptimizeRegularExpressionRector;
+
+return RectorConfig::configure()->withRules([
+    OptimizeRegularExpressionRector::class,
+    LiteralPregToStringFunctionRector::class,
+]);
+```
+
+- `OptimizeRegularExpressionRector` writes literal patterns as `optimize()` does — in `preg_*` calls,
+  `RegularExpression::fromPattern()` and `new RegularExpression()`:
+
+  ```diff
+  -if (preg_match('/^[0-9]+\-[0-9]+$/', $range)) {
+  +if (preg_match('/^\d+-\d+$/', $range)) {
+  ```
+
+  Every rewrite is one PCRE matches the same on; patterns built from variables or constants are left alone.
+- `LiteralPregToStringFunctionRector` takes the regular expression out of plain text: `preg_replace('/, /', '; ', $s)`
+  → `str_replace(', ', '; ', $s)`, `/…/i` on ASCII → `str_ireplace()`, `preg_split('/::/', $s)` → `explode('::', $s)`.
+  Only where nothing can differ: no `u`, a replacement without `$` or `\`, no limit, no flags.
+
 ## Explaining
 
 `explain()` reads the pattern out in plain English, one part per line:
