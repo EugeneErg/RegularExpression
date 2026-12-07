@@ -4,20 +4,13 @@ declare(strict_types=1);
 
 namespace EugeneErg\RegularExpression\PHPStan;
 
-use EugeneErg\RegularExpression\Analysis\Vulnerability;
+use EugeneErg\RegularExpression\Integration\Checks;
 use EugeneErg\RegularExpression\RegularExpression;
 use PhpParser\Node;
 use PhpParser\Node\Expr;
 use PHPStan\Analyser\Scope;
 use PHPStan\Rules\Rule;
 use PHPStan\Rules\RuleErrorBuilder;
-
-use function sprintf;
-
-use const JSON_INVALID_UTF8_SUBSTITUTE;
-use const JSON_THROW_ON_ERROR;
-use const JSON_UNESCAPED_SLASHES;
-use const JSON_UNESCAPED_UNICODE;
 
 /**
  * A pattern of constant strings that PCRE can be made to backtrack without end on: an input that
@@ -32,8 +25,11 @@ final class ReDoSRule implements Rule
      */
     private array $found = [];
 
-    public function __construct(private readonly bool $enabled = true, private readonly float $seconds = 1.0)
+    private Checks $checks;
+
+    public function __construct(private readonly bool $enabled = true, float $seconds = 1.0)
     {
+        $this->checks = new Checks(reDoSSeconds: $seconds);
     }
 
     public function getNodeType(): string
@@ -53,24 +49,11 @@ final class ReDoSRule implements Rule
             return [];
         }
 
-        $source = (string) $regex;
-        $this->found[$source] ??= array_map(
-            static fn (Vulnerability $vulnerability): string => sprintf(
-                '%s can backtrack without end (%s ReDoS) at %s: %s. An input of %d characters exhausts the backtrack limit: %s. %s avoids it, if the repeat never has to give characters back.',
-                $source,
-                $vulnerability->kind,
-                $vulnerability->part,
-                $vulnerability->reason,
-                mb_strlen($vulnerability->attack, 'UTF-8'),
-                json_encode(mb_strlen($vulnerability->attack, 'UTF-8') > 40 ? mb_substr($vulnerability->attack, 0, 20, 'UTF-8') . '…' . mb_substr($vulnerability->attack, -10, null, 'UTF-8') : $vulnerability->attack, JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES|JSON_INVALID_UTF8_SUBSTITUTE|JSON_THROW_ON_ERROR),
-                $vulnerability->fix,
-            ),
-            $regex->findReDoS($this->seconds),
-        );
+        $this->found[(string) $regex] ??= $this->checks->reDoS($regex);
 
         return array_map(
             static fn (string $message) => RuleErrorBuilder::message($message)->identifier('regularExpression.reDoS')->build(),
-            $this->found[$source],
+            $this->found[(string) $regex],
         );
     }
 }

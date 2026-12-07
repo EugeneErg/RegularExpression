@@ -26,16 +26,21 @@
     "phpstan/phpstan-deprecation-rules": "^2.0",
     "phpstan/phpstan-phpunit": "^2.1",
     "phpstan/phpstan-strict-rules": "^2.1",
-    "phpunit/phpunit": "^12.5"
+    "phpunit/phpunit": "^12.5",
+    "vimeo/psalm": "^7.30"
   },
   "suggest": {
-    "fakerphp/faker": "for RegularExpressionProvider: $faker->regex('/[A-Z]{3}-\\d{4}/')"
+    "fakerphp/faker": "for RegularExpressionProvider: $faker->regex('/[A-Z]{3}-\\d{4}/')",
+    "vimeo/psalm": "the plugin finds invalid patterns, ReDoS and lint findings, those of Laravel and Symfony too: vendor/bin/psalm-plugin enable eugene-erg/regular-expression"
   },
   "extra": {
     "phpstan": {
       "includes": [
         "extension.neon"
       ]
+    },
+    "psalm": {
+      "pluginClass": "EugeneErg\\RegularExpression\\Psalm\\Plugin"
     }
   },
   "config": {

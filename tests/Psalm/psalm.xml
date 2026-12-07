@@ -1,0 +1,11 @@
+<?xml version="1.0"?>
+<psalm errorLevel="8" resolveFromConfigFile="true" findUnusedCode="false" findUnusedBaselineEntry="false">
+    <projectFiles>
+        <directory name="data"/>
+    </projectFiles>
+    <plugins>
+        <pluginClass class="EugeneErg\RegularExpression\Psalm\Plugin">
+            <reDoSSeconds>0.5</reDoSSeconds>
+        </pluginClass>
+    </plugins>
+</psalm>

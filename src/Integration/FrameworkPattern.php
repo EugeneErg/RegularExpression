@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace EugeneErg\RegularExpression\PHPStan;
+namespace EugeneErg\RegularExpression\Integration;
 
 /**
  * A pattern a framework keeps in a string.

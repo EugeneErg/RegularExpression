@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace EugeneErg\RegularExpression\PHPStan;
 
-use EugeneErg\RegularExpression\Analysis\Finding;
+use EugeneErg\RegularExpression\Integration\Checks;
 use EugeneErg\RegularExpression\RegularExpression;
 use PhpParser\Node;
 use PhpParser\Node\Expr;
@@ -13,7 +13,7 @@ use PHPStan\Rules\IdentifierRuleError;
 use PHPStan\Rules\Rule;
 use PHPStan\Rules\RuleErrorBuilder;
 
-use function sprintf;
+use function array_map;
 
 /**
  * What the linter finds in a pattern of constant strings: errors and likely mistakes, and with the
@@ -29,8 +29,11 @@ final class LintRule implements Rule
      */
     private array $found = [];
 
-    public function __construct(private readonly bool $enabled = true, private readonly bool $simplifications = false)
+    private Checks $checks;
+
+    public function __construct(private readonly bool $enabled = true, bool $simplifications = false)
     {
+        $this->checks = new Checks(simplifications: $simplifications);
     }
 
     public function getNodeType(): string
@@ -50,26 +53,9 @@ final class LintRule implements Rule
             return [];
         }
 
-        $source = (string) $regex;
-
-        if (!isset($this->found[$source])) {
-            $this->found[$source] = [];
-
-            foreach ($regex->lint(0) as $finding) {
-                if ($finding->severity === Finding::INFO && !$this->simplifications) {
-                    continue;
-                }
-
-                $message = sprintf('%s: %s, at %s.', $source, $finding->message, $finding->part);
-
-                if ($finding->fix !== null) {
-                    $message .= $finding->fix === '' ? ' It can be left out.' : sprintf(' Write %s instead.', $finding->fix);
-                }
-
-                $this->found[$source][] = RuleErrorBuilder::message($message)->identifier('regularExpression.lint.' . $finding->rule)->build();
-            }
-        }
-
-        return $this->found[$source];
+        return $this->found[(string) $regex] ??= array_map(
+            static fn (array $report): IdentifierRuleError => RuleErrorBuilder::message($report[0])->identifier('regularExpression.lint.' . $report[1])->build(),
+            $this->checks->lint($regex),
+        );
     }
 }

@@ -281,6 +281,32 @@ $request->validate(['email' => 'required|regex:/^[jpg|png]$/D']);
 - The frameworks need not be installed with this package, nor this package know their versions: their classes
   are known by name. Off with `parameters: regularExpression: {frameworks: false}`.
 
+## Psalm
+
+The same checks run in Psalm: patterns that do not compile, ReDoS, what the linter finds, and the patterns of
+Laravel and Symfony.
+
+```bash
+vendor/bin/psalm-plugin enable eugene-erg/regular-expression
+```
+
+or in `psalm.xml`, with the settings of the PHPStan extension, all optional:
+
+```xml
+<plugins>
+    <pluginClass class="EugeneErg\RegularExpression\Psalm\Plugin">
+        <reDoS>true</reDoS>
+        <reDoSSeconds>1.0</reDoSSeconds>
+        <lint>true</lint>
+        <lintSimplifications>false</lintSimplifications>
+        <frameworks>true</frameworks>
+    </pluginClass>
+</plugins>
+```
+
+The issues are `InvalidRegularExpression`, `RegularExpressionReDoS` and `RegularExpressionLint`, to suppress or
+set to `info` as any other. The types of groups in `match()` are PHPStan's only, for now.
+
 ## Explaining
 
 `explain()` reads the pattern out in plain English, one part per line:

@@ -20,6 +20,8 @@ parameters:
     - vendor/*
     # code the tests of the PHPStan extension analyse: wrong on purpose
     - tests/PHPStan/data/*
+    # and those of the Psalm plugin
+    - tests/Psalm/data/*
 
   # МАКСИМАЛЬНАЯ СТРОГОСТЬ: Включение всех возможных проверок
   checkClassCaseSensitivity: true

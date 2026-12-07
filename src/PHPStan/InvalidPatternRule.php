@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace EugeneErg\RegularExpression\PHPStan;
 
+use EugeneErg\RegularExpression\Integration\Checks;
 use EugeneErg\RegularExpression\RegularExpressionException;
 use PhpParser\Node;
 use PhpParser\Node\Expr;
@@ -32,7 +33,7 @@ final class InvalidPatternRule implements Rule
         }
 
         return [
-            RuleErrorBuilder::message('Invalid regular expression: ' . preg_replace('{^preg_match\\(\\): }', '', $regex->getMessage()) . '.')
+            RuleErrorBuilder::message(Checks::invalid($regex))
                 ->identifier('regularExpression.invalid')
                 ->build(),
         ];

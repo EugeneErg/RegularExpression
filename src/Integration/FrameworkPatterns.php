@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace EugeneErg\RegularExpression\PHPStan;
+namespace EugeneErg\RegularExpression\Integration;
 
 use PhpParser\Node;
 use PhpParser\Node\Arg;
@@ -14,7 +14,6 @@ use PhpParser\Node\Expr\New_;
 use PhpParser\Node\Expr\StaticCall;
 use PhpParser\Node\Identifier;
 use PhpParser\Node\Name;
-use PHPStan\Analyser\Scope;
 
 use function count;
 use function explode;
@@ -44,14 +43,14 @@ final class FrameworkPatterns
     /**
      * @return list<FrameworkPattern>
      */
-    public static function of(Node $node, Scope $scope): array
+    public static function of(Node $node, Values $values): array
     {
         return match (true) {
-            $node instanceof MethodCall => self::laravelRoute($node, $scope),
-            $node instanceof StaticCall => self::laravelFacade($node, $scope),
-            $node instanceof Array_ => self::laravelRules($node, $scope),
-            $node instanceof New_ && $node->class instanceof Name => self::symfony($scope->resolveName($node->class), $node->getArgs(), $scope),
-            $node instanceof Attribute => self::symfony($scope->resolveName($node->name), $node->args, $scope),
+            $node instanceof MethodCall => self::laravelRoute($node, $values),
+            $node instanceof StaticCall => self::laravelFacade($node, $values),
+            $node instanceof Array_ => self::laravelRules($node, $values),
+            $node instanceof New_ && $node->class instanceof Name => self::symfony($values->resolve($node->class), $node->getArgs(), $values),
+            $node instanceof Attribute => self::symfony($values->resolve($node->name), $node->args, $values),
             default => [],
         };
     }
@@ -61,7 +60,7 @@ final class FrameworkPatterns
      *
      * @return list<FrameworkPattern>
      */
-    private static function laravelRoute(MethodCall $call, Scope $scope): array
+    private static function laravelRoute(MethodCall $call, Values $values): array
     {
         $method = $call->name;
 
@@ -69,11 +68,11 @@ final class FrameworkPatterns
             return [];
         }
 
-        $classes = $scope->getType($call->var)->getObjectClassNames();
+        $classes = $values->classes($call->var);
 
         foreach ($classes as $class) {
             if (in_array($class, self::LARAVEL_ROUTES, true)) {
-                return self::requirements($call->getArgs(), $scope, sprintf('Laravel route %s()', $method->toString()));
+                return self::requirements($call->getArgs(), $values, sprintf('Laravel route %s()', $method->toString()));
             }
         }
 
@@ -85,16 +84,16 @@ final class FrameworkPatterns
      *
      * @return list<FrameworkPattern>
      */
-    private static function laravelFacade(StaticCall $call, Scope $scope): array
+    private static function laravelFacade(StaticCall $call, Values $values): array
     {
         $method = $call->name;
 
-        if (!$call->class instanceof Name || !$method instanceof Identifier || $scope->resolveName($call->class) !== self::LARAVEL_FACADE
+        if (!$call->class instanceof Name || !$method instanceof Identifier || $values->resolve($call->class) !== self::LARAVEL_FACADE
             || !in_array($method->toLowerString(), ['pattern', 'patterns'], true)) {
             return [];
         }
 
-        return self::requirements($call->getArgs(), $scope, sprintf('Laravel Route::%s()', $method->toString()));
+        return self::requirements($call->getArgs(), $values, sprintf('Laravel Route::%s()', $method->toString()));
     }
 
     /**
@@ -102,16 +101,15 @@ final class FrameworkPatterns
      *
      * @return list<FrameworkPattern>
      */
-    private static function laravelRules(Array_ $array, Scope $scope): array
+    private static function laravelRules(Array_ $array, Values $values): array
     {
         $found = [];
 
         foreach ($array->items as $item) {
             // the rules of a field as a string are split at every |; an item of a list is one rule
-            $piped = $item->key !== null && $scope->getType($item->key)->isString()->yes();
+            $piped = $item->key !== null && $values->strings($item->key) !== [];
 
-            foreach ($scope->getType($item->value)->getConstantStrings() as $string) {
-                $value = $string->getValue();
+            foreach ($values->strings($item->value) as $value) {
                 $rules = $piped ? explode('|', $value) : [$value];
 
                 foreach ($rules as $index => $rule) {
@@ -142,20 +140,20 @@ final class FrameworkPatterns
      *
      * @return list<FrameworkPattern>
      */
-    private static function symfony(string $class, array $args, Scope $scope): array
+    private static function symfony(string $class, array $args, Values $values): array
     {
         if ($class === self::SYMFONY_REGEX) {
             $pattern = self::argument($args, 0, 'pattern');
-            $strings = $pattern === null ? [] : $scope->getType($pattern)->getConstantStrings();
+            $strings = $pattern === null ? [] : $values->strings($pattern);
 
-            return count($strings) === 1 ? [new FrameworkPattern('Symfony Regex constraint', $strings[0]->getValue(), false)] : [];
+            return count($strings) === 1 ? [new FrameworkPattern('Symfony Regex constraint', $strings[0], false)] : [];
         }
 
         if (in_array($class, self::SYMFONY_ROUTES, true)) {
             // the requirements are the third argument of the attribute and of the Route class alike
             $requirements = self::argument($args, 2, 'requirements');
 
-            return $requirements === null ? [] : self::named($requirements, $scope, 'Symfony route requirement');
+            return $requirements === null ? [] : self::named($requirements, $values, 'Symfony route requirement');
         }
 
         return [];
@@ -168,7 +166,7 @@ final class FrameworkPatterns
      *
      * @return list<FrameworkPattern>
      */
-    private static function requirements(array $args, Scope $scope, string $where): array
+    private static function requirements(array $args, Values $values, string $where): array
     {
         $first = $args[0]->value ?? null;
         $second = $args[1]->value ?? null;
@@ -178,17 +176,17 @@ final class FrameworkPatterns
         }
 
         if ($second === null) {
-            return self::named($first, $scope, $where);
+            return self::named($first, $values, $where);
         }
 
-        $names = $scope->getType($first)->getConstantStrings();
-        $patterns = $scope->getType($second)->getConstantStrings();
+        $names = $values->strings($first);
+        $patterns = $values->strings($second);
 
         if (count($names) !== 1 || count($patterns) !== 1) {
             return [];
         }
 
-        return [new FrameworkPattern(sprintf('%s for {%s}', $where, $names[0]->getValue()), $patterns[0]->getValue(), true)];
+        return [new FrameworkPattern(sprintf('%s for {%s}', $where, $names[0]), $patterns[0], true)];
     }
 
     /**
@@ -196,17 +194,14 @@ final class FrameworkPatterns
      *
      * @return list<FrameworkPattern>
      */
-    private static function named(Expr $expr, Scope $scope, string $where): array
+    private static function named(Expr $expr, Values $values, string $where): array
     {
         $found = [];
 
-        foreach ($scope->getType($expr)->getConstantArrays() as $array) {
-            foreach ($array->getKeyTypes() as $index => $key) {
-                $values = $array->getValueTypes()[$index]->getConstantStrings();
-                $name = $key->getValue();
-
-                if (count($values) === 1 && is_string($name)) {
-                    $found[] = new FrameworkPattern(sprintf('%s for {%s}', $where, $name), $values[0]->getValue(), true);
+        foreach ($values->arrays($expr) as $array) {
+            foreach ($array as $name => $pattern) {
+                if (is_string($name)) {
+                    $found[] = new FrameworkPattern(sprintf('%s for {%s}', $where, $name), $pattern, true);
                 }
             }
         }
