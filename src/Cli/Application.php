@@ -1,0 +1,307 @@
+<?php
+
+declare(strict_types=1);
+
+namespace EugeneErg\RegularExpression\Cli;
+
+use EugeneErg\RegularExpression\Analysis\Finding;
+use EugeneErg\RegularExpression\Generation\StringGenerator;
+use EugeneErg\RegularExpression\RegularExpression;
+use EugeneErg\RegularExpression\RegularExpressionException;
+use Random\Engine\Mt19937;
+use Random\Randomizer;
+use Throwable;
+
+use function array_shift;
+use function count;
+use function fwrite;
+use function implode;
+use function in_array;
+use function is_numeric;
+use function is_string;
+use function json_encode;
+use function max;
+use function preg_match;
+use function rtrim;
+use function sprintf;
+use function stream_get_contents;
+
+use const JSON_PRETTY_PRINT;
+use const JSON_THROW_ON_ERROR;
+use const JSON_UNESCAPED_SLASHES;
+use const JSON_UNESCAPED_UNICODE;
+use const PHP_EOL;
+use const STDIN;
+
+/**
+ * vendor/bin/regex: the library from the command line, for one pattern at a time.
+ *
+ *     vendor/bin/regex lint '/^[A-z]+$/'
+ *
+ * Exit codes: 0 when all is well, 1 when lint finds an error or a likely mistake or redos finds
+ * a vulnerability, 2 for a pattern PCRE does not compile or a wrong command.
+ */
+final class Application
+{
+    private const COMMANDS = [
+        'lint' => 'errors, likely mistakes and, with --all, notes',
+        'explain' => 'the pattern in plain English',
+        'optimize' => 'the same pattern shorter, and what changed',
+        'generate' => 'strings it matches; --count=5 --min=3 --max=10, --not for near misses, --containing for search patterns, --seed=1',
+        'redos' => 'inputs PCRE gives up on; --seconds=5',
+        'pcre' => 'the PCRE2 release each piece of syntax needs',
+    ];
+
+    /**
+     * @var resource
+     */
+    private $output;
+
+    /**
+     * @var resource
+     */
+    private $errors;
+
+    /**
+     * @var resource
+     */
+    private $input;
+
+    /**
+     * @param resource $output
+     * @param resource $errors
+     * @param resource $input
+     */
+    public function __construct($output, $errors, $input = STDIN)
+    {
+        $this->output = $output;
+        $this->errors = $errors;
+        $this->input = $input;
+    }
+
+    /**
+     * --name=value and --flag apart from the patterns; a pattern may start with -, so only known options are options.
+     *
+     * @param list<string> $arguments
+     *
+     * @return array{array<string, string|true>, list<string>}
+     */
+    private static function split(array $arguments): array
+    {
+        $options = [];
+        $patterns = [];
+
+        foreach ($arguments as $argument) {
+            if (preg_match('{^--(all|json|not|containing|count|min|max|seed|seconds)(?:=(.*))?$}s', $argument, $match) === 1) {
+                $options[$match[1]] = $match[2] ?? true;
+            } elseif ($argument === '--') {
+                continue;
+            } else {
+                $patterns[] = $argument;
+            }
+        }
+
+        return [$options, $patterns];
+    }
+
+    /**
+     * @param array<string, string|true> $options
+     */
+    private static function number(array $options, string $name): int|null
+    {
+        $value = $options[$name] ?? null;
+
+        return is_string($value) && is_numeric($value) ? (int) $value : null;
+    }
+
+    /**
+     * @param array<string, string|true> $options
+     *
+     * @return int<0, max>|null
+     */
+    private static function length(array $options, string $name): int|null
+    {
+        $value = self::number($options, $name);
+
+        return $value === null ? null : max(0, $value);
+    }
+
+    /**
+     * @param list<string> $arguments without the program's name
+     */
+    public function run(array $arguments): int
+    {
+        $command = array_shift($arguments);
+
+        if ($command === null || in_array($command, ['help', '--help', '-h'], true) || !isset(self::COMMANDS[$command])) {
+            $this->help($command);
+
+            return $command === null || in_array($command, ['help', '--help', '-h'], true) ? 0 : 2;
+        }
+
+        [$options, $patterns] = self::split($arguments);
+
+        if (count($patterns) !== 1) {
+            fwrite($this->errors, sprintf('regex %s: give one pattern with its delimiters, such as \'/^\\d+$/\', or - to read it from the input.%s', $command, PHP_EOL));
+
+            return 2;
+        }
+
+        $source = $patterns[0] === '-' ? rtrim((string) stream_get_contents($this->input), "\r\n") : $patterns[0];
+
+        try {
+            $regex = RegularExpression::fromPattern($source);
+
+            return match ($command) {
+                'lint' => $this->lint($regex, $options),
+                'explain' => $this->write($regex->explain()),
+                'optimize' => $this->optimize($regex),
+                'generate' => $this->generate($regex, $options),
+                'redos' => $this->redos($regex, $options),
+                default => $this->pcre($regex),
+            };
+        } catch (RegularExpressionException $exception) {
+            fwrite($this->errors, $exception->getMessage() . PHP_EOL);
+
+            return 2;
+        }
+    }
+
+    /**
+     * @param array<string, string|true> $options
+     */
+    private function lint(RegularExpression $regex, array $options): int
+    {
+        $findings = [];
+        $failed = false;
+
+        foreach ($regex->lint((float) ($options['seconds'] ?? 1.0)) as $finding) {
+            if ($finding->severity !== Finding::INFO || isset($options['all'])) {
+                $findings[] = $finding;
+                $failed = $failed || $finding->severity !== Finding::INFO;
+            }
+        }
+
+        if (isset($options['json'])) {
+            $this->write(json_encode($findings, JSON_PRETTY_PRINT|JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR));
+
+            return $failed ? 1 : 0;
+        }
+
+        foreach ($findings as $finding) {
+            $fix = match ($finding->fix) {
+                null => '',
+                '' => ' — leave it out',
+                default => ' — write ' . $finding->fix,
+            };
+            $this->write(sprintf('%s %s at %s: %s%s', $finding->severity, $finding->rule, $finding->part, $finding->message, $fix));
+        }
+
+        if ($findings === []) {
+            $this->write('nothing found');
+        }
+
+        return $failed ? 1 : 0;
+    }
+
+    private function optimize(RegularExpression $regex): int
+    {
+        $optimization = $regex->optimize();
+        $this->write((string) $optimization->optimized);
+
+        foreach ($optimization->changes as $change) {
+            $this->write('- ' . $change);
+        }
+
+        return 0;
+    }
+
+    /**
+     * @param array<string, string|true> $options
+     */
+    private function generate(RegularExpression $regex, array $options): int
+    {
+        $count = self::number($options, 'count') ?? 1;
+        $min = self::length($options, 'min');
+        $max = self::length($options, 'max');
+        $seed = self::number($options, 'seed');
+        $generator = new StringGenerator(randomizer: $seed === null ? null : new Randomizer(new Mt19937($seed)));
+
+        for ($i = 0; $i < $count; ++$i) {
+            try {
+                $this->write(match (true) {
+                    isset($options['not']) => $regex->generateNonMatching($min, $max, $generator),
+                    isset($options['containing']) => $regex->generateContaining($min, $max, $generator),
+                    default => $regex->generate($min, $max, $generator),
+                });
+            } catch (RegularExpressionException $exception) {
+                throw $exception;
+            } catch (Throwable $exception) {
+                fwrite($this->errors, $exception->getMessage() . PHP_EOL);
+
+                return 1;
+            }
+        }
+
+        return 0;
+    }
+
+    /**
+     * @param array<string, string|true> $options
+     */
+    private function redos(RegularExpression $regex, array $options): int
+    {
+        $found = $regex->findReDoS((float) ($options['seconds'] ?? 5.0));
+
+        foreach ($found as $vulnerability) {
+            $this->write(sprintf('%s ReDoS at %s: %s', $vulnerability->kind, $vulnerability->part, $vulnerability->reason));
+            $this->write('  PCRE gives up on: ' . json_encode($vulnerability->attack, JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR));
+            $this->write('  avoided with: ' . $vulnerability->fix);
+        }
+
+        if ($found === []) {
+            $this->write('none found');
+        }
+
+        return $found === [] ? 0 : 1;
+    }
+
+    private function pcre(RegularExpression $regex): int
+    {
+        foreach ($regex->pcreRequirements() as $syntax => $version) {
+            $this->write(sprintf('%s: PCRE2 %s', $syntax, $version));
+        }
+
+        $this->write('needs PCRE2 ' . $regex->minimumPcreVersion());
+
+        return 0;
+    }
+
+    private function help(string|null $command): void
+    {
+        $lines = [];
+
+        if ($command !== null && !in_array($command, ['help', '--help', '-h'], true)) {
+            $lines[] = sprintf('Unknown command "%s".', $command);
+            $lines[] = '';
+        }
+
+        $lines[] = 'Usage: regex <command> \'/pattern/modifiers\' [options]';
+        $lines[] = '';
+
+        foreach (self::COMMANDS as $name => $description) {
+            $lines[] = sprintf('  %-9s %s', $name, $description);
+        }
+
+        $lines[] = '';
+        $lines[] = 'lint: --all for notes too, --json; - as the pattern reads it from the input.';
+        fwrite($lines[0] === 'Usage: regex <command> \'/pattern/modifiers\' [options]' ? $this->output : $this->errors, implode(PHP_EOL, $lines) . PHP_EOL);
+    }
+
+    private function write(string $line): int
+    {
+        fwrite($this->output, $line . PHP_EOL);
+
+        return 0;
+    }
+}
