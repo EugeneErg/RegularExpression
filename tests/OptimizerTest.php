@@ -123,6 +123,8 @@ final class OptimizerTest extends TestCase
         yield 'a slash when they do not' => ['{[^;\\{]+[0-9]}', '/[^;{]+\\d/'];
 
         yield 'x mode keeps its escapes' => ['/[0-9] \\  a/x', '/\\d\\ a/x'];
+
+        yield 'invisible characters escaped' => ['~(\\s|\\x{3164})+~u', '~([\\s\\x{3164}])+~u'];
     }
 
     #[Test]

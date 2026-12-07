@@ -1429,7 +1429,7 @@ final class Linter
         }
 
         // characters that cannot be seen
-        if (preg_match_all('{[\\x{00A0}\\x{00AD}\\x{1680}\\x{180E}\\x{2000}-\\x{200F}\\x{2028}-\\x{202F}\\x{205F}-\\x{206F}\\x{3000}\\x{FEFF}]}u', $source, $found) > 0) {
+        if (preg_match_all('{(?![ \\t\\n\\r])[' . Optimizer::INVISIBLE . ']}u', $source, $found) > 0) {
             foreach (array_unique($found[0]) as $char) {
                 $code = sprintf('\\x{%x}', mb_ord($char, 'UTF-8'));
                 $this->report('literal.invisible', Finding::INFO, sprintf('a character that cannot be seen, %s, written as it is', $code), $code, $code);
