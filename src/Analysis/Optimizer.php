@@ -39,6 +39,7 @@ use function sprintf;
 use function str_contains;
 use function str_replace;
 use function strlen;
+use function substr;
 
 use const PREG_OFFSET_CAPTURE;
 
@@ -100,6 +101,16 @@ final class Optimizer
     private bool $calls = false;
 
     /**
+     * The pattern with (*NO_JIT) in front: PHP keeps a compiled pattern with the JIT setting of its
+     * first use, and a pattern the JIT compiled may run out of JIT stack where the interpreter does
+     * not, so two patterns are compared the same way only when neither can come from that cache.
+     */
+    public static function withoutJit(RegularExpression $regex): string
+    {
+        return $regex->openDelimiter . '(*NO_JIT)' . substr((string) $regex, strlen($regex->openDelimiter));
+    }
+
+    /**
      * Whether PCRE matches the same with both patterns: on strings made from each, near misses
      * of each, and a few plain ones; every match with its groups and offsets.
      */
@@ -127,8 +138,8 @@ final class Optimizer
 
         try {
             foreach ($subjects as $subject) {
-                $a = @preg_match_all((string) $original, $subject, $first, PREG_OFFSET_CAPTURE);
-                $b = @preg_match_all((string) $optimized, $subject, $second, PREG_OFFSET_CAPTURE);
+                $a = @preg_match_all(self::withoutJit($original), $subject, $first, PREG_OFFSET_CAPTURE);
+                $b = @preg_match_all(self::withoutJit($optimized), $subject, $second, PREG_OFFSET_CAPTURE);
 
                 if ($a !== $b || $first !== $second) {
                     return false;

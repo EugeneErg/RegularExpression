@@ -191,8 +191,8 @@ final class OptimizerTest extends TestCase
             ++$changed;
 
             foreach ($subjects as $subject) {
-                $before = @preg_match_all((string) $regex, $subject, $old, PREG_OFFSET_CAPTURE);
-                $after = @preg_match_all((string) $optimization->optimized, $subject, $new, PREG_OFFSET_CAPTURE);
+                $before = @preg_match_all(Optimizer::withoutJit($regex), $subject, $old, PREG_OFFSET_CAPTURE);
+                $after = @preg_match_all(Optimizer::withoutJit($optimization->optimized), $subject, $new, PREG_OFFSET_CAPTURE);
 
                 if ($before !== $after || $old !== $new) {
                     $problems[] = json_encode([(string) $regex, (string) $optimization->optimized, $subject], JSON_INVALID_UTF8_SUBSTITUTE);

@@ -13,6 +13,9 @@
       "Tests\\": "tests/"
     }
   },
+  "bin": [
+    "bin/regex"
+  ],
   "minimum-stability": "stable",
   "require": {
     "php": "^8.3",

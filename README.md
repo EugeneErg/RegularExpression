@@ -239,6 +239,22 @@ The versions come from PCRE2's ChangeLog, from 10.23 on. They are checked agains
 PCRE2 test suite: every pattern 10.42 compiles needs nothing newer, and every one it rejects that a newer PCRE
 compiles needs something newer. `syntaxTree('10.42')` reads a pattern as a given version does.
 
+## Command line
+
+`vendor/bin/regex` does it for one pattern, with no analyser:
+
+```bash
+vendor/bin/regex lint '/^[A-z]+$/'           # errors and likely mistakes; --all adds the notes, --json
+vendor/bin/regex explain '/^(?<y>\d{4})$/'   # in plain English
+vendor/bin/regex optimize '/[0-9][0-9]+/'    # /\d\d+/ and what changed
+vendor/bin/regex generate '/[A-Z]{2}\d{3}/' --count=5 --seed=1   # --not, --containing, --min, --max
+vendor/bin/regex redos '/^(a+)+$/'           # the input PCRE gives up on
+vendor/bin/regex pcre '/(*pla:a)b/'          # the PCRE2 release each piece needs
+```
+
+`-` reads the pattern from the input. The exit code is 1 when `lint` finds an error or a likely mistake or `redos`
+a vulnerability, 2 for a pattern PCRE does not compile — for scripts and CI.
+
 ## PHPStan
 
 The package has a PHPStan extension; with `phpstan/extension-installer` it is on by itself, otherwise
