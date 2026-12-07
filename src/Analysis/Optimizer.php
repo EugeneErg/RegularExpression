@@ -32,7 +32,9 @@ use function implode;
 use function in_array;
 use function ini_get;
 use function ini_set;
+use function mb_ord;
 use function preg_match_all;
+use function preg_replace_callback;
 use function sprintf;
 use function str_contains;
 use function str_replace;
@@ -47,6 +49,11 @@ use const PREG_OFFSET_CAPTURE;
  */
 final class Optimizer
 {
+    /**
+     * the characters that cannot be seen: spaces, controls and format characters, and the Hangul fillers.
+     */
+    public const INVISIBLE = '\\p{Z}\\p{Cc}\\p{Cf}\\x{115F}\\x{1160}\\x{3164}\\x{FFA0}';
+
     public const CLASSES = 'classes';
 
     public const DIGITS = 'digits';
@@ -147,11 +154,18 @@ final class Optimizer
             $pattern = (string) preg_replace('{' . $even . '\\\\( |' . ($delimiter === '#' ? '(?!)' : '\\#') . ')}', '$1$2', $pattern);
         }
 
-        return (string) preg_replace(
+        $pattern = (string) preg_replace(
             ['{' . $even . '\\[(\\^?)\\\\-}', '{' . $even . '\\\\-\\]}', '{' . $even . '\\\\g\\{([1-9])\\}(?![0-9])}'],
             ['$1[$2-', '$1-]', '$1\\\\$2'],
             $pattern,
         );
+
+        // characters that cannot be seen are written as \x{…}, never as they are
+        return str_contains($modifiers, 'u') ? (string) preg_replace_callback(
+            '{(?![ ])[' . self::INVISIBLE . ']}u',
+            static fn (array $match): string => sprintf('\\x{%x}', mb_ord($match[0], 'UTF-8')),
+            $pattern,
+        ) : $pattern;
     }
 
     /**
