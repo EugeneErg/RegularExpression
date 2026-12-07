@@ -246,7 +246,7 @@ compiles needs something newer. `syntaxTree('10.42')` reads a pattern as a given
 ```bash
 vendor/bin/regex lint '/^[A-z]+$/'           # errors and likely mistakes; --all adds the notes, --json
 vendor/bin/regex explain '/^(?<y>\d{4})$/'   # in plain English
-vendor/bin/regex optimize '/[0-9][0-9]+/'    # /\d{2,}/ and what changed
+vendor/bin/regex optimize '/[0-9][0-9]+/'    # /\d\d+/ and what changed
 vendor/bin/regex generate '/[A-Z]{2}\d{3}/' --count=5 --seed=1   # --not, --containing, --min, --max
 vendor/bin/regex redos '/^(a+)+$/'           # the input PCRE gives up on
 vendor/bin/regex pcre '/(*pla:a)b/'          # the PCRE2 release each piece needs
