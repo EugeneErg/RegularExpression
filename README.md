@@ -258,6 +258,29 @@ RegularExpression::fromPattern('/^(a+)+$/');   // error: … can backtrack witho
 - The ReDoS check runs the patterns through PCRE at analysis (1 s each at most). Switch it off or give it
   more time: `parameters: regularExpression: {reDoS: false, reDoSSeconds: 1.0}`.
 
+### Patterns of Laravel and Symfony
+
+Frameworks keep patterns in plain strings, where nothing tells PHPStan they are patterns. The extension knows
+where to look, and checks them as it checks its own — compiling, lint, ReDoS:
+
+```php
+Route::get('/code/{code}', …)->where('code', '[A-z]+');
+// error: Laravel route where() for {code} [A-z]+: the range A-z takes the punctuation between letters and digits too, …
+$request->validate(['email' => 'required|regex:/^[jpg|png]$/D']);
+// error: Laravel validation rule regex /^[jpg: Laravel splits the rules of a field at every |; … write the rules as an array.
+#[Assert\Regex('/^(/')]
+// error: Symfony Regex constraint /^(/: invalid regular expression: … missing closing parenthesis at offset 2.
+#[Route('/user/{x}', requirements: ['x' => 'a\bb'])]
+// error: Symfony route requirement for {x} a\bb: \b between a and b is never true: this never matches, at \b.
+```
+
+- Laravel: `where()` of a route, `Route::pattern()` and `patterns()`, `regex:` and `not_regex:` rules — split at `|`
+  as Laravel splits a field's rules given as a string.
+- Symfony: the `Regex` constraint (attribute or `new`), the `requirements` of a route attribute.
+- A route's part is checked as the router compiles it: anchored, with `sDu`.
+- The frameworks need not be installed with this package, nor this package know their versions: their classes
+  are known by name. Off with `parameters: regularExpression: {frameworks: false}`.
+
 ## Explaining
 
 `explain()` reads the pattern out in plain English, one part per line:
