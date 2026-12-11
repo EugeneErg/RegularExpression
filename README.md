@@ -163,6 +163,9 @@ $re->syntaxTree();    // Syntax\Nodes\Pattern, read once
 $re->normalize();     // the pattern written back from the tree: /(?<year>\d{4})-(\d\d)?/
 ```
 
+A recursive pattern, with `(?(DEFINE)…)`, `(?&name)` or `(?R)`, can be made a parser that gives the tree of a
+subject, which PCRE cannot: [eugene-erg/regex-grammar](https://github.com/EugeneErg/regex-grammar).
+
 ## ReDoS
 
 `findReDoS()` finds the repeats that make PCRE backtrack without end, and proves each one with an input:
