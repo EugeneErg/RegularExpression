@@ -9,6 +9,7 @@ use EugeneErg\RegularExpression\RegularExpression;
 use EugeneErg\RegularExpression\RegularExpressionException;
 use PhpParser\Node\Arg;
 use PhpParser\Node\Expr;
+use PhpParser\Node\Expr\CallLike;
 use PhpParser\Node\Expr\MethodCall;
 use PhpParser\Node\Expr\New_;
 use PhpParser\Node\Expr\StaticCall;
@@ -38,6 +39,11 @@ final class LibraryPatterns
      */
     public static function of(Expr $expr, Values $values): RegularExpression|RegularExpressionException|null
     {
+        // RegularExpression::fromPattern(...): a callable, not a pattern
+        if ($expr instanceof CallLike && $expr->isFirstClassCallable()) {
+            return null;
+        }
+
         $class = RegularExpression::class;
 
         if ($expr instanceof New_ && $expr->class instanceof Name && $values->resolve($expr->class) === $class) {

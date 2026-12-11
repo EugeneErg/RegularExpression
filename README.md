@@ -255,6 +255,20 @@ vendor/bin/regex pcre '/(*pla:a)b/'          # the PCRE2 release each piece need
 `-` reads the pattern from the input. The exit code is 1 when `lint` finds an error or a likely mistake or `redos`
 a vulnerability, 2 for a pattern PCRE does not compile — for scripts and CI.
 
+`scan` checks the patterns of a whole codebase, still with no analyser: those of `preg_*` calls, of this library,
+of Laravel's routes and validation rules and of Symfony's `Regex` constraint and route requirements, written as string
+literals, their concatenations or class constants. It reads the code with `nikic/php-parser` 5, which PHPStan,
+Psalm and Rector already bring: `composer require --dev nikic/php-parser` otherwise.
+
+```bash
+vendor/bin/regex scan src config          # file:line: message [rule]; vendor/ and dot directories are skipped
+vendor/bin/regex scan src --github        # annotations on the lines of a pull request, in GitHub Actions
+vendor/bin/regex scan src --json          # --all adds the notes, --no-redos leaves out the ReDoS search
+```
+
+It exits with 1 when it finds something and 2 when a file does not parse. A pattern only known at run time, or
+built from a variable, is not read: PHPStan and Psalm, which know the types, find more.
+
 ## PHPStan
 
 The package has a PHPStan extension; with `phpstan/extension-installer` it is on by itself, otherwise
