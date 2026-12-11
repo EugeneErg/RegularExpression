@@ -24,6 +24,7 @@
   "require-dev": {
     "fakerphp/faker": "^1.23",
     "laravel/pint": "^1.32",
+    "nikic/php-parser": "^5.0",
     "phpstan/extension-installer": "^1.4",
     "phpstan/phpstan": "^2.2",
     "phpstan/phpstan-deprecation-rules": "^2.0",
@@ -35,6 +36,7 @@
   },
   "suggest": {
     "fakerphp/faker": "for RegularExpressionProvider: $faker->regex('/[A-Z]{3}-\\d{4}/')",
+    "nikic/php-parser": "for vendor/bin/regex scan: the patterns of a codebase checked without an analyser, for CI",
     "vimeo/psalm": "the plugin finds invalid patterns, ReDoS and lint findings, those of Laravel and Symfony too: vendor/bin/psalm-plugin enable eugene-erg/regular-expression",
     "ext-mbstring": "upper and lower case of letters beyond ASCII in generated strings of caseless patterns; without it, or symfony/polyfill-mbstring, only ASCII letters change case"
   },

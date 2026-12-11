@@ -9,6 +9,7 @@ use PhpParser\Node\Arg;
 use PhpParser\Node\Attribute;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Expr\Array_;
+use PhpParser\Node\Expr\CallLike;
 use PhpParser\Node\Expr\MethodCall;
 use PhpParser\Node\Expr\New_;
 use PhpParser\Node\Expr\StaticCall;
@@ -45,6 +46,11 @@ final class FrameworkPatterns
      */
     public static function of(Node $node, Values $values): array
     {
+        // $route->where(...): a callable, with no pattern yet
+        if ($node instanceof CallLike && $node->isFirstClassCallable()) {
+            return [];
+        }
+
         return match (true) {
             $node instanceof MethodCall => self::laravelRoute($node, $values),
             $node instanceof StaticCall => self::laravelFacade($node, $values),

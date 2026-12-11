@@ -6,14 +6,20 @@ namespace EugeneErg\RegularExpression\Cli;
 
 use EugeneErg\RegularExpression\Analysis\Finding;
 use EugeneErg\RegularExpression\Generation\StringGenerator;
+use EugeneErg\RegularExpression\Integration\Checks;
 use EugeneErg\RegularExpression\RegularExpression;
 use EugeneErg\RegularExpression\RegularExpressionException;
+use PhpParser\Error;
+use PhpParser\ParserFactory;
 use Random\Engine\Mt19937;
 use Random\Randomizer;
 use Throwable;
 
 use function array_shift;
+use function class_exists;
 use function count;
+use function file_exists;
+use function file_get_contents;
 use function fwrite;
 use function implode;
 use function in_array;
@@ -25,7 +31,9 @@ use function preg_match;
 use function rtrim;
 use function sprintf;
 use function stream_get_contents;
+use function strtr;
 
+use const JSON_INVALID_UTF8_SUBSTITUTE;
 use const JSON_PRETTY_PRINT;
 use const JSON_THROW_ON_ERROR;
 use const JSON_UNESCAPED_SLASHES;
@@ -34,12 +42,14 @@ use const PHP_EOL;
 use const STDIN;
 
 /**
- * vendor/bin/regex: the library from the command line, for one pattern at a time.
+ * vendor/bin/regex: the library from the command line, for one pattern at a time, or for the
+ * patterns of a codebase with scan.
  *
  *     vendor/bin/regex lint '/^[A-z]+$/'
+ *     vendor/bin/regex scan src --github
  *
- * Exit codes: 0 when all is well, 1 when lint finds an error or a likely mistake or redos finds
- * a vulnerability, 2 for a pattern PCRE does not compile or a wrong command.
+ * Exit codes: 0 when all is well, 1 when lint or scan finds an error or a likely mistake or redos finds
+ * a vulnerability, 2 for a pattern PCRE does not compile, a file the parser cannot read or a wrong command.
  */
 final class Application
 {
@@ -50,6 +60,7 @@ final class Application
         'generate' => 'strings it matches; --count=5 --min=3 --max=10, --not for near misses, --containing for search patterns, --seed=1',
         'redos' => 'inputs PCRE gives up on; --seconds=5',
         'pcre' => 'the PCRE2 release each piece of syntax needs',
+        'scan' => 'the patterns in PHP files and directories, checked by lint and redos; --all, --json, --github, --no-redos, --seconds=1',
     ];
 
     /**
@@ -92,7 +103,7 @@ final class Application
         $patterns = [];
 
         foreach ($arguments as $argument) {
-            if (preg_match('{^--(all|json|not|containing|count|min|max|seed|seconds)(?:=(.*))?$}s', $argument, $match) === 1) {
+            if (preg_match('{^--(all|json|github|no-redos|not|containing|count|min|max|seed|seconds)(?:=(.*))?$}s', $argument, $match) === 1) {
                 $options[$match[1]] = $match[2] ?? true;
             } elseif ($argument === '--') {
                 continue;
@@ -127,6 +138,16 @@ final class Application
     }
 
     /**
+     * A GitHub Actions workflow command's value: %, line breaks and, in a property, : and , escaped.
+     */
+    private static function annotation(string $value, bool $property): string
+    {
+        $value = strtr($value, ['%' => '%25', "\r" => '%0D', "\n" => '%0A']);
+
+        return $property ? strtr($value, [':' => '%3A', ',' => '%2C']) : $value;
+    }
+
+    /**
      * @param list<string> $arguments without the program's name
      */
     public function run(array $arguments): int
@@ -140,6 +161,10 @@ final class Application
         }
 
         [$options, $patterns] = self::split($arguments);
+
+        if ($command === 'scan') {
+            return $this->scan($patterns, $options);
+        }
 
         if (count($patterns) !== 1) {
             fwrite($this->errors, sprintf('regex %s: give one pattern with its delimiters, such as \'/^\\d+$/\', or - to read it from the input.%s', $command, PHP_EOL));
@@ -202,6 +227,78 @@ final class Application
         }
 
         return $failed ? 1 : 0;
+    }
+
+    /**
+     * @param list<string> $paths
+     * @param array<string, string|true> $options
+     */
+    private function scan(array $paths, array $options): int
+    {
+        if (!class_exists(ParserFactory::class)) {
+            fwrite($this->errors, 'regex scan reads PHP with nikic/php-parser 5: composer require --dev nikic/php-parser' . PHP_EOL);
+
+            return 2;
+        }
+
+        if ($paths === []) {
+            fwrite($this->errors, 'regex scan: give the files or directories to read, such as src.' . PHP_EOL);
+
+            return 2;
+        }
+
+        foreach ($paths as $path) {
+            if (!file_exists($path)) {
+                fwrite($this->errors, sprintf('regex scan: %s does not exist.%s', $path, PHP_EOL));
+
+                return 2;
+            }
+        }
+
+        $scanner = new Scanner(new Checks(
+            simplifications: isset($options['all']),
+            reDoS: !isset($options['no-redos']),
+            reDoSSeconds: (float) ($options['seconds'] ?? 1.0),
+        ));
+        $reports = [];
+        $unread = false;
+
+        foreach (Scanner::files($paths) as $file) {
+            try {
+                foreach ($scanner->scan((string) file_get_contents($file)) as [$line, $message, $kind]) {
+                    $reports[] = ['file' => $file, 'line' => $line, 'kind' => $kind, 'message' => $message];
+                }
+            } catch (Error $error) {
+                fwrite($this->errors, sprintf('%s: not read: %s%s', $file, $error->getMessage(), PHP_EOL));
+                $unread = true;
+            }
+        }
+
+        if (isset($options['json'])) {
+            $this->write(json_encode($reports, JSON_PRETTY_PRINT|JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE|JSON_INVALID_UTF8_SUBSTITUTE|JSON_THROW_ON_ERROR));
+        } else {
+            foreach ($reports as $report) {
+                $this->write(isset($options['github'])
+                    ? sprintf(
+                        '::error file=%s,line=%d,title=%s::%s',
+                        self::annotation($report['file'], true),
+                        $report['line'],
+                        self::annotation('regex ' . $report['kind'], true),
+                        self::annotation($report['message'], false),
+                    )
+                    : sprintf('%s:%d: %s [%s]', $report['file'], $report['line'], $report['message'], $report['kind']));
+            }
+
+            if ($reports === [] && !isset($options['github'])) {
+                $this->write('nothing found');
+            }
+        }
+
+        return match (true) {
+            $unread => 2,
+            $reports !== [] => 1,
+            default => 0,
+        };
     }
 
     private function optimize(RegularExpression $regex): int
@@ -295,6 +392,7 @@ final class Application
 
         $lines[] = '';
         $lines[] = 'lint: --all for notes too, --json; - as the pattern reads it from the input.';
+        $lines[] = 'scan: regex scan <files or directories> [--all] [--json | --github] [--no-redos] [--seconds=1]; needs nikic/php-parser.';
         fwrite($lines[0] === 'Usage: regex <command> \'/pattern/modifiers\' [options]' ? $this->output : $this->errors, implode(PHP_EOL, $lines) . PHP_EOL);
     }
 

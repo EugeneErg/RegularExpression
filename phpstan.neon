@@ -22,6 +22,8 @@ parameters:
     - tests/PHPStan/data/*
     # and those of the Psalm plugin
     - tests/Psalm/data/*
+    # and the code regex scan reads in its tests
+    - tests/Cli/data/*
 
   # МАКСИМАЛЬНАЯ СТРОГОСТЬ: Включение всех возможных проверок
   checkClassCaseSensitivity: true
