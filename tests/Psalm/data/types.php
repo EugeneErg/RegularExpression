@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Psalm\Data;
 
+use EugeneErg\RegularExpression\MatchResult;
 use EugeneErg\RegularExpression\RegularExpression;
 
 function types(string $email): void
@@ -42,6 +43,22 @@ function types(string $email): void
     $i = RegularExpression::fromPattern('/(x)/')->withModifiers('i');
 
     /** @psalm-trace $i */
+    $replaced = $regex->replace($email, static function ($match): string {
+        /** @psalm-trace $match */
+        $domain = $match->group('tld');
+
+        /** @psalm-trace $domain */
+        $match->group('hots');
+
+        return $match->group('user');
+    });
+
+    /** @psalm-trace $replaced */
+    $regex->replace($email, static function (MatchResult $typed): string {
+        /** @psalm-trace $typed */
+        return $typed->group(0);
+    });
+    $unknown = static fn (RegularExpression $r): string => $r->replace('x', static fn ($m): string => (string) $m->group(1));
     $plain = static function (RegularExpression $r): string|null {
         return $r->match('x')?->group(1);
     };

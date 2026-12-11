@@ -79,16 +79,21 @@ final class PluginTest extends TestCase
     public function typesTheGroups(): void
     {
         $this->assertSame([
-            [14, 'Trace', '$regex: EugeneErg\\RegularExpression\\RegularExpression<\'/(?<user>\\\\w+)@(?<host>[\\\\w.]+)(?<tld>\\\\.com)?/\'>'],
-            [17, 'Trace', '$m: EugeneErg\\RegularExpression\\MatchResult<\'/(?<user>\\\\w+)@(?<host>[\\\\w.]+)(?<tld>\\\\.com)?/\'>|null'],
-            [21, 'Trace', '$user: string'],
-            [24, 'Trace', '$tld: null|string'],
-            [27, 'Trace', '$has: true'],
-            [27, 'UnknownRegularExpressionGroup', '/(?<user>\\w+)@(?<host>[\\w.]+)(?<tld>\\.com)?/ has no group "hots"; its groups are 0, 1 "user", 2 "host", 3 "tld".'],
-            [33, 'Trace', '$new: EugeneErg\\RegularExpression\\RegularExpression<\'/(a)(b)?/\'>'],
-            [36, 'Trace', '$all: list<EugeneErg\\RegularExpression\\MatchResult<\'/(a)(b)?/\'>>'],
-            [39, 'Trace', '$b: null|string'],
-            [45, 'Trace', '$i: EugeneErg\\RegularExpression\\RegularExpression<\'/(x)/i\'>'],
+            [15, 'Trace', '$regex: EugeneErg\\RegularExpression\\RegularExpression<\'/(?<user>\\\\w+)@(?<host>[\\\\w.]+)(?<tld>\\\\.com)?/\'>'],
+            [18, 'Trace', '$m: EugeneErg\\RegularExpression\\MatchResult<\'/(?<user>\\\\w+)@(?<host>[\\\\w.]+)(?<tld>\\\\.com)?/\'>|null'],
+            [22, 'Trace', '$user: string'],
+            [25, 'Trace', '$tld: null|string'],
+            [28, 'Trace', '$has: true'],
+            [28, 'UnknownRegularExpressionGroup', '/(?<user>\\w+)@(?<host>[\\w.]+)(?<tld>\\.com)?/ has no group "hots"; its groups are 0, 1 "user", 2 "host", 3 "tld".'],
+            [34, 'Trace', '$new: EugeneErg\\RegularExpression\\RegularExpression<\'/(a)(b)?/\'>'],
+            [37, 'Trace', '$all: list<EugeneErg\\RegularExpression\\MatchResult<\'/(a)(b)?/\'>>'],
+            [40, 'Trace', '$b: null|string'],
+            [46, 'Trace', '$i: EugeneErg\\RegularExpression\\RegularExpression<\'/(x)/i\'>'],
+            [48, 'Trace', '$match: EugeneErg\\RegularExpression\\MatchResult<\'/(?<user>\\\\w+)@(?<host>[\\\\w.]+)(?<tld>\\\\.com)?/\'>'],
+            [51, 'Trace', '$domain: null|string'],
+            [51, 'UnknownRegularExpressionGroup', '/(?<user>\\w+)@(?<host>[\\w.]+)(?<tld>\\.com)?/ has no group "hots"; its groups are 0, 1 "user", 2 "host", 3 "tld".'],
+            [57, 'Trace', '$replaced: string'],
+            [59, 'Trace', '$typed: EugeneErg\\RegularExpression\\MatchResult<\'/(?<user>\\\\w+)@(?<host>[\\\\w.]+)(?<tld>\\\\.com)?/\'>'],
         ], self::issues('types.php'));
     }
 }

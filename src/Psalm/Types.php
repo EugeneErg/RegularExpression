@@ -16,10 +16,13 @@ use Psalm\Plugin\EventHandler\AfterClassLikeVisitInterface;
 use Psalm\Plugin\EventHandler\Event\AfterClassLikeVisitEvent;
 use Psalm\Plugin\EventHandler\Event\MethodReturnTypeProviderEvent;
 use Psalm\Plugin\EventHandler\MethodReturnTypeProviderInterface;
+use Psalm\Storage\ClassLikeStorage;
 use Psalm\Type;
+use Psalm\Type\Atomic\TCallable;
 use Psalm\Type\Atomic\TGenericObject;
 use Psalm\Type\Atomic\TLiteralString;
 use Psalm\Type\Atomic\TNamedObject;
+use Psalm\Type\Atomic\TTemplateParam;
 use Psalm\Type\Union;
 
 use function count;
@@ -50,6 +53,10 @@ final class Types implements AfterClassLikeVisitInterface, MethodReturnTypeProvi
         $storage->template_types = [self::TEMPLATE => [$storage->name => Type::getString()]];
         $storage->template_covariants = [0 => true];
         $storage->template_defaults = [self::TEMPLATE => Type::getString()];
+
+        if ($storage->name === RegularExpression::class) {
+            self::replacement($storage);
+        }
     }
 
     public static function getClassLikeNames(): array
@@ -82,6 +89,40 @@ final class Types implements AfterClassLikeVisitInterface, MethodReturnTypeProvi
         $regex = LibraryPatterns::of($expr, $values);
 
         return $regex instanceof RegularExpression ? new Union([self::of(RegularExpression::class, (string) $regex)]) : null;
+    }
+
+    /**
+     * replace(…, callable(MatchResult<TPattern>): string|string): the callback of a known pattern
+     * gets a match that knows its groups, and a closure with an untyped parameter is given that type.
+     */
+    private static function replacement(ClassLikeStorage $storage): void
+    {
+        $parameter = $storage->methods['replace']->params[1] ?? null;
+
+        if ($parameter?->type === null) {
+            return;
+        }
+
+        $match = new Union([new TGenericObject(MatchResult::class, [
+            new Union([new TTemplateParam(self::TEMPLATE, Type::getString(), RegularExpression::class)]),
+        ])]);
+        $atomics = [];
+
+        foreach ($parameter->type->getAtomicTypes() as $atomic) {
+            if ($atomic instanceof TCallable && $atomic->params !== null) {
+                $params = [];
+
+                foreach ($atomic->params as $param) {
+                    $params[] = $param->type !== null && $param->type->hasNamedObjectType() ? $param->setType($match) : $param;
+                }
+
+                $atomic = $atomic->replace($params, $atomic->return_type);
+            }
+
+            $atomics[] = $atomic;
+        }
+
+        $parameter->type = new Union($atomics);
     }
 
     private static function made(MethodReturnTypeProviderEvent $event): Union|null
