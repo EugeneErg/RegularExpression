@@ -340,7 +340,7 @@ The issues are `InvalidRegularExpression`, `RegularExpressionReDoS`, `RegularExp
 The groups are typed as in PHPStan: for Psalm, `RegularExpression` and `MatchResult` take the pattern as a
 template, `RegularExpression<'/(?<user>\w+)@/'>`, which `match()` and `matchAll()` carry on, so `group('user')`
 is `string` and an optional group `string|null`. `RegularExpression` alone still means any pattern. The callback
-of `replace()` is not typed this way in Psalm.
+of `replace()` gets the same `MatchResult<…>`, whether its parameter is untyped or typed `MatchResult`.
 
 ## Rector
 
