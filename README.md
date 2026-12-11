@@ -163,6 +163,42 @@ $re->syntaxTree();    // Syntax\Nodes\Pattern, read once
 $re->normalize();     // the pattern written back from the tree: /(?<year>\d{4})-(\d\d)?/
 ```
 
+## A pattern as a parser
+
+PCRE tells whether a recursive pattern matches, but keeps nothing of what its recursions matched. `toGrammar()`
+turns the pattern into a grammar of [eugene-erg/peg-parser](https://github.com/EugeneErg/peg-parser), whose
+named groups are the nodes of a tree:
+
+```php
+use EugeneErg\PegParser\Parser;
+
+$arithmetic = RegularExpression::fromPattern('/
+    (?(DEFINE)
+        (?<sum>     (?&product) (?: \s*[-+]\s* (?&product) )* )
+        (?<product> (?&value)   (?: \s*[*\/]\s* (?&value) )* )
+        (?<value>   \d+ | \( \s* (?&sum) \s* \) )
+    )
+    \s* (?&sum) \s*
+/x');
+
+$tree = (new Parser($arithmetic->toGrammar()))->parse('1 + 2 * (3 - 4)');
+// pattern > sum > [product > value "1", product "2 * (3 - 4)" > [value "2", value "(3 - 4)" > sum > …]]
+
+(new Parser($arithmetic->toGrammar()))->parse('1 + (2');
+// ParseException: Unexpected end of input at line 1, column 7, expected /\s*[*/]\s*/, /\s*[\-+]\s*/ or /\s*\)/.
+```
+
+`(?&name)`, `(?1)` and `(?R)` become references to rules; a group named `x` is a rule that makes a node `x`, a
+numbered one that is called is a rule `(?1)` that makes none. The parts between the calls stay patterns, which PCRE
+matches with its backtracking. The grammar reads the whole subject.
+
+Where calls meet a choice or a repeat, the grammar does not backtrack, as no PEG does: a branch that matches is
+taken for good, and a repeat repeats as often as it can. `(?&a)|(?&a)y` never matches `xy` as a grammar.
+`grammarMismatches()` reads strings the pattern matches, and near misses, with both, and returns those they read
+differently; put the longer branch first when it finds some. What a grammar cannot say is a
+`Grammar\ConversionException`: a backreference, a condition other than `DEFINE`, a lazy repeat or a lookbehind
+around calls, and modifiers that change between them.
+
 ## ReDoS
 
 `findReDoS()` finds the repeats that make PCRE backtrack without end, and proves each one with an input:

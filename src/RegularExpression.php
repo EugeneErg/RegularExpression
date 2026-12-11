@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace EugeneErg\RegularExpression;
 
 use EugeneErg\PegParser\Exceptions\ParseException;
+use EugeneErg\PegParser\Grammar;
 use EugeneErg\PegParser\Parser;
 use EugeneErg\RegularExpression\Analysis\Finding;
 use EugeneErg\RegularExpression\Analysis\Linter;
@@ -13,6 +14,9 @@ use EugeneErg\RegularExpression\Analysis\Optimizer;
 use EugeneErg\RegularExpression\Analysis\ReDoSDetector;
 use EugeneErg\RegularExpression\Analysis\Vulnerability;
 use EugeneErg\RegularExpression\Generation\StringGenerator;
+use EugeneErg\RegularExpression\Grammar\ConversionException;
+use EugeneErg\RegularExpression\Grammar\GrammarBuilder;
+use EugeneErg\RegularExpression\Grammar\GrammarCheck;
 use EugeneErg\RegularExpression\Syntax\Explainer;
 use EugeneErg\RegularExpression\Syntax\Nodes\Pattern;
 use EugeneErg\RegularExpression\Syntax\PcreGrammar;
@@ -439,6 +443,43 @@ final class RegularExpression implements JsonSerializable, Stringable
     public function minimumPcreVersion(): string
     {
         return array_values($this->pcreRequirements())[0] ?? '10.30';
+    }
+
+    /**
+     * The pattern as a parser: a parsing expression grammar whose named groups are the nodes of the
+     * tree, which PCRE cannot give, since it keeps nothing of what a recursion matched.
+     *
+     *     $regex = RegularExpression::fromPattern('/(?(DEFINE)(?<sum>(?&value)(?:\+(?&value))*)(?<value>\d+|\((?&sum)\)))(?&sum)/');
+     *     (new Parser($regex->toGrammar()))->parse('1+(2+3)');   // pattern > sum > value, value > sum > …
+     *
+     * (?&name), (?1) and (?R) become references to rules, and the parts between them stay patterns
+     * that PCRE matches with its backtracking. The grammar reads the whole subject, from its start.
+     * Where calls meet a choice or a repeat it does not backtrack, as a PEG never does: a branch
+     * that matches is taken for good, a repeat repeats as often as it can. grammarMismatches()
+     * finds where this parts it from the pattern.
+     *
+     * @throws ConversionException for what a grammar cannot say: a backreference, a condition other
+     *                             than DEFINE, a lazy repeat or a lookbehind around calls
+     * @throws RegularExpressionException
+     */
+    public function toGrammar(): Grammar
+    {
+        return (new GrammarBuilder())->build($this);
+    }
+
+    /**
+     * Subjects the grammar of toGrammar() and the pattern, matched whole, read differently: from
+     * strings the pattern matches and near misses, shortest first. [] when none was found, which is
+     * a good sign but not a proof.
+     *
+     * @return list<string>
+     *
+     * @throws ConversionException
+     * @throws RegularExpressionException
+     */
+    public function grammarMismatches(int $samples = 200, int $seed = 1): array
+    {
+        return GrammarCheck::mismatches($this, $this->toGrammar(), $samples, $seed);
     }
 
     /**
