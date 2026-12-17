@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace EugeneErg\RegularExpression\Generation;
+namespace EugeneErg\RegularExpression\Syntax;
 
 use EugeneErg\RegularExpression\Syntax\Nodes\Alternation;
 use EugeneErg\RegularExpression\Syntax\Nodes\Backreference;

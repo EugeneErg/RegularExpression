@@ -6,6 +6,7 @@ namespace EugeneErg\RegularExpression\Generation;
 
 use EugeneErg\RegularExpression\RegularExpression;
 use EugeneErg\RegularExpression\RegularExpressionException;
+use EugeneErg\RegularExpression\Syntax\Lengths;
 use EugeneErg\RegularExpression\Syntax\Nodes\Alternation;
 use EugeneErg\RegularExpression\Syntax\Nodes\Assertion;
 use EugeneErg\RegularExpression\Syntax\Nodes\Backreference;
