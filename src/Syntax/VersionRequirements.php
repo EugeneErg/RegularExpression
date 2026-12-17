@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace EugeneErg\RegularExpression\Syntax;
 
-use EugeneErg\RegularExpression\Generation\Lengths;
 use EugeneErg\RegularExpression\RegularExpression;
 use EugeneErg\RegularExpression\RegularExpressionException;
 use EugeneErg\RegularExpression\Syntax\Nodes\Alternation;
