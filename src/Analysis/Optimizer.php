@@ -7,6 +7,7 @@ namespace EugeneErg\RegularExpression\Analysis;
 use EugeneErg\RegularExpression\Generation\StringGenerator;
 use EugeneErg\RegularExpression\RegularExpression;
 use EugeneErg\RegularExpression\RegularExpressionException;
+use EugeneErg\RegularExpression\Syntax\Context;
 use EugeneErg\RegularExpression\Syntax\Nodes\Alternation;
 use EugeneErg\RegularExpression\Syntax\Nodes\CharacterClass;
 use EugeneErg\RegularExpression\Syntax\Nodes\CharacterType;
@@ -21,6 +22,8 @@ use EugeneErg\RegularExpression\Syntax\Nodes\Sequence;
 use EugeneErg\RegularExpression\Syntax\Nodes\Subroutine;
 use EugeneErg\RegularExpression\Syntax\Nodes\SyntaxNode;
 use EugeneErg\RegularExpression\Syntax\Nodes\UnicodeProperty;
+use EugeneErg\RegularExpression\Syntax\Transformer;
+use EugeneErg\RegularExpression\Syntax\Walker;
 use EugeneErg\RegularExpression\Text\Utf8;
 use Random\Engine\Mt19937;
 use Random\Randomizer;
@@ -263,12 +266,10 @@ final class Optimizer
         $this->kinds = $kinds;
         $this->changes = [];
         $this->utf = $regex->isUtf();
-        $this->caseless = str_contains($regex->modifiers, 'i');
-        $this->ungreedy = str_contains($regex->modifiers, 'U');
-        $this->calls = Linter::has($tree->body, static fn (SyntaxNode|ClassItem $node): bool => $node instanceof Subroutine
+        $this->calls = Walker::any($tree->body, static fn (SyntaxNode|ClassItem $node): bool => $node instanceof Subroutine
             || ($node instanceof Conditional && $node->condition === 'DEFINE'));
 
-        $body = $this->alternation($tree->body, true, false);
+        $body = Transformer::transform($tree, $this->replace(...), $regex->modifiers)->body;
         $options = implode('', array_map(strval(...), $tree->options));
         $modifiers = $regex->modifiers;
 
@@ -304,13 +305,33 @@ final class Optimizer
         return in_array($kind, $this->kinds, true);
     }
 
-    private function alternation(Alternation $alternation, bool $atEnd, bool $inGroup): Alternation
+    /**
+     * The node rebuilt by Transformer, the nodes inside it rewritten already.
+     */
+    private function replace(SyntaxNode $node, Context $context): SyntaxNode|null
+    {
+        $this->caseless = $context->has('i');
+        $this->ungreedy = $context->has('U');
+        $parent = $context->parent();
+
+        return match (true) {
+            $node instanceof Alternation => $this->alternation(
+                $node,
+                $parent instanceof Group && in_array($parent->kind, [Group::CAPTURING, Group::NON_CAPTURING, Group::ATOMIC], true),
+            ),
+            $node instanceof Sequence => $this->sequence($node),
+            $node instanceof Quantified => $this->quantified($node, $context->atEnd()),
+            $node instanceof CharacterClass => $this->characterClassNode($node),
+            default => $node,
+        };
+    }
+
+    private function alternation(Alternation $alternation, bool $inGroup): Alternation
     {
         $branches = [];
         $seen = [];
 
         foreach ($alternation->branches as $branch) {
-            $branch = $this->sequence($branch, $atEnd);
             $text = (string) $branch;
 
             if ($this->on(self::BRANCHES) && isset($seen[$text]) && !Linter::captures($branch)) {
@@ -335,25 +356,11 @@ final class Optimizer
         return new Alternation(...$branches);
     }
 
-    private function sequence(Sequence $sequence, bool $atEnd): Sequence
+    private function sequence(Sequence $sequence): Sequence
     {
         $items = [];
-        $last = count($sequence->items) - 1;
 
-        foreach ($sequence->items as $index => $item) {
-            if ($item instanceof OptionSetting) {
-                $this->switch($item->on, $item->off, $item->reset);
-                $items[] = $item;
-
-                continue;
-            }
-
-            $new = $this->node($item, $atEnd && $index === $last);
-
-            if ($new === null) {
-                continue;
-            }
-
+        foreach ($sequence->items as $new) {
             // (?:ab) in a sequence: ab
             if ($this->on(self::GROUPS) && self::plain($new) && count($new->body->branches) === 1) {
                 $inner = $new->body->branches[0]->items;
@@ -415,35 +422,9 @@ final class Optimizer
         return new Sequence(...$result);
     }
 
-    private function node(SyntaxNode $node, bool $atEnd): SyntaxNode|null
-    {
-        return match (true) {
-            $node instanceof Group => $this->group($node, $atEnd),
-            $node instanceof Quantified => $this->quantified($node, $atEnd),
-            $node instanceof Conditional => new Conditional(
-                $node->condition instanceof Group ? $this->group($node->condition, false) : $node->condition,
-                $this->alternation($node->body, false, false),
-                $node->callout,
-            ),
-            $node instanceof CharacterClass => $this->characterClassNode($node),
-            default => $node,
-        };
-    }
-
-    private function group(Group $group, bool $atEnd): Group
-    {
-        $modes = [$this->caseless, $this->ungreedy];
-        $this->switch($group->on, $group->off, $group->reset);
-        $plain = in_array($group->kind, [Group::CAPTURING, Group::NON_CAPTURING], true);
-        $body = $this->alternation($group->body, $atEnd && $plain, in_array($group->kind, [Group::CAPTURING, Group::NON_CAPTURING, Group::ATOMIC], true));
-        [$this->caseless, $this->ungreedy] = $modes;
-
-        return new Group($group->kind, $body, $group->number, $group->name, $group->on, $group->off, $group->reset, $group->groups);
-    }
-
     private function quantified(Quantified $quantified, bool $atEnd): SyntaxNode|null
     {
-        $node = $this->node($quantified->node, false) ?? $quantified->node;
+        $node = $quantified->node;
 
         // (?:a)+: a+
         if ($this->on(self::GROUPS) && self::plain($node) && count($node->body->branches) === 1
@@ -524,15 +505,5 @@ final class Optimizer
         }
 
         return $class;
-    }
-
-    private function switch(string $on, string $off, bool $reset): void
-    {
-        if ($reset) {
-            $this->caseless = $this->ungreedy = false;
-        }
-
-        $this->caseless = ($this->caseless || str_contains($on, 'i')) && !str_contains($off, 'i');
-        $this->ungreedy = ($this->ungreedy || str_contains($on, 'U')) && !str_contains($off, 'U');
     }
 }

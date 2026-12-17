@@ -163,6 +163,24 @@ $re->syntaxTree();    // Syntax\Nodes\Pattern, read once
 $re->normalize();     // the pattern written back from the tree: /(?<year>\d{4})-(\d\d)?/
 ```
 
+To read or rewrite the tree, `Syntax\Walker` visits its nodes and `Syntax\Transformer` rebuilds it, each node
+with its `Syntax\Context`: the nodes around it and its neighbours, the options in effect (`(?i)` and `(?i:…)`
+counted, as PCRE2 does), whether it is inside a lookaround or a repeat, and whether it ends the match.
+
+```php
+use EugeneErg\RegularExpression\Syntax\{Context, Transformer, Walker};
+
+Walker::walk($re->syntaxTree(), function (SyntaxNode $node, Context $context): void {
+    if ($node instanceof Literal && $context->has('i')) { /* … */ }
+}, $re->modifiers);
+
+// leaves first: the callable gets each node with the nodes inside it rebuilt; null leaves an item out
+$tree = Transformer::transform($re->syntaxTree(), fn (SyntaxNode $node, Context $context): ?SyntaxNode =>
+    $node instanceof CharacterClass && (string) $node === '[0-9]' ? new CharacterType('d') : $node);
+```
+
+The linter and the optimizer are built on them.
+
 A recursive pattern, with `(?(DEFINE)…)`, `(?&name)` or `(?R)`, can be made a parser that gives the tree of a
 subject, which PCRE cannot: [eugene-erg/regex-grammar](https://github.com/EugeneErg/regex-grammar).
 
