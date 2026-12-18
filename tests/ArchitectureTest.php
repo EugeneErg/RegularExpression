@@ -44,6 +44,7 @@ final class ArchitectureTest extends TestCase
     private const LAYERS = [
         'Text' => 0,
         'RegularExpressionException' => 0,
+        'InvalidPatternException' => 0,
         'Syntax' => 1,
         'RegularExpression' => 2,
         'RegularExpressions' => 2,

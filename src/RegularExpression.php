@@ -171,7 +171,7 @@ final class RegularExpression implements JsonSerializable, Stringable
              */
             static function (int $level, string $message, string $file, int $line): bool {
                 if ($level === E_WARNING && str_contains($message, 'preg_match')) {
-                    throw new RegularExpressionException($message, null, $file, $line);
+                    throw new InvalidPatternException($message, null, $file, $line);
                 }
 
                 return false;

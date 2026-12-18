@@ -55,7 +55,7 @@ a positive lookbehind may also write its text over the end of what came before i
 `([ab])...(?<=\1)z` is met at once. A branch with an end anchor that more text must follow (`(\s|$)` before
 `\w+`) is not taken. `(*ACCEPT)` ends the subroutine call or the match it is in. Every string is matched
 against the whole pattern before it is returned. A pattern no string matches as a whole (`a^b`, `(?<=a)b`,
-endless recursion) throws `RegularExpressionException` after `attempts` tries, and one longer than
+endless recursion) throws `Generation\NoStringFoundException` after `attempts` tries, and one longer than
 `maxLength` at once. On the PCRE2 test suite, a string is found for every one of the 1 378 patterns that some
 subject of the suite matches as a whole.
 
@@ -83,6 +83,18 @@ $faker->unique()->regex('/[a-z]{3}/');
 ```
 
 `$faker->seed()` makes the strings repeat. `fakerphp/faker` is not a dependency: install it yourself.
+
+### The simplest string, for people to read
+
+```php
+(new StringGenerator())->simplest(RegularExpression::fromPattern('/^[A-Z]{3}-\d{4}$/'));   // "AAA-0000", every time
+```
+
+The first branch, the fewest repeats, the plainest character of each class — a small letter, a capital, a
+digit, other printable ASCII — and the case as written. Where a lookaround or a backreference refuses that
+string, the search goes on with a fixed seed and any character. No randomness: a pattern gives the same string
+every time and in every 3.x release, held by a test over 671 real patterns. For examples in documentation
+and in messages. A pattern that cannot match throws `Generation\NoStringFoundException`.
 
 ### Length, several strings, strings that do not match
 
@@ -145,7 +157,8 @@ $date->filter(['2026-12', 'none']);                              // [0 => '2026-
   (`group()` gives null, `has()` false), not `''`. `capture()` gives a group's text with its offset in bytes.
 - Every `preg_*` error — the backtrack limit, broken UTF-8 — throws `RegularExpressionException`; it is never
   taken for "no match".
-- An invalid pattern or modifier throws when the object is created.
+- An invalid pattern or modifier throws `InvalidPatternException` (a `RegularExpressionException`) when the object
+  is created.
 - `RegularExpression::literal('a.b')` is a pattern that matches exactly that text; `quote()` gives the escaped text.
 - `RegularExpression::template('^{{user}}@{{domain}}$', ['user' => $input, 'domain' => 'example.com'])` puts values
   from users into a pattern as plain text — escaped for every mode, the `x` modifier and character classes

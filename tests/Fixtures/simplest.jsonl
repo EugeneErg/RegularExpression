@@ -1,0 +1,671 @@
+{"pattern":"|<!--.*?-->|s","simplest":"<!---->"}
+{"pattern":"|<style(?:\\s.*)?>(.*)</style>|isU","simplest":"<style></style>"}
+{"pattern":"/@charset \"[^\"]++\";/","simplest":"@charset \"a\";"}
+{"pattern":"/@media [^{]*+{([^{}]++|{[^{}]*+})*+}/","simplest":"@media {}"}
+{"pattern":"|/\\*.*?\\*/|","simplest":"/**/"}
+{"pattern":"/\\s\\s++/","simplest":"  "}
+{"pattern":"/\\s\\s+/","simplest":"  "}
+{"pattern":"/  \\#/ix","simplest":"#"}
+{"pattern":"/\\(\\d+\\)/","simplest":"(0)"}
+{"pattern":"/^[0-9]+\\-[0-9]+$/","simplest":"0-0"}
+{"pattern":"/\"([^\"]+)\"/","simplest":"\"a\""}
+{"pattern":"/^(.*)(\\/[\\w-]*)(\\??.*)$/","simplest":"/"}
+{"pattern":"#Cannot insert duplicate key row in object#i","simplest":"Cannot insert duplicate key row in object"}
+{"pattern":"/\\s+as\\s+/i","simplest":" as "}
+{"pattern":"/[^[:alnum:][:space:]_]/u","simplest":"!"}
+{"pattern":"/e([+-]?\\d+)$/i","simplest":"e0"}
+{"pattern":"/^(\\d{4})-(\\d{1,2})-(\\d{1,2})$/","simplest":"0000-0-0"}
+{"pattern":"/(?<=^|;)get([^;]+?)Attribute(;|$)/","simplest":"getaAttribute;"}
+{"pattern":"/(_)/u","simplest":"_"}
+{"pattern":"/^get(.+)Attribute$/","simplest":"getaAttribute"}
+{"pattern":"/eloquent.([a-zA-Z]+)\\: /","simplest":"eloquentaa: "}
+{"pattern":"#Integrity constraint violation: 1062#i","simplest":"Integrity constraint violation: 1062"}
+{"pattern":"/([\\\\]+)?\\'/","simplest":"'"}
+{"pattern":"/(\\[[^\\]]+\\])+$/","simplest":"[a]"}
+{"pattern":"/[^\\s,\"']+/","simplest":"a"}
+{"pattern":"//u","simplest":""}
+{"pattern":"/(And|Or)(?=[A-Z])/","none":true}
+{"pattern":"/and |or /i","simplest":"and "}
+{"pattern":"/^[a-zA-Z0-9_$]+$/","simplest":"a"}
+{"pattern":"/\\[([0-9]+)\\]$/","simplest":"[0]"}
+{"pattern":"/^(.+?)(\\(.*?\\))]$/","simplest":"a()]"}
+{"pattern":"/\\[(-?[0-9]+)\\]$/","simplest":"[0]"}
+{"pattern":"/\\[([^\\]]+)\\]/","simplest":"[a]"}
+{"pattern":"/^select\\b/i","simplest":"select"}
+{"pattern":"/CREATE TABLE sqlite_.+?\\);[\\r\\n]+/is","simplest":"CREATE TABLE sqlite_a);\n"}
+{"pattern":"/\r\n|\n|\r/","simplest":"\r\n"}
+{"pattern":"/^\\s*(--|INSERT\\s)/iu","simplest":"--"}
+{"pattern":"/\\s+AUTO_INCREMENT=[0-9]+/iu","simplest":" AUTO_INCREMENT=0"}
+{"pattern":"/(\\d+\\.\\d+\\.\\d+)/","simplest":"0.0.0"}
+{"pattern":"#(column(s)? .* (is|are) not unique|UNIQUE constraint failed: .*)#i","simplest":"column  is not unique"}
+{"pattern":"/\\?/","simplest":"?"}
+{"pattern":"/\\B@(@?\\w+(?:::\\w+)?)([ \\t]*)(\\( ( (?>[^()]+) | (?3) )* \\))?/x","simplest":"@a"}
+{"pattern":"/<\\s*x[-:]([\\w\\-:.]*)/mx","simplest":"<x-"}
+{"pattern":"/^\\|---LINE:([0-9]+)---\\|$/m","simplest":"|---LINE:0---|"}
+{"pattern":"/\\.(css|less|sass|scss|styl|stylus|pcss|postcss)(\\?[^\\.]*)?$/","simplest":".css"}
+{"pattern":"/\\/\\*\\*PATH\\s(.*)\\sENDPATH/","simplest":"/**PATH  ENDPATH"}
+{"pattern":"#['\"]#","simplest":"\""}
+{"pattern":"#({[^}]+})#","simplest":"{a}"}
+{"pattern":"/(.*)\\.(.*)$/","simplest":"."}
+{"pattern":"/^import .+;$/m","simplest":"import a;"}
+{"pattern":"/[^A-Za-z0-9_\\/\\\\]/","simplest":"!"}
+{"pattern":"/@.+$/","simplest":"@a"}
+{"pattern":"/\\r\\n|\\r|\\n/","simplest":"\r\n"}
+{"pattern":"/(\\[.*\\]):?([0-9]+)?/","simplest":"[]"}
+{"pattern":"/(\\[\\w+\\s\\w+\\s\\d+\\s[\\d:]+\\s\\d{4}\\]\\s)?:(\\d+)\\s(?:(?:\\w+$)|(?:\\[.*))/","simplest":":0 a"}
+{"pattern":"/\\d{4}_\\d{2}_\\d{2}_\\d{6}_create_personal_access_tokens_table.php/","simplest":"0000_00_00_000000_create_personal_access_tokens_tableaphp"}
+{"pattern":"/\\d{4}_(\\d{2})_(\\d{2})_(\\d{6})_/","simplest":"0000_00_00_000000_"}
+{"pattern":"/^\\s*[\\{\\[]\\s*([-?\\d|*,\\.*]*)\\s*[\\}\\]](.*)/s","simplest":"[]"}
+{"pattern":"/^\\s*[\\{\\[]\\s*[-?\\d|*,\\.*]*\\s*[\\}\\]]/","simplest":"[]"}
+{"pattern":"/^['\"](.*)['\"]$/","simplest":"\"\""}
+{"pattern":"~(?<!\\\\)((?:\\\\\\\\)*)/~","simplest":"/"}
+{"pattern":"#^(sqlite3?):///#","simplest":"sqlite:///"}
+{"pattern":"/(\\d+(\\.\\d+){2})/","simplest":"0.0.0"}
+{"pattern":"/(\")/","simplest":"\""}
+{"pattern":"/^[a-zA-Z0-9]+$/","simplest":"a"}
+{"pattern":"/\\A(['\"])(.*)\\1\\z/","simplest":"\"\""}
+{"pattern":"/^((?:https?|wss?|ftp):)([\\/\\\\]+)([^\\/\\\\?#]*)(\\\\?)/i","simplest":"http:/"}
+{"pattern":"/^[\\da-fA-F]{8}-[\\da-fA-F]{4}-[\\da-fA-F]{4}-[\\da-fA-F]{4}-[\\da-fA-F]{12}$/D","simplest":"aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"}
+{"pattern":"/[\\n\\r]+/","simplest":"\n"}
+{"pattern":"/(.*)\\s.*/","simplest":" "}
+{"pattern":"/[^0-9]/","simplest":"a"}
+{"pattern":"/(.)(?=[A-Z])/u","none":true}
+{"pattern":"/\\s+/u","simplest":" "}
+{"pattern":"~(\\s|\\x{3164}|\\x{1160})+~u","simplest":" "}
+{"pattern":"/(?=\\p{Lu})/u","none":true}
+{"pattern":"/^(.*)[A-Za-z0-9\\x{0080}-\\x{FFFF}]$/u","simplest":"a"}
+{"pattern":"/&([a-z])[a-z]+;/i","simplest":"&aa;"}
+{"pattern":"/facade-.*\\.php$/","simplest":"facade-.php"}
+{"pattern":"/(?<={).*?(?=})/","none":true}
+{"pattern":"/\\{([\\w\\:]+?)\\??\\}/","simplest":"{a}"}
+{"pattern":"/{(.*?)}/","simplest":"{}"}
+{"pattern":"#^(//|[^/?])+#","simplest":"//"}
+{"pattern":"/\\{.*?\\}/","simplest":"{}"}
+{"pattern":"/\\{.*?\\?\\}/","simplest":"{?}"}
+{"pattern":"/\\{(.*?)(\\?)?\\}/","simplest":"{}"}
+{"pattern":"/#.*/","simplest":"#"}
+{"pattern":"/\\?.*/","simplest":"?"}
+{"pattern":"~^(#|//|https?://|(mailto|tel|sms):)~","simplest":"#"}
+{"pattern":"/\\{(.*?)\\}/","simplest":"{}"}
+{"pattern":"/\\{(\\w+?)\\?\\}/","simplest":"{a?}"}
+{"pattern":"/[\\\\\\x00-\\x20\\x7F]/","simplest":"\\"}
+{"pattern":"/(\\p{Ll}+.*\\p{Lu})|(\\p{Lu}+.*\\p{Ll})/u","simplest":"aA"}
+{"pattern":"/\\pL/u","simplest":"a"}
+{"pattern":"/\\p{Z}|\\p{S}|\\p{P}/u","simplest":" "}
+{"pattern":"/\\pN/u","simplest":"0"}
+{"pattern":"/^validation\\.custom\\./","simplest":"validation.custom."}
+{"pattern":"/\\A[a-zA-Z]+\\z/u","simplest":"a"}
+{"pattern":"/\\A[\\pL\\pM]+\\z/u","simplest":"a"}
+{"pattern":"/\\A[a-zA-Z0-9_-]+\\z/u","simplest":"a"}
+{"pattern":"/\\A[\\pL\\pM\\pN_-]+\\z/u","simplest":"a"}
+{"pattern":"/\\A[a-zA-Z0-9]+\\z/u","simplest":"a"}
+{"pattern":"/\\A[\\pL\\pM\\pN]+\\z/u","simplest":"a"}
+{"pattern":"/^[+-]?\\d*+\\.?+(\\d*+)$/","simplest":""}
+{"pattern":"/^\\s*[+-]?\\d+\\s*\\z/","simplest":"0"}
+{"pattern":"/[^\\x00-\\x7F]/u","simplest":"á"}
+{"pattern":"/[\\r\\n]/","simplest":"\n"}
+{"pattern":"/\\[(.*)\\]/","simplest":"[]"}
+{"pattern":"/^#(?:(?:[0-9a-f]{3}){1,2}|(?:[0-9a-f]{4}){1,2})$/i","simplest":"#aaa"}
+{"pattern":"/\\G([A-Za-z0-9+\\/=]+)@@([0-9a-f]{64})@@/","simplest":"a@@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@@"}
+{"pattern":"/[\r\n]{2,}/","simplest":"\n\n"}
+{"pattern":"/<img.+?src=['\"]cid:([^'\"]+)['\"].*?>/is","simplest":"<imgasrc=\"cid:a\">"}
+{"pattern":"/^(contactListName=)*(?<ContactListName>[^;]+)(;\\s?topicName=(?<TopicName>.+))?$/ix","simplest":"a"}
+{"pattern":"/\\[(\\d+)\\]/","simplest":"[0]"}
+{"pattern":"/\\s+/","simplest":" "}
+{"pattern":"/^(\\*|\\d+(?:-\\d+)?)(?:\\/(\\d+))?$/","simplest":"*"}
+{"pattern":"#(php artisan [\\w\\-:]+) (.+)#","simplest":"php artisan a a"}
+{"pattern":"/^(-.$|--.*)/i","simplest":"-a"}
+{"pattern":"/(?P<imports>(?:^use [^;{]+;$\\n?)+)/m","simplest":"use a;"}
+{"pattern":"/\\{\\s*(.*?)\\s*\\}/","simplest":"{}"}
+{"pattern":"/[^\\s]+/","simplest":"a"}
+{"pattern":"/^-{2,}(.*)/","simplest":"--"}
+{"pattern":"/(.+)\\=\\*(.+)/","simplest":"a=*a"}
+{"pattern":"/,\\s?/","simplest":","}
+{"pattern":"/(.+)\\=(.+)/","simplest":"a=a"}
+{"pattern":"/\\s*\\|\\s*/","simplest":"|"}
+{"pattern":"/\\s+:\\s+/","simplest":" : "}
+{"pattern":"/\\<[\\w=#\\/\\;,:.&,%?]+\\>|\\e\\[\\d+m/","simplest":"<a>"}
+{"pattern":"/<\\/\\s*x[-\\:][\\w\\-\\:\\.]*\\s*>/","simplest":"</x->"}
+{"pattern":"/<\\/\\s*x[\\-\\:]slot[^>]*>/","simplest":"</x-slot>"}
+{"pattern":"/@(class)(\\( ( (?>[^()]+) | (?2) )* \\))/x","simplest":"@class()"}
+{"pattern":"/@(style)(\\( ( (?>[^()]+) | (?2) )* \\))/x","simplest":"@style()"}
+{"pattern":"/\\( *(.+) +as +(.+)\\)$/is","simplest":"(a as a)"}
+{"pattern":"/\\( *(.+) +as +(.*)\\)$/is","simplest":"(a as )"}
+{"pattern":"/\\(\\s*(-?\\d+)\\s*\\)$/","simplest":"(0)"}
+{"pattern":"/[\\(\\)]/","simplest":"("}
+{"pattern":"/[()]/","simplest":"("}
+{"pattern":"/(?<!@)@verbatim(\\s*)(.*?)@endverbatim/s","simplest":"@verbatim@endverbatim"}
+{"pattern":"/(?<!@)@php(.*?)@endphp/s","simplest":"@php@endphp"}
+{"pattern":"/\\B@(@?\\w+(?:::\\w+)?)([ \\t]*)(\\( ( [\\S\\s]*? ) \\))?/x","simplest":"@a"}
+{"pattern":"/^\\w+(?:::\\w+)?$/x","simplest":"a"}
+{"pattern":"/^[\\w\\-:.]+$/","simplest":"a"}
+{"pattern":"/^[a-zA-Z_]\\w*$/","simplest":"a"}
+{"pattern":"/<!--([\\s\\S]*?)-->/","simplest":"<!---->"}
+{"pattern":"/\\s$/","simplest":" "}
+{"pattern":"/\u001b\\]8;[^\u001b]*\u001b\\\\/","simplest":"\u001b]8;\u001b\\"}
+{"pattern":"/\u001b[^m]*m/","simplest":"\u001bm"}
+{"pattern":"/<(info|comment|question|error)>(.*?)<\\/\\1>/","simplest":"<info></info>"}
+{"pattern":"/<(?:(?:[fb]g|options)=[a-z0-9#,;-]+)+>(.*?)<\\/>/i","simplest":"<bg=a></>"}
+{"pattern":"/\\p{Cf}/u","simplest":"­"}
+{"pattern":"/^\\e\\[[0-9;]*m$/","simplest":"\u001b[m"}
+{"pattern":"/.$/","simplest":"a"}
+{"pattern":"/`([^`]+)`/","simplest":"`a`"}
+{"pattern":"/\\e\\]8;;(.+?)\\e\\\\(.*?)\\e\\]8;;\\e\\\\/","simplest":"\u001b]8;;a\u001b\\\u001b]8;;\u001b\\"}
+{"pattern":"/rgb:([0-9a-f]+)\\/([0-9a-f]+)\\/([0-9a-f]+)/i","simplest":"rgb:a/a/a"}
+{"pattern":"/\u001b\\[[0-9;?]*[A-Za-z]/","simplest":"\u001b[a"}
+{"pattern":"/\\[(\\d+)m/","simplest":"[0m"}
+{"pattern":"/((?:\\p{L}\\p{M}*|\\p{N})+)/u","simplest":"a"}
+{"pattern":"/\\e\\[(?:1)?G\\e\\[2K/","simplest":"\u001b[G\u001b[2K"}
+{"pattern":"/(?:\\r?\\n)*$/","simplest":""}
+{"pattern":"~(?<=\\w)([A-Z])~u","none":true}
+{"pattern":"/[\\x80-\\xff]/","hex":"80"}
+{"pattern":"{^\\* (.+?)\\s+([a-f0-9]{40})(?:\\s|$)}m","simplest":"* a aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa "}
+{"pattern":"/[\\x80-\\xFF]+/","hex":"80"}
+{"pattern":"/^\\s*(?<val>\\d+)(?:\\.\\d+)?\\s*(?<unit>[gmk]?)\\s*$/i","simplest":"0"}
+{"pattern":"#[^\\w.-]#","simplest":"!"}
+{"pattern":"/^(.+):([0-9]+)$/","simplest":"a:0"}
+{"pattern":"{@anonymous\\x00.*?\\$[0-9a-f]++(?=::|$)}s","simplest":"@anonymous\u0000$a"}
+{"pattern":"/(?<!\\\\)\\\\[rn]/","simplest":"\\n"}
+{"pattern":"/(.*)(Debug|Info|Notice|Warning|Error|Critical|Alert|Emergency)(.*)/","simplest":"Debug"}
+{"pattern":"{\\bFirePHP/\\d+\\.\\d+\\b}","simplest":"FirePHP/0.0"}
+{"pattern":"/<(\\/?)([a-zA-Z][a-zA-Z0-9]*)\\b[^>]*>/","simplest":"<a>"}
+{"pattern":"{[\\r\\n].*}","simplest":"\n"}
+{"pattern":"{^(fopen|mkdir|fwrite)\\(.*?\\): }","simplest":"fopen(): "}
+{"pattern":"#^[a-zA-Z][a-zA-Z0-9+.-]+:$#","simplest":"aa:"}
+{"pattern":"{^(?:[^*?\\[]|\\[[*?\\[]\\])*}","simplest":""}
+{"pattern":"{^[Yy](([/_.-]?m)([/_.-]?d([/_.-]?H)?)?)?$}","simplest":"y"}
+{"pattern":"{[^a-zA-Z]+}","simplest":"0"}
+{"pattern":"{[\\r\\n]+}","simplest":"\n"}
+{"pattern":"/$\\R?^/m","simplest":""}
+{"pattern":"/\\[\\[(.*?)\\]\\]\\{([^}]*)\\}/s","simplest":"[[]]{}"}
+{"pattern":"/macro\\s*:(.*?)(?:;|$)/","simplest":"macro:;"}
+{"pattern":"@^[0-9a-z\\-]+$@","simplest":"a"}
+{"pattern":"@^-|-$@","simplest":"-"}
+{"pattern":"/\\D/","simplest":"a"}
+{"pattern":"/^\\d{10}$/","simplest":"0000000000"}
+{"pattern":"/[\\W_]/","simplest":"!"}
+{"pattern":"/^(\\s|[b-df-hj-np-tv-zB-DF-HJ-NP-TV-Z])*$/","simplest":""}
+{"pattern":"/^(([0-9a-fA-F]{2}-){5}|([0-9a-fA-F]{2}:){5})[0-9a-fA-F]{2}$/","simplest":"aa-aa-aa-aa-aa-aa"}
+{"pattern":"/^-?\\d+$/","simplest":"0"}
+{"pattern":"/^[0-9]+\\.[0-9]+\\.[0-9]+([+-][^+-][0-9A-Za-z-.]*)?$/","simplest":"0.0.0"}
+{"pattern":"/^[gGhHisuvaA\\W]+$/","simplest":"a"}
+{"pattern":"/^[a-zA-Z_\\x7f-\\xff][a-zA-Z0-9_\\x7f-\\xff]*$/","simplest":"a"}
+{"pattern":"/^[aeiouAEIOU]+$/","simplest":"a"}
+{"pattern":"/^[djSFmMnYy\\W]+$/","simplest":"d"}
+{"pattern":"/[ .-]/","simplest":"-"}
+{"pattern":"/^\\d{11}$/","simplest":"00000000000"}
+{"pattern":"/^[A-Z0-9]{9}$/","simplest":"AAAAAAAAA"}
+{"pattern":"/^(\\d{2})(\\d{2})(\\d{2})([+\\-A-FU-Y])(\\d{3})([0-9A-FHJ-NPR-Y])$/","simplest":"000000A000A"}
+{"pattern":"/[A-Z0-9]{15,34}/","simplest":"AAAAAAAAAAAAAAA"}
+{"pattern":"/[A-Z]/","simplest":"A"}
+{"pattern":"/^(\\d{8})([A-Z])$/","simplest":"00000000A"}
+{"pattern":"/^([KLMXYZ])(\\d{7})([A-Z])$/","simplest":"K0000000A"}
+{"pattern":"/^([A-HJNP-SUVW])(\\d{7})([0-9A-Z])$/","simplest":"A0000000A"}
+{"pattern":"/^(\\d+\\.\\d)0*$/","simplest":"0.0"}
+{"pattern":"{\\D}","simplest":"a"}
+{"pattern":"#^[A-Za-z0-9+/\\n\\r]+={0,2}$#","simplest":"a"}
+{"pattern":"#\\s#","simplest":" "}
+{"pattern":"/{{(\\w+)}}/","simplest":"{{a}}"}
+{"pattern":"/[djSFmMnYy]/","simplest":"d"}
+{"pattern":"/\\A[A-Fa-f0-9]+\\z/","simplest":"a"}
+{"pattern":"/\\A\\d+\\z/","simplest":"0"}
+{"pattern":"/e.*\\z/is","simplest":"e"}
+{"pattern":"/\\s{2,}/","simplest":"  "}
+{"pattern":"/^https?:\\/\\/(?:www\\.)?(?:onlinekasyno-polis\\.pl|zonaminecraft\\.net|slotozilla\\.com)(\\/.*)?/","simplest":"http://onlinekasyno-polis.pl"}
+{"pattern":"/(<!-- <open-collective-sponsors> -->)[\\s\\S]+(<!-- <\\/open-collective-sponsors> -->)/","simplest":"<!-- <open-collective-sponsors> -->a<!-- </open-collective-sponsors> -->"}
+{"pattern":"/^R(\\d*|INF)$/","simplest":"R"}
+{"pattern":"/\\d+/","simplest":"0"}
+{"pattern":"/^(-?\\d(\\d(?![\\/-])|[^\\d\\/-]([\\/-])?)*|P[T\\d].*|(?:\\h*\\d+(?:\\.\\d+)?\\h*[a-z]+)+)$/i","simplest":"0"}
+{"pattern":"/^\\0\\*\\0/","simplest":"\u0000*\u0000"}
+{"pattern":"/^P[\\dT]/","simplest":"PT"}
+{"pattern":"/^R\\d/","simplest":"R0"}
+{"pattern":"/[a-z\\d]/i","simplest":"a"}
+{"pattern":"/^[\\d.]/","simplest":"0"}
+{"pattern":"/^P\n                        (?:(?<year>[+-]?\\d*(?:\\.\\d+)?)Y)?\n                        (?:(?<month>[+-]?\\d*(?:\\.\\d+)?)M)?\n                        (?:(?<week>[+-]?\\d*(?:\\.\\d+)?)W)?\n                        (?:(?<day>[+-]?\\d*(?:\\.\\d+)?)D)?\n                        (?:T\n                            (?:(?<hour>[+-]?\\d*(?:\\.\\d+)?)H)?\n                            (?:(?<minute>[+-]?\\d*(?:\\.\\d+)?)M)?\n                            (?:(?<second>[+-]?\\d*(?:\\.\\d+)?)S)?\n                        )?\n                    $/x","simplest":"P"}
+{"pattern":"/^[\\d.-]+$/","simplest":"0"}
+{"pattern":"/s([,.])([uv])$/","simplest":"s,u"}
+{"pattern":"/^-?\\d+/","simplest":"0"}
+{"pattern":"/^P[T\\d]/","simplest":"PT"}
+{"pattern":"/^(?:\\h*-?\\d+(?:\\.\\d+)?\\h*[a-z]+)+$/i","simplest":"0a"}
+{"pattern":"/^(?<method>add|sub)(?<unit>[A-Z].*)$/","simplest":"addA"}
+{"pattern":"/(\\s|\\d)/","simplest":" "}
+{"pattern":"/^\\s*-?\\d/","simplest":"0"}
+{"pattern":"/^\\0.+\\0/","simplest":"\u0000a\u0000"}
+{"pattern":"/[_@][A-Za-z][a-z]{2,}/","simplest":"@aaa"}
+{"pattern":"/@deprecated/i","simplest":"@deprecated"}
+{"pattern":"/(\\[(В|в|У|у)\\])\\s+dddd/u","simplest":"[В] dddd"}
+{"pattern":"/\\[?(?:минулої|наступної)?\\s*\\]\\s+dddd/u","simplest":"] dddd"}
+{"pattern":"/^\\d.+$/","simplest":"0a"}
+{"pattern":"/hodiny?(?!\\w)/","simplest":"hodin"}
+{"pattern":"/minuty?(?!\\w)/","simplest":"minut"}
+{"pattern":"/sekundy?(?!\\w)/","simplest":"sekund"}
+{"pattern":"/^[wWhHgGis]$/","simplest":"g"}
+{"pattern":"/දින \\d+/u","simplest":"දින 0"}
+{"pattern":"/сехет$/u","simplest":"сехет"}
+{"pattern":"/ҫул/","simplest":"ҫул"}
+{"pattern":"/^(ein|eine|1)\\s+/u","simplest":"ein "}
+{"pattern":"/^(ein|1)( Monat| Mon.| Tag| Tg.)/u","simplest":"ein Monat"}
+{"pattern":"/^(ein|1)( Jahr| J.)/u","simplest":"ein Jahr"}
+{"pattern":"/^(een|één|1)\\s+/u","simplest":"een "}
+{"pattern":"/^(een|één|1)( jaar|j| uur|u)/u","simplest":"een jaar"}
+{"pattern":"/[{\\[\\]].+?[}\\[\\]]/","simplest":"[a["}
+{"pattern":"/^\\s*([+-]\\d+)(\\d{2})\\s*$/","simplest":"+000"}
+{"pattern":"/\"timezone_type\";i:(\\d)/","simplest":"\"timezone_type\";i:0"}
+{"pattern":"/(?<!\\\\)((?:\\\\{2})*)\\\\(\\w)/","simplest":"\\a"}
+{"pattern":"/\\\\.|./s","simplest":"\\a"}
+{"pattern":"/^[A-Z]+$/","simplest":"A"}
+{"pattern":"/^(next|previous|last)\\s+(\\d{1,2}(h|am|pm|:\\d{1,2}(:\\d{1,2})?))$/i","simplest":"next 0h"}
+{"pattern":"/^([+-]?\\d+)-(\\d{1,2})-(\\d{1,2})$/","simplest":"0-0-0"}
+{"pattern":"/^(?:Y+|x|X)$/","simplest":"Y"}
+{"pattern":"/^(?:DDD[Do]?|[Hh]mm(?:ss)?|S+|O[YMDHhms])$/","simplest":"DDD"}
+{"pattern":"/^(?:[DMHhkms]{1,2}|[MD]o)$/","simplest":"h"}
+{"pattern":"/^\\d{1,14}$/","simplest":"0"}
+{"pattern":"/(?<!\\\\)((?:\\\\{2})*)c/","simplest":"c"}
+{"pattern":"/(?<!\\\\)(?:\\\\{2})*(a|A)/","simplest":"a"}
+{"pattern":"/(?<!\\\\)(?:\\\\{2})*(h|g|H|G)/","simplest":"h"}
+{"pattern":"/(am|pm|AM|PM)/","simplest":"am"}
+{"pattern":"/^(.*)(?<!\\\\)((?:\\\\{2})*)(a|A)(.*)$/U","simplest":"a"}
+{"pattern":"/^(.*)(am|pm|AM|PM)(.*)$/U","simplest":"am"}
+{"pattern":"/[HhGgisvuB]/","simplest":"g"}
+{"pattern":"/(?<!\\\\)(\\\\{2})*(LTS|LT|[Ll]{1,4})/","simplest":"LTS"}
+{"pattern":"/MMMM|MM|DD|dddd/","simplest":"MMMM"}
+{"pattern":"/[aA]/","simplest":"a"}
+{"pattern":"/(?:\\\\[a-zA-Z]|[bfkqCEJKQRV]){2,}/","simplest":"\\a\\a"}
+{"pattern":"/[a-zA-Z]/","simplest":"a"}
+{"pattern":"/\\\\./su","simplest":"\\a"}
+{"pattern":"/^([a-z]{2,})(In|Of)([A-Z][a-z]+)$/","simplest":"aaInAa"}
+{"pattern":"/^([a-z]{2,})Of([A-Z][a-z]+)$/","simplest":"aaOfAa"}
+{"pattern":"/\\G(LTS|LT|l{1,4}|L{1,4})/","simplest":"LTS"}
+{"pattern":"/^[A-Za-z]$/","simplest":"a"}
+{"pattern":"/^(diff|floatDiff)In(Real|UTC|Utc)?(.+)$/","simplest":"diffIna"}
+{"pattern":"/^(Month|Quarter|Year|Decade|Century|Centurie|Millennium|Millennia)s?(No|With|Without|WithNo)Overflow$/","simplest":"MonthNoOverflow"}
+{"pattern":"`[^\\d.]+`","simplest":"a"}
+{"pattern":"/^\\d+$/","simplest":"0"}
+{"pattern":"/^(?:Jan|January|Feb|February|Mar|March|Apr|April|May|Jun|June|Jul|July|Aug|August|Sep|September|Oct|October|Nov|November|Dec|December)$/i","simplest":"Jan"}
+{"pattern":"/^\\d{3,}-\\d{1,2}$/","simplest":"000-0"}
+{"pattern":"/^(\\d{1,2})-(\\d{1,2})$/","simplest":"0-0"}
+{"pattern":"/(\\d)h$/i","simplest":"0h"}
+{"pattern":"/\\d:\\d{1,2}:\\d{1,2}$/","simplest":"0:0:0"}
+{"pattern":"/\\d:\\d{1,2}$/","simplest":"0:0"}
+{"pattern":"/\\d(?:h|am|pm)$/","simplest":"0h"}
+{"pattern":"/^(?:january|february|march|april|may|june|july|august|september|october|november|december)(?:\\s+\\d+)?$/i","simplest":"january"}
+{"pattern":"/^\\D+\\d/","simplest":"a0"}
+{"pattern":"/^(?:a_)?(.+)_(?:standalone|ago|from_now|before|after|short|min)$/","simplest":"a_standalone"}
+{"pattern":"/\\{(?:-?\\d+(?:\\.\\d+)?|-?Inf)(?:,(?:-?\\d+|-?Inf))?}|[\\[\\]](?:-?\\d+(?:\\.\\d+)?|-?Inf)(?:,(?:-?\\d+|-?Inf))?[\\[\\]]/","simplest":"{0}"}
+{"pattern":"/(?<![a-z])[a-z]+(?![a-z])/i","simplest":"a"}
+{"pattern":"/^\\s*(?<precision>\\d+)?\\s*(?<unit>\\w+)(?<other>\\W.*)?$/","simplest":"a"}
+{"pattern":"/[-_]([a-z]{2,}|\\d{2,})/","simplest":"-aa"}
+{"pattern":"/^([^_.-]+).*$/","simplest":"a"}
+{"pattern":"/[_.-]+/","simplest":"-"}
+{"pattern":"/^([^_]+).*$/","simplest":"a"}
+{"pattern":"/(\\/\\/ <methods[\\s\\S]*>)([\\s\\S]+)(<\\/methods>)/mU","simplest":"// <methods>a</methods>"}
+{"pattern":"/(millenni)um$/i","simplest":"millennium"}
+{"pattern":"/(centur)y$/i","simplest":"century"}
+{"pattern":"/^array\\s*\\(\\s*\\)$/","simplest":"array()"}
+{"pattern":"/^array\\s*\\(([\\s\\S]+)\\)$/","simplest":"array(a)"}
+{"pattern":"/^[A-Z]/","simplest":"A"}
+{"pattern":"/^\\\\(Date(?:Time(?:Immutable|Interface|Zone)?|Interval)|[a-z]*Exception|Closure)$/i","simplest":"\\DateTime"}
+{"pattern":"/^\\\\Carbon\\\\/","simplest":"\\Carbon\\"}
+{"pattern":"`^[ \\t]+(//|/*|#)[ \\t]*@deprecated(?:\\s(?<deprecation>[\\s\\S]*))?$`","simplest":" //@deprecated"}
+{"pattern":"/^\\s*(\\/\\/|#|\\*) {0,3}/m","simplest":"//"}
+{"pattern":"/^(?:[a-z]+:[^\\n]+\\n)+$/","simplest":"a:a\n"}
+{"pattern":"/^[a-z]{2,}(?<operator>In|Of)[A-Z][a-z]+$/","simplest":"aaInAa"}
+{"pattern":"/^\\s*\\*\\s*@SuppressWarnings\\(.*$/m","simplest":"*@SuppressWarnings("}
+{"pattern":"/^\\/\\*+\\n([\\s\\S]+)\\s*\\*\\//","simplest":"/*\na*/"}
+{"pattern":"/^\\s*\\*\\s?/m","simplest":"*"}
+{"pattern":"/^[\\s\\S]*%line1%([\\s\\S]*)%line2%[\\s\\S]*$/","simplest":"%line1%%line2%"}
+{"pattern":"/(%line1%[\\s\\S]*%line2%)/","simplest":"%line1%%line2%"}
+{"pattern":"`[\\\\/](Carbon\\w*)\\.php$`","simplest":"/Carbon.php"}
+{"pattern":"/(<autodoc[\\s\\S]*>)([\\s\\S]+)(<\\/autodoc>)/mU","simplest":"<autodoc>a</autodoc>"}
+{"pattern":"/(\\r\\n|\\r|\\n)/","simplest":"\r\n"}
+{"pattern":"/\\*\\s*@returns?\\s+(\\S+)/","simplest":"*@return a"}
+{"pattern":"/On branch ([^\\n]+)\\n/","simplest":"On branch a\n"}
+{"pattern":"#^(der|p12)$#iD","simplest":"der"}
+{"pattern":"/^=*(<[^>]+>|[^=]+)=*(.*)$/Ds","simplest":"<a>"}
+{"pattern":"#//++#","simplest":"//"}
+{"pattern":"/[^\\pL\\pM\\pN\\pP\\pS\\pZ\\n\\r\\t]/u","simplest":"\u000b"}
+{"pattern":"/\r?\n\r?\n/","simplest":"\n\n"}
+{"pattern":"/\r?\n/","simplest":"\n"}
+{"pattern":"/(?:^HTTP\\/|^[A-Z]+ \\S+ HTTP\\/)(\\d+(?:\\.\\d+)?)/i","simplest":"HTTP/0"}
+{"pattern":"/^[\\S]+\\s+([a-zA-Z]+:\\/\\/|\\/).*/","simplest":"a a://"}
+{"pattern":"/^HTTP\\/.* [0-9]{3}( .*|$)/D","simplest":"HTTP/ 000 "}
+{"pattern":"/[\\x00-\\x20\\x7F\\/\\?#@\\\\]/","simplest":"#"}
+{"pattern":"/^[a-zA-Z0-9'`#$%&*+.^_|~!-]+$/D","simplest":"a"}
+{"pattern":"/^[\\x20\\x09\\x21-\\x7E\\x80-\\xFF]*$/D","simplest":""}
+{"pattern":"%\\A([0-9A-Za-z+.-]+://\\[[^\\]\\x00-\\x20\\x7F/?#@]+\\])(.*)\\z%s","simplest":"a://[a]"}
+{"pattern":"%\\A(?::[0-9]*)?(?:[/?#].*)?\\z%s","simplest":""}
+{"pattern":"%[^:/@?&=#]+%usD","simplest":"a"}
+{"pattern":"/^[a-z][a-z0-9.+-]*$/D","simplest":"a"}
+{"pattern":"/^[+-]?\\d+$/D","simplest":"0"}
+{"pattern":"/^(.*)L$/","simplest":"L"}
+{"pattern":"/^(.*)W$/","simplest":"W"}
+{"pattern":"/^@\\w+$/","simplest":"@a"}
+{"pattern":"/\\s/","simplest":" "}
+{"pattern":"#\\s.*#","simplest":" "}
+{"pattern":"#[\\w\\\\]+#","simplest":"a"}
+{"pattern":"~( ?)%(\\w+)%~","simplest":"%a%"}
+{"pattern":"~\r\n?|\u2028|\u2029~","simplest":"\r"}
+{"pattern":"~\r\n?|\n|\u2028|\u2029~","simplest":"\r"}
+{"pattern":"#[\\x80-\\xBF]#","hex":"80"}
+{"pattern":"#^[+-]?[0-9]+$#D","simplest":"0"}
+{"pattern":"#^[+-]?([0-9]++\\.?[0-9]*|\\.[0-9]+)$#D","simplest":"0"}
+{"pattern":"##u","simplest":""}
+{"pattern":"#^[a-z\\d+.-]+:\\S+$#Di","simplest":"a:a"}
+{"pattern":"#^[a-zA-Z_\\x7f-\\xff][a-zA-Z0-9_\\x7f-\\xff]*$#D","simplest":"a"}
+{"pattern":"#^(self|parent|static)$#Di","simplest":"self"}
+{"pattern":"~(?<=^|[/\\\\])\\*\\*(?![/\\\\])~","simplest":"**"}
+{"pattern":"~^/?(\\*\\*/)?(.+?)(/\\*\\*|/\\*|/|)$~D","simplest":"a/**"}
+{"pattern":"#^(?:([=<>!]=?|<>)\\s*)?((?:\\d*\\.)?\\d+)\\s*(K|M|G|)B?$#Di","simplest":"0K"}
+{"pattern":"#^(?:([=<>!]=?|<>)\\s*)?(.+)$#Di","simplest":"a"}
+{"pattern":"~\\.?[\\\\/]~A","simplest":"/"}
+{"pattern":"~(?<=^|[\\\\/])\\*\\*($|[\\\\/])~","simplest":"**"}
+{"pattern":"#^\\w+\\(.*?\\): #","simplest":"a(): "}
+{"pattern":"/[+-]?\\s*\\d+\\s+((microsecond|millisecond|[mµu]sec)s?|[mµ]s|sec(ond)?s?|min(ute)?s?|hours?)(\\s+ago)?\\b/iu","simplest":"0 microsecond"}
+{"pattern":"#.-.#","simplest":"a-a"}
+{"pattern":"#([a-z]:)?[/\\\\]|[a-z][a-z0-9+.-]*://#Ai","simplest":"/"}
+{"pattern":"#[\\x00-\\x1F<>:\"|?*\\\\/]#","simplest":"\""}
+{"pattern":"#^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])$#i","simplest":"CON"}
+{"pattern":"#^[a-z][a-z0-9+.-]*://#i","simplest":"a://"}
+{"pattern":"~[/\\\\]+~","simplest":"/"}
+{"pattern":"#(\\[]|->|=|\\|)#","simplest":"[]"}
+{"pattern":"~^  [ \\t*]*  @property(|-read|-write|-deprecated)  [ \\t]+  [^\\s$]+  [ \\t]+  \\$  (\\w+)  ()~mx","simplest":"@property a $a"}
+{"pattern":"/[#?]/","simplest":"#"}
+{"pattern":",^(file:/)([^/].*)$,i","simplest":"file:/a"}
+{"pattern":"/^[\\p{L}_$]$/u","simplest":"a"}
+{"pattern":"/^[\\p{L}\\p{N}_$]$/u","simplest":"a"}
+{"pattern":"/([.+*?^${}()[\\]|\\/\\\\])/","simplest":"$"}
+{"pattern":"/^[-+.A-Za-z0-9]*$/","simplest":""}
+{"pattern":"/^(?:0|[1-9]\\d*)$/","simplest":"0"}
+{"pattern":"~.+::~","simplest":"a::"}
+{"pattern":"#.* \\.(\\.)?$|^total#","simplest":" ."}
+{"pattern":"#^.*:$#","simplest":":"}
+{"pattern":"~^\\./*|:$~","simplest":"."}
+{"pattern":"/^[0-9]{2,4}-[0-9]{2}-[0-9]{2}/","simplest":"00-00-00"}
+{"pattern":"#\\s+#","simplest":" "}
+{"pattern":"/^(md5|sha1|sha256|sha512):(.+)$/i","simplest":"md5:a"}
+{"pattern":"#\\p{C}+#u","simplest":"\t"}
+{"pattern":"~(\"league/flysystem\": \"\\^[a-zA-Z0-9\\.-]+\")~ms","simplest":"\"league/flysystem\": \"^a\""}
+{"pattern":"/%[0-9a-f]{2}/i","simplest":"%aa"}
+{"pattern":"/%(?!25[A-Fa-f0-9]{2})[A-Fa-f0-9]{2}/","simplest":"%aa"}
+{"pattern":"/%[A-Fa-f0-9]{2}|[^%]+|%/","simplest":"%aa"}
+{"pattern":"/^[A-Za-z]([-A-Za-z\\d+.]+)?$/","simplest":"a"}
+{"pattern":"/^[0-9A-Fa-f]{0,4}$/","simplest":""}
+{"pattern":"/[^\\x00-\\x7F]/","hex":"80"}
+{"pattern":"{^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$}Di","simplest":"aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"}
+{"pattern":"{^[0-9a-f]{8}(?:-[0-9a-f]{4}){2}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$}Di","simplest":"aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"}
+{"pattern":"/^\\|++$/","simplest":"|"}
+{"pattern":"/(?:\\|\\||[^\\|])++/","simplest":"||"}
+{"pattern":"/^\\w+\\:\\s*(.*?)$/","simplest":"a:"}
+{"pattern":"/[^a-zA-Z0-9\\x7f-\\xff]++/","simplest":"!"}
+{"pattern":"/^[A-Z]{2}/","simplest":"AA"}
+{"pattern":"/([A-Z])(?=[A-Z][a-z])/","none":true}
+{"pattern":"/([a-z\\d])([A-Z])/","simplest":"aA"}
+{"pattern":"/[\\x80-\\xFF]/","hex":"80"}
+{"pattern":"/(?:[ \n\r\t\f]{2,}+|[\n\r\t\f])/","simplest":"  "}
+{"pattern":"/^# EastAsianWidth-(\\d+\\.\\d+\\.\\d+)\\.txt/","simplest":"# EastAsianWidth-0.0.0.txt"}
+{"pattern":"/^([A-H\\d]{4,})(?:\\.\\.([A-H\\d]{4,}))? +; [W|F]/m","simplest":"AAAA ; F"}
+{"pattern":"/^# DerivedGeneralCategory-(\\d+\\.\\d+\\.\\d+)\\.txt/","simplest":"# DerivedGeneralCategory-0.0.0.txt"}
+{"pattern":"/^([A-H\\d]{4,})(?:\\.\\.([A-H\\d]{4,}))? *; (?:Me|Mn)/m","simplest":"AAAA; Me"}
+{"pattern":"/\\p{Mn}++/u","simplest":"̀"}
+{"pattern":"/([AUO])̈(?=\\p{Ll})/u","none":true}
+{"pattern":"/\\b.(?!\\p{Lu})/u","simplest":"a"}
+{"pattern":"/[^\\pL0-9]++/u","simplest":"!"}
+{"pattern":"/(\\p{Lu})(?=\\p{Lu}\\p{Ll})/u","none":true}
+{"pattern":"/([\\p{Ll}0-9])(\\p{Lu})/u","simplest":"aA"}
+{"pattern":"/\\b./u","simplest":"a"}
+{"pattern":"/\\.\\./u","simplest":".."}
+{"pattern":"/[^\\x20-\\x7E]/","simplest":"\t"}
+{"pattern":"/\\x1B\\][^\\x07\\x1B\\n\\r]*+\\x07/","simplest":"\u001b]\u0007"}
+{"pattern":"/[\\p{Cc}\\x7F]++/u","simplest":"\t"}
+{"pattern":"/(?:\\x1B(?:\n                    \\[ [\\x30-\\x3F]*+ [\\x20-\\x2F]*+ [\\x40-\\x7E]\n                    | [P\\]X^_] .*? \\x1B\\\\\n                    | [\\x20-\\x2F]*+ [\\x30-\\x7E]?\n                )|[\\p{Cc}\\x7F]++)/xu","simplest":"\u001b[a"}
+{"pattern":"/(?<!\\x{200D})[\\x20-\\x7E]+|./us","simplest":"a"}
+{"pattern":"/\\X/u","simplest":"a"}
+{"pattern":"/^[a-zA-Z0-9_-]++$/D","simplest":"a"}
+{"pattern":"/\\s*+,\\s*+(?![^{]*})/","simplest":","}
+{"pattern":"/service \"\\.service_locator\\.[^\"]++\"/","simplest":"service \".service_locator.a\""}
+{"pattern":"/[a-zA-Z_\\x7f-\\xff][\\\\a-zA-Z0-9_\\x7f-\\xff]*+@anonymous\\x00.*?\\.php(?:0x?|:[0-9]++\\$)?[0-9a-fA-F]++/","simplest":"a@anonymous\u0000.phpa"}
+{"pattern":"/Bundle$/","simplest":"Bundle"}
+{"pattern":"{^application/(?:\\w+\\++)*json$}i","simplest":"application/json"}
+{"pattern":"~^(\\d+(?:\\.\\d+)*)(.+)?$~","simplest":"0"}
+{"pattern":"/^[a-zA-Z_\\x7f-\\xff][a-zA-Z0-9_\\x7f-\\xff]*+(?:\\\\[a-zA-Z_\\x7f-\\xff][a-zA-Z0-9_\\x7f-\\xff]*+)++$/","simplest":"a\\a"}
+{"pattern":"/\\s*,\\s*/","simplest":","}
+{"pattern":"/(^|[(|&])\\\\/","simplest":"\\"}
+{"pattern":"#<esi\\:remove>.*?</esi\\:remove>#s","simplest":"<esi:remove></esi:remove>"}
+{"pattern":"#<esi\\:comment[^>]+>#s","simplest":"<esi:commenta>"}
+{"pattern":"#<esi\\:include\\s+(.*?)\\s*(?:/|</esi\\:include)>#","simplest":"<esi:include />"}
+{"pattern":"/(src|onerror|alt)=\"([^\"]*?)\"/","simplest":"src=\"\""}
+{"pattern":"#<!--\\#include\\s+(.*?)\\s*-->#","simplest":"<!--#include -->"}
+{"pattern":"/(virtual)=\"([^\"]*?)\"/","simplest":"virtual=\"\""}
+{"pattern":"/[\\s,]+/","simplest":","}
+{"pattern":"#^https:#","simplest":"https:"}
+{"pattern":"#^http:#","simplest":"http:"}
+{"pattern":"/\\bt\\(|->trans\\(|TranslatableMessage|Symfony\\\\Component\\\\Validator\\\\Constraints/i","simplest":"t("}
+{"pattern":"{[\\\\/]+}","simplest":"/"}
+{"pattern":"/[&<>]/","simplest":"&"}
+{"pattern":"/(&(?:amp|quot|#039|lt|gt);+)/","simplest":"&amp;"}
+{"pattern":"/ +/","simplest":" "}
+{"pattern":"/^[a-z0-9@_\\.\\-]*$/i","simplest":""}
+{"pattern":"/[^\\p{L}]++/u","simplest":"0"}
+{"pattern":"/(?![\\p{Cyrillic}\\p{Greek}])\\p{Latin}/u","simplest":"a"}
+{"pattern":"/(?![\\p{Latin}\\p{Greek}])\\p{Cyrillic}/u","simplest":"а"}
+{"pattern":"/(?![\\p{Latin}\\p{Cyrillic}])\\p{Greek}/u","simplest":"ͱ"}
+{"pattern":"/[^A-Za-z0-9]/","simplest":"!"}
+{"pattern":"/[^A-Za-z]/","simplest":"0"}
+{"pattern":"/[^\\x00-\\x1f\\x7f]/","simplest":"a"}
+{"pattern":"/[^!-~]/","simplest":" "}
+{"pattern":"/[^a-z]/","simplest":"A"}
+{"pattern":"/[^ -~]/","simplest":"\t"}
+{"pattern":"/[^!-\\/\\:-@\\[-`\\{-~]/","simplest":"a"}
+{"pattern":"/[^\\s]/","simplest":"a"}
+{"pattern":"/[^A-Z]/","simplest":"a"}
+{"pattern":"/[^A-Fa-f0-9]/","simplest":"g"}
+{"pattern":"/^[^\\:]+(?:::(?:[^\\:]+))?$/","simplest":"a"}
+{"pattern":"/^(?:[a-zA-Z_\\x7f-\\xff][a-zA-Z0-9_\\x7f-\\xff]*+\\\\)++$/","simplest":"a\\"}
+{"pattern":"/^(?:\\\\?[a-zA-Z_\\x7f-\\xff][a-zA-Z0-9_\\x7f-\\xff]*)+$/","simplest":"a"}
+{"pattern":"/[\\s,\\|]++/","simplest":","}
+{"pattern":"/\\(\\?(?:=|<=|!|<!)((?:[^()\\\\]+|\\\\.|\\((?1)\\))*)\\)/","simplest":"(?=)"}
+{"pattern":"#(?:^|/)\\.\\.?(?:/|$)#D","simplest":"./"}
+{"pattern":"/[\\x00-\\x20#%\\/:<>?@\\[\\\\\\]^|\\x7F]|\\xE3\\x80\\x82|\\xEF\\xBC\\x8E|\\xEF\\xBD\\xA1/","simplest":"#"}
+{"pattern":"/^\\(\\[[^\\]]++\\]\\+\\+\\)$/","simplest":"([a]++)"}
+{"pattern":"#(?<=(.))\\(([\\w\\x80-\\xFF]++)!?\\)(?=(.?))#","none":true}
+{"pattern":"#^(?:[\\w|?*+{},:)-]|\\((?!\\?)|\\(\\?[:|]|\\\\[dw]|\\[(?:\\w|\\\\[dw]|(?<=\\w)-(?=\\w)|(?<=\\[)-|-(?=\\]))++\\])++$#","simplest":"a"}
+{"pattern":"/ => \\[\\n        (\\[.+?),\\n    \\],/","simplest":" => [\n        [a,\n    ],"}
+{"pattern":"#[a-zA-Z]*$#","simplest":""}
+{"pattern":"#^.\\^(.*)\\$.[a-zA-Z]*$#","simplest":"a^$a"}
+{"pattern":"#\\?P<([^>]++)>#","simplest":"?P<a>"}
+{"pattern":"#\\?P<[^>]++>#","simplest":"?P<a>"}
+{"pattern":"#\\{[\\w\\x80-\\xFF]+\\}/?$#","simplest":"{a}"}
+{"pattern":"/^./m","simplest":"a"}
+{"pattern":"#\\{(!)?([\\w\\x80-\\xFF]+)\\}#","simplest":"{a}"}
+{"pattern":"/.$/u","simplest":"a"}
+{"pattern":"/^\\d/","simplest":"0"}
+{"pattern":"#^\\{[\\w\\x80-\\xFF]+\\}#","simplest":"{a}"}
+{"pattern":"/[\\x80-\\xFF]|(?<!\\\\)\\\\(?:\\\\\\\\)*+(?-i:X|[pP][\\{CLMNPSZ]|x\\{[A-Fa-f0-9]{3})/","hex":"80"}
+{"pattern":"#\\{[\\w\\x80-\\xFF]+\\}#","simplest":"{a}"}
+{"pattern":"/^./u","simplest":"a"}
+{"pattern":"/\\G\\?(?:P?<(?![=!])[^>]++>|'[^']++')/","simplest":"?<a>"}
+{"pattern":"#[\\r\\n]|\\*/#","simplest":"\n"}
+{"pattern":"#\\{(!?)([\\w\\x80-\\xFF]++)(:([\\w\\x80-\\xFF]++)(\\.[\\w\\x80-\\xFF]++)?)?(<.*?>)?(\\?[^\\}]*+)?\\}#","simplest":"{a}"}
+{"pattern":"/[\\x00-\\x7F]|[\\xC0-\\xDF][\\x80-\\xBF]?|[\\xE0-\\xEF][\\x80-\\xBF]{0,2}|[\\xF0-\\xF7][\\x80-\\xBF]{0,3}|[\\xF8-\\xFB][\\x80-\\xBF]{0,4}|[\\xFC-\\xFD][\\x80-\\xBF]{0,5}|[\\x80-\\xBF\\xFE\\xFF]/s","simplest":"a"}
+{"pattern":"/^\\s*\\[(?:PATH|HOST)\\s*=/mi","simplest":"[PATH="}
+{"pattern":"/\"(?:(\n                [^\"%!^]*+\n                (?:\n                    (?: !LF! | \"(?:\\^[%!^])?+\" )\n                    [^\"%!^]*+\n                )++\n            ) | [^\"]*+ )\"/x","simplest":"\"!LF!\""}
+{"pattern":"/(\\\\*)\"/","simplest":"\""}
+{"pattern":"{(\\\\*+)\"}","simplest":"\""}
+{"pattern":"/[()%!^\"<>&|\\s[\\]=;*?'$]/","simplest":"!"}
+{"pattern":"/(\\\\+)$/","simplest":"\\"}
+{"pattern":"/\"\\$\\{:([_a-zA-Z]++[_a-zA-Z0-9]*+)\\}\"/","simplest":"\"${:a}\""}
+{"pattern":"/./u","simplest":"a"}
+{"pattern":"/./","simplest":"a"}
+{"pattern":"/[\\xF0-\\xF4][\\x80-\\xBF]{3}/","hex":"f0808080"}
+{"pattern":"/('[^']*+'|\"[^\"]*+\"|[\\[\\]]|position\\(\\) = (?:1|last\\(\\)(?: - 0)?)(?![\\d-]| -)|last\\(\\) = 1(?!\\d)|last\\(\\) - position\\(\\)|position\\(\\)|last\\(\\))/","simplest":"''"}
+{"pattern":"~^[a-zA-Z_][a-zA-Z0-9_.-]*$~","simplest":"a"}
+{"pattern":"/\\b(?:position|last)\\(\\)/","simplest":"position()"}
+{"pattern":"~.*\\\\([^\\\\]+)Node$~","simplest":"\\aNode"}
+{"pattern":"/^(?:([a-z]++)\\|)?+([\\w-]++|\\*)?+#([\\w-]++)$/i","simplest":"#a"}
+{"pattern":"/^(?:([a-z]++)\\|)?+([\\w-]++|\\*)?+\\.([\\w-]++)$/i","simplest":".a"}
+{"pattern":"/^(?:([a-z]++)\\|)?([\\w-]++|\\*)$/i","simplest":"a"}
+{"pattern":"/^[a-zA-Z0-9]++$/D","simplest":"a"}
+{"pattern":"/[^\\x07-\\x0D\\x1B\\x20-\\xFF]/","simplest":"\u0000"}
+{"pattern":"#^<pre.*?>\\s*<code.*?>(.*)</code>\\s*</pre>#s","simplest":"<pre><code></code></pre>"}
+{"pattern":"#<span ([^>]++)>((?:[^<\\n]*+\\n)++[^<]*+)</span>#","simplest":"<span a>\n</span>"}
+{"pattern":"#^<code.*?>\\s*<span.*?>(.*)</span>\\s*</code>#s","simplest":"<code><span></span></code>"}
+{"pattern":"#<span ([^>]++)>((?:[^<]*+<br \\/>)++[^<]*+)</span>#","simplest":"<span a><br /></span>"}
+{"pattern":"/in (\"|&quot;)?(.+?)\\1(?: +(?:on|at))? +line (\\d+)/s","simplest":"in &quot;j6\f|n\n]S&quot;   on line 6914"}
+{"pattern":"/&([^>]++)>/","simplest":"&a>"}
+{"pattern":"/^namespace ([^;\\\\\\s]++)[;\\\\]/m","simplest":"namespace a;"}
+{"pattern":"/[.!]$/","simplest":"!"}
+{"pattern":"/[[:punct:]]$/","simplest":"!"}
+{"pattern":"/^(?:\\\\?[a-zA-Z_\\x80-\\xff][a-zA-Z0-9_\\x80-\\xff]*)+$/","simplest":"a"}
+{"pattern":"/((?:\\[\\])+)$/","simplest":"[]"}
+{"pattern":"/^(class|interface|trait|abstract) /","simplest":"class "}
+{"pattern":"/\\)(?::[^;\\n]++)?(;?\\n)/","simplest":")\n"}
+{"pattern":"{^@([-a-zA-Z0-9_:]++)(\\s|$)}","simplest":"@a "}
+{"pattern":"{(\\s++|\\((?:[^()]*+|(?R))*\\)(?: *: *[^ ]++)?|<(?:[^<>]*+|(?R))*>|\\{(?:[^{}]*+|(?R))*\\})}","simplest":" "}
+{"pattern":"{\\(([^()]*+|(?R))*\\)(?: *: *[^ ]++)?|<([^<>]*+|(?R))*>|\\{([^{}]*+|(?R))*\\}}","simplest":"()"}
+{"pattern":"/^Call to undefined method (.*)::(.*)\\(\\)$/","simplest":"Call to undefined method ::()"}
+{"pattern":"/^(Class|Interface|Trait) ['\"]([^'\"]+)['\"] not found$/","simplest":"Class \"a\" not found"}
+{"pattern":"/^v?(\\d+\\.\\d+)/","simplest":"0.0"}
+{"pattern":"{^\\s*(?:(?:abstract )?class|interface|trait) ([^\\s]++)}m","simplest":"class a"}
+{"pattern":"{@tentative-return-type.*?[\\s]function ([^(]++)[^)]++\\)\\s*+:\\s*+([^\\n;\\{]++)}s","simplest":"@tentative-return-typebJ#foo\u000bfunction ,\fJa=/e(H%J5>/b)\r\u000b\n\u000b\u000b\t\r:\n\t\t\f\r\fFH$=>%\ta"}
+{"pattern":"~\\r\\n?|\\n~","simplest":"\r"}
+{"pattern":"~(?<!\\\\)((?:\\\\\\\\)*+) +$~","simplest":" "}
+{"pattern":"~\\\\(.)~s","simplest":"\\a"}
+{"pattern":"~\\\\\\[((?:\\\\[!^])?+)((?:\\\\\\])?+[^\\]]*)\\\\\\]~","simplest":"\\[\\^\\]Z\\]"}
+{"pattern":"~(?:(?:\\\\\\*){2,}(/?))+~","simplest":"\\*\\*"}
+{"pattern":"~\\\\\\*~","simplest":"\\*"}
+{"pattern":"~\\\\\\?~","simplest":"\\?"}
+{"pattern":"~(\\\\x[0-9A-F]{2}|\\\\?.)\\\\-(\\\\x[0-9A-F]{2}|\\\\?.)~","simplest":"\\xAA\\-\\xAA"}
+{"pattern":"#^\\s*(==|!=|[<>]=?)?\\s*([0-9\\.]+)\\s*([kmg]i?)?\\s*$#i","simplest":"0"}
+{"pattern":"#^\\s*(==|!=|[<>]=?|after|since|before|until)?\\s*(.+?)\\s*$#i","simplest":"a"}
+{"pattern":"#^[a-zA-Z][a-zA-Z0-9.+-]*://#","simplest":"a://"}
+{"pattern":"~^gitdir:\\s*(.+)~i","simplest":"gitdir:a"}
+{"pattern":"~^(?:[a-zA-Z]:)?[/\\\\]~","simplest":"/"}
+{"pattern":"~(?<!\\\\) +$~","simplest":" "}
+{"pattern":"/[*?[:alnum:] \\\\]/","simplest":"a"}
+{"pattern":"/\\[:[a-z]++:\\]/A","simplest":"[:a:]"}
+{"pattern":"/^[a-z0-9!#$%&'*.^_`|~-]+$/i","simplest":"a"}
+{"pattern":"/\\\\(.)|\"/","simplest":"\\a"}
+{"pattern":"/^[\\x20-\\x7e]*$/D","simplest":""}
+{"pattern":"/[^[:alpha:]]/","simplest":"0"}
+{"pattern":"/[^[:alnum:]]/","simplest":"!"}
+{"pattern":"/[^[:digit:]]/","simplest":"a"}
+{"pattern":"/^[a-zA-Z0-9,-]{22,250}$/","simplest":"aaaaaaaaaaaaaaaaaaaaaa"}
+{"pattern":"/([?&])prefix=[^&]*+&?/","simplest":"&prefix="}
+{"pattern":"#^((?:pdo_)?sqlite3?):///#","simplest":"sqlite:///"}
+{"pattern":"/^[a-zA-Z0-9,-]{1,246}$/D","simplest":"a"}
+{"pattern":"#[^cgp]#","simplest":"a"}
+{"pattern":"{^\\^((?:[a-z0-9_:-]|\\\\[^a-z0-9])++)\\$$}Di","simplest":"^a$"}
+{"pattern":"{\\\\(.)}s","simplest":"\\a"}
+{"pattern":"/:\\d+$/","simplest":":0"}
+{"pattern":"~^(HTTP/)?([1-9]\\.[0-9])\\b~","simplest":"1.0"}
+{"pattern":"#%[[:xdigit:]]{2}|.#s","simplest":"%aa"}
+{"pattern":"/\\.[0-9]++\\.?$/D","simplest":".0"}
+{"pattern":"/[-a-zA-Z0-9_]++\\.?/","simplest":"a"}
+{"pattern":"/^[a-z][a-z0-9+.-]*:/i","simplest":"a:"}
+{"pattern":"/MSIE (.*?);/i","simplest":"MSIE ;"}
+{"pattern":"/(MSIE )(.*?);/","simplest":"MSIE ;"}
+{"pattern":"/^([a-z]{3}), (\\d{1,2}) ([a-z]{3}) (\\d{4}) (\\d{1,2}:\\d\\d:\\d\\d) ([a-z]+|[+-]\\d{4})$/i","simplest":"aaa, 0 aaa 0000 0:00:00 a"}
+{"pattern":"/^([a-z]{6,9}), (\\d\\d)-([a-z]{3})-(\\d\\d) (\\d\\d:\\d\\d:\\d\\d) ([a-z]+|[+-]\\d{4})$/i","simplest":"aaaaaa, 00-aaa-00 00:00:00 a"}
+{"pattern":"/^([a-z]{3}) ([a-z]{3}) ([ \\d]\\d) (\\d\\d:\\d\\d:\\d\\d) (\\d{4})$/i","simplest":"aaa aaa 00 00:00:00 0000"}
+{"pattern":"/^-?\\d+$/D","simplest":"0"}
+{"pattern":"/^bytes=(\\d*)-(\\d*)$/i","simplest":"bytes=-"}
+{"pattern":"/[\\s;,=]/","simplest":","}
+{"pattern":"/\r\n|[\r\n]/","simplest":"\r\n"}
+{"pattern":"/./us","simplest":"a"}
+{"pattern":"/^(get|is|has)(.+)$/i","simplest":"geta"}
+{"pattern":"/^\\d{4}-W(0[1-9]|[1-4][0-9]|5[0-3])$/","simplest":"0000-W01"}
+{"pattern":"/^\\d{4}-W(0[1-9]|[1-4][0-9]|5[0-3])$/D","simplest":"0000-W01"}
+{"pattern":"/^[+-]?[0-9]+$/D","simplest":"0"}
+{"pattern":"/^[^-]{8}-[^-]{4}-[^-]{4}-[^-]{4}-[^-]{12}$/","simplest":"aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"}
+{"pattern":"/namespace (.+);/","simplest":"namespace a;"}
+{"pattern":"/class +([^{ ]+)/","simplest":"class a"}
+{"pattern":"/FORMATS = \\[.*?\\];/s","simplest":"FORMATS = [];"}
+{"pattern":"/(\\d+)!n/","simplest":"0!n"}
+{"pattern":"/(\\d+)!a/","simplest":"0!a"}
+{"pattern":"/(\\d+)!c/","simplest":"0!c"}
+{"pattern":"/^([A-Z]{2})/","simplest":"AA"}
+{"pattern":"/\\[[^\\]]*\\]/","simplest":"[]"}
+{"pattern":"/(\\d+)n/","simplest":"0n"}
+{"pattern":"/(\\d+)a/","simplest":"0a"}
+{"pattern":"/(\\d+)c/","simplest":"0c"}
+{"pattern":"/[_-]/","simplest":"-"}
+{"pattern":"{^(?<time_low>[0-9a-f]{8})-(?<time_mid>[0-9a-f]{4})-(?<version>[0-9a-f])(?<time_hi>[0-9a-f]{3})-(?<clock_seq>[0-9a-f]{4})-(?<node>[0-9a-f]{12})$}Di","simplest":"aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"}
+{"pattern":"{\\(([^()]|(?R))*\\)}A","simplest":"()"}
+{"pattern":"{(\\w+)\\(}A","simplest":"a("}
+{"pattern":"/^[0-9]{3}[ -]([A-Z0-9-]+)((?:[ =].*)?)$/Di","simplest":"000-a"}
+{"pattern":"/[\\x00-\\x1F\\x7F]/","simplest":"\t"}
+{"pattern":"/^250 (?:\\S+ )?Ok:?+ (?:queued as |ids?=|(?=[A-Z._-]*+\\d))(?P<id>[A-Z0-9._-]++)/im","simplest":"250 Ok queued as a"}
+{"pattern":"/^[^@\\x80-\\xFF]++@/","simplest":"a@"}
+{"pattern":"/[()<>\\[\\]:;@\\,.\"]/","simplest":"\""}
+{"pattern":"/^[\\x21-\\x7E]++$/D","simplest":"a"}
+{"pattern":"/^[\\x00-\\x08\\x0B\\x0C\\x0E-\\x7F]*$/D","simplest":""}
+{"pattern":"~[\\x00-\\x08\\x0A-\\x1F\\x7F-\\xFF]~","simplest":"\n"}
+{"pattern":"~(?=[\\t ])~","none":true}
+{"pattern":"~^[\\t ]+$~","simplest":" "}
+{"pattern":"~(\\r\\n)~","simplest":"\r\n"}
+{"pattern":"~(?=[ \\t])~","none":true}
+{"pattern":"/^[\\x20-\\x7E]*$/D","simplest":""}
+{"pattern":"{^        '([^']+/[^']+)' => \\['(.+)'\\],$}","simplest":"        'a/a' => ['a'],"}
+{"pattern":"{^        '([^'/]+)' => \\['(.+)'\\],$}","simplest":"        'a' => ['a'],"}
+{"pattern":"{Updated from upstream on .+?\\.}","simplest":"Updated from upstream on a."}
+{"pattern":"~=0D(?!=0A)|(?<!=0D)=0A~","simplest":"=0D"}
+{"pattern":"#^([a-z0-9\\-]+/[a-z0-9\\-\\+\\.]+)#i","simplest":"a/a"}
+{"pattern":"/[ \t][ \t]+/","simplest":"  "}
+{"pattern":"/(\\r\\n\\r\\n|\\n\\n)/","simplest":"\r\n\r\n"}
+{"pattern":"/(?P<name>[a-z-0-9]+)=(?P<value>\"[^\"]+\"|(?:[^\\s;]+|$))(?:\\s+;)?/i","simplest":"a=\"a\""}
+{"pattern":"{<(head|style)\\b.*?</\\1>}is","simplest":"<head</head>"}
+{"pattern":"/[\\x00-\\x08\\x0A-\\x1F\\x7F]/","simplest":"\n"}
+{"pattern":"/[\"\\\\]/","simplest":"\""}
+{"pattern":"/[\\x80-\\xFF].*@/","hex":"8040"}
+{"pattern":"/^((screen|xterm|vt100|vt220|putty|rxvt|ansi|cygwin|linux).*)|(.*-256(color)?(-bce)?)$/","simplest":"screen"}
+{"pattern":"/[\\x00-\\x08\\x0B-\\x1F\\x7F]|\\xC2[\\x80-\\x9F]/","simplest":"\u000b"}
+{"pattern":"/\\((\\d+)\\)(?:\\([\\da-f]{32}\\))? : (?:eval\\(\\)'d code|runtime-created function)$/","simplest":"(0) : eval()'d code"}
+{"pattern":"{^https?://}i","simplest":"http://"}
+{"pattern":"/[^a-z0-9]/i","simplest":"!"}
+{"pattern":"/^Pdo\\\\Dblib::__construct\\(\\) cannot be used for connecting to the \"([a-z]+)\" driver/","simplest":"Pdo\\Dblib::__construct() cannot be used for connecting to the \"a\" driver"}
+{"pattern":"/^Pdo\\\\Mysql::__construct\\(\\) cannot be used for connecting to the \"([a-z]+)\" driver/","simplest":"Pdo\\Mysql::__construct() cannot be used for connecting to the \"a\" driver"}
+{"pattern":"/^Pdo\\\\Sqlite::__construct\\(\\) cannot be used for connecting to the \"([a-z]+)\" driver/","simplest":"Pdo\\Sqlite::__construct() cannot be used for connecting to the \"a\" driver"}
+{"pattern":"/^Pdo\\\\Odbc::__construct\\(\\) cannot be used for connecting to the \"([a-z]+)\" driver/","simplest":"Pdo\\Odbc::__construct() cannot be used for connecting to the \"a\" driver"}
+{"pattern":"/^Pdo\\\\Firebird::__construct\\(\\) cannot be used for connecting to the \"([a-z]+)\" driver/","simplest":"Pdo\\Firebird::__construct() cannot be used for connecting to the \"a\" driver"}
+{"pattern":"/^Pdo\\\\Pgsql::__construct\\(\\) cannot be used for connecting to the \"([a-z]+)\" driver/","simplest":"Pdo\\Pgsql::__construct() cannot be used for connecting to the \"a\" driver"}
+{"pattern":"/([\\x00-\\x7F]|[\\xC2-\\xDF][\\x80-\\xBF]|\\xE0[\\xA0-\\xBF][\\x80-\\xBF]|[\\xE1-\\xEC][\\x80-\\xBF]{2}|\\xED[\\x80-\\x9F][\\x80-\\xBF]|[\\xEE-\\xEF][\\x80-\\xBF]{2}|\\xF0[\\x90-\\xBF][\\x80-\\xBF]{2}|[\\xF1-\\xF3][\\x80-\\xBF]{3}|\\xF4[\\x80-\\x8F][\\x80-\\xBF]{2})|(\\xF0[\\x90-\\xBF][\\x80-\\xBF]?|[\\xF1-\\xF3][\\x80-\\xBF]{1,2}|\\xF4[\\x80-\\x8F][\\x80-\\xBF]?|\\xE0[\\xA0-\\xBF]|[\\xE1-\\xEC][\\x80-\\xBF]|\\xED[\\x80-\\x9F]|[\\xEE-\\xEF][\\x80-\\xBF]|[\\x80-\\xFF])/s","simplest":"a"}
+{"pattern":"/&#(?:0*([0-9]++)|[xX]0*([0-9a-fA-F]++));/","simplest":"&#0;"}
+{"pattern":"/\\G(?:[\\x00-\\x7F]|[\\xC2-\\xDF][\\x80-\\xBF]|\\xE0[\\xA0-\\xBF][\\x80-\\xBF]|[\\xE1-\\xEC\\xEE\\xEF][\\x80-\\xBF]{2}|\\xED[\\x80-\\x9F][\\x80-\\xBF]|\\xF0[\\x90-\\xBF][\\x80-\\xBF]{2}|[\\xF1-\\xF3][\\x80-\\xBF]{3}|\\xF4[\\x80-\\x8F][\\x80-\\xBF]{2})*+\\K(?:\\xE0[\\xA0-\\xBF]|[\\xE1-\\xEC\\xEE\\xEF][\\x80-\\xBF]|\\xED[\\x80-\\x9F]|\\xF0[\\x90-\\xBF][\\x80-\\xBF]?|[\\xF1-\\xF3][\\x80-\\xBF]{1,2}|\\xF4[\\x80-\\x8F][\\x80-\\xBF]?|[\\x80-\\xFF])/","hex":"e0a0"}
+{"pattern":"/[^\\w#\\-.:]/","simplest":"!"}
+{"pattern":"/[^\\x00-\\x{2FF}]/u","simplest":"ͳ"}
+{"pattern":"/\\r\\n?|\\n/","simplest":"\r"}
+{"pattern":"/\\r?\\n/","simplest":"\n"}
+{"pattern":"/.{1,10000}/u","simplest":"a"}
+{"pattern":"/^[^,]+(?:,[^,]+)*$/","simplest":"a"}
+{"pattern":"/^(\\d+)x(\\d+)(?: \\((\\d+)x(\\d+)\\))?$/","simplest":"0x0"}
+{"pattern":"/rows.(\\d+);.columns.(\\d+);/is","simplest":"rowsa0;acolumnsa0;"}
+{"pattern":"/;.(\\d+).rows;.(\\d+).columns/is","simplest":";a0arows;a0acolumns"}
+{"pattern":"/--------+\\r?\\n.+?(\\d+)\\r?\\n.+?(\\d+)\\r?\\n/","simplest":"--------\na0\na0\n"}
+{"pattern":"/\u001b\\[[^m]*m/","simplest":"\u001b[m"}
+{"pattern":"/\\033]8;[^;]*;[^\\033]*\\033\\\\/","simplest":"\u001b]8;;\u001b\\"}
+{"pattern":"/[^\\x00-\\x{10FF}]/u","simplest":"ℽ"}
+{"pattern":"/^<(\\w+|(\\w+=[\\w,]+;?)*)>.+<\\/(\\w+|(\\w+=\\w+;?)*)?>$/","simplest":"<a>a</>"}
+{"pattern":"#(?<!\\\\)<(?:[a-z](?:[^\\\\<>]++|\\\\.)*+|/(?:[a-z][^<>]*+)?)>#i","simplest":"<a>"}
+{"pattern":"/(?<=\\n)/","none":true}
+{"pattern":"{%([a-z\\-_]+)(?:\\:([^%]+))?%}i","simplest":"%a%"}
+{"pattern":"/^[^\\:]++(\\:[^\\:]++)*$/","simplest":"a"}
+{"pattern":"/([^=]+)=([^;]+)(;|$)/","simplest":"a=a;"}
+{"pattern":"{\\\\([<>])}","simplest":"\\<"}
+{"pattern":"([^,;]+)","simplest":"a"}
+{"pattern":"/\\s*[\\r\\n]\\s*/","simplest":"\n"}
+{"pattern":"/(?<=^|\\s)(['\"]?)(.+?)(?<!\\\\)\\1(?=$|\\s)/","simplest":"a"}
+{"pattern":"/\\s+/A","simplest":" "}
+{"pattern":"{(\\|)-?}","simplest":"|"}
+{"pattern":"{^[\\w-]+$}","simplest":"a"}
+{"pattern":"{^(-[^=]+=)(.+)}","simplest":"-a=a"}
+{"pattern":"/[\\t\\x80-\\xFF]/","simplest":"\t"}
+{"pattern":"/^#([A-Fa-f0-9]{6}|[A-Fa-f0-9]{3})$/","simplest":"#aaaaaa"}
+{"pattern":"/\\[?'?([^'|\\]]+)'?\\]?/","simplest":"a"}
+{"pattern":"/\n+/","simplest":"\n"}
+{"pattern":"/\\r[ \\t]?/","simplest":"\r"}
+{"pattern":"/\\n/","simplest":"\n"}
+{"pattern":"/(\\d+)\\/(\\d+)/","simplest":"0/0"}
+{"pattern":"/\\n$/","simplest":"\n"}
+{"pattern":"/<br\\s?+\\/?>/","simplest":"<br>"}
+{"pattern":"/(?![^\\[]*\\])\\s/","simplest":" "}
+{"pattern":"/(?![^\\[]*\\])-/","simplest":"-"}
