@@ -17,3 +17,10 @@ public domain.
 The line numbers (from 0) of the patterns above that PCRE2 10.42, the one PHP 8.3 bundles, does not compile (a compilation warning; a match that fails is not counted).
 `PatternAnalysisTest` checks `minimumPcreVersion()` against it on any PCRE: a pattern 10.42 compiles needs
 nothing newer, and one it rejects but the installed PCRE compiles needs something newer.
+
+# simplest.jsonl
+
+What `StringGenerator::simplest()` gives for each pattern of `benchmarks/generators/corpus/corpus.jsonl`: one
+JSON object per line, `{"pattern": …, "simplest": …}`, `"hex"` in its place when the string is not UTF-8, or
+`"none": true` when no string is found. `SimplestTest` holds the method to it: the string of a pattern must not
+change within a major release. A change to it is a breaking change, not a fixture to write again.

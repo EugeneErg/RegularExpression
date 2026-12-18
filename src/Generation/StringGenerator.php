@@ -23,6 +23,7 @@ use EugeneErg\RegularExpression\Syntax\Nodes\SyntaxNode;
 use EugeneErg\RegularExpression\Syntax\Nodes\Verb;
 use EugeneErg\RegularExpression\Text\Utf8;
 use LogicException;
+use Random\Engine\Mt19937;
 use Random\Randomizer;
 use WeakMap;
 
@@ -80,6 +81,11 @@ final class StringGenerator
     private static array $characters = [];
 
     private Randomizer $randomizer;
+
+    /**
+     * making the simplest string: the most readable character of each class.
+     */
+    private bool $simplest = false;
 
     /**
      * @var WeakMap<Pattern, array{bool, list<string>, array<int|string, Group>, array<string, list<int>>, array<int, non-empty-list<Group>>, Lengths}>
@@ -341,6 +347,39 @@ final class StringGenerator
     }
 
     /**
+     * The character a person reads most easily: a small letter, a capital, a digit, other printable
+     * ASCII, a space, then the rest in the order given.
+     *
+     * @param non-empty-list<string> $characters
+     */
+    private static function plainest(array $characters): string
+    {
+        $best = $characters[0];
+        $bestRank = 6;
+
+        foreach ($characters as $character) {
+            $rank = match (true) {
+                $character >= 'a' && $character <= 'z' && strlen($character) === 1 => 0,
+                $character >= 'A' && $character <= 'Z' && strlen($character) === 1 => 1,
+                $character >= '0' && $character <= '9' && strlen($character) === 1 => 2,
+                $character > ' ' && $character < "\x7F" && strlen($character) === 1 => 3,
+                $character === ' ' => 4,
+                default => 5,
+            };
+
+            if ($rank < $bestRank) {
+                [$best, $bestRank] = [$character, $rank];
+
+                if ($rank === 0) {
+                    break;
+                }
+            }
+        }
+
+        return $best;
+    }
+
+    /**
      * A string the whole pattern matches.
      *
      *     $generator->generate(RegularExpression::fromPattern('/\w+/'), minLength: 8, maxLength: 12);
@@ -378,11 +417,37 @@ final class StringGenerator
             }
         }
 
-        throw new RegularExpressionException(
+        throw new NoStringFoundException(
             'No string matching ' . $regex . self::described($minLength, $maxLength)
             . ' was found in ' . $this->attempts . ' attempts.',
             0,
         );
+    }
+
+    /**
+     * The simplest string the whole pattern matches, for people to read: the first branch, the fewest
+     * repeats, the plainest character of each class (a small letter, a capital, a digit …), the case
+     * as written.
+     *
+     *     $generator->simplest(RegularExpression::fromPattern('/^[A-Z]{3}-\d{4}$/'));   // AAA-0000
+     *
+     * Where a lookaround or a backreference refuses that string, the search goes on with a fixed seed and
+     * any characters.
+     * No randomness: the same pattern gives the same string every time, and in every 3.x release.
+     *
+     * @throws NoStringFoundException the pattern cannot match, or no string was found
+     */
+    public function simplest(RegularExpression $regex): string
+    {
+        $first = new self($this->maxRepetition, 1, new Randomizer(new FirstChoices()), $this->maxLength);
+        $first->simplest = true;
+
+        try {
+            return $first->generate($regex);
+        } catch (NoStringFoundException) {
+            // the plainest characters may be what the lookaround refuses: any character now
+            return (new self($this->maxRepetition, $this->attempts, new Randomizer(new Mt19937(0)), $this->maxLength))->generate($regex);
+        }
     }
 
     /**
@@ -416,7 +481,7 @@ final class StringGenerator
             }
         }
 
-        throw new RegularExpressionException(
+        throw new NoStringFoundException(
             'No string in which ' . $regex . ' finds a match' . self::described($minLength, $maxLength) . ' was found.',
             0,
         );
@@ -456,7 +521,7 @@ final class StringGenerator
             }
         }
 
-        throw new RegularExpressionException(
+        throw new NoStringFoundException(
             'No string that ' . $regex . ' does not match' . self::described($minLength, $maxLength)
             . ' was found in ' . $this->attempts . ' attempts.',
             0,
@@ -496,7 +561,7 @@ final class StringGenerator
 
             if (isset($found[$string])) {
                 if (++$repeats >= $this->attempts) {
-                    throw new RegularExpressionException(
+                    throw new NoStringFoundException(
                         'Only ' . count($found) . ' different strings ' . ($matching ? 'matching' : 'not matching') . ' '
                         . $regex . self::described($minLength, $maxLength) . ' were found, '
                         . $count . ' were wanted.',
@@ -544,14 +609,14 @@ final class StringGenerator
         $highest = $patternMax === null ? $highest : min($highest, $patternMax);
 
         if ($patternMin > $this->maxLength) {
-            throw new RegularExpressionException(
+            throw new NoStringFoundException(
                 'Every string matching ' . $regex . ' is longer than ' . $this->maxLength . '.',
                 0,
             );
         }
 
         if ($lowest > $highest) {
-            throw new RegularExpressionException(
+            throw new NoStringFoundException(
                 'No string matching ' . $regex . self::described($minLength, $maxLength)
                 . ' can exist: its strings have ' . $patternMin . ' to ' . ($patternMax ?? 'any number of') . ' characters.',
                 0,
@@ -1290,7 +1355,7 @@ final class StringGenerator
             throw new Unsatisfiable();
         }
 
-        return $characters[$this->randomizer->getInt(0, count($characters) - 1)];
+        return $this->simplest ? self::plainest($characters) : $characters[$this->randomizer->getInt(0, count($characters) - 1)];
     }
 
     private function setOptions(string $on, string $off, bool $reset): string
