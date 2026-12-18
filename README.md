@@ -399,9 +399,26 @@ backwards) are refused. Without `u` PCRE reads bytes, so whatever can take one b
 `\W`, a byte above 0x7F) is refused too: add `u`, or pass `assumeUtf8: true` to read the pattern as if it had it.
 `modifiers: true` writes letters under `i` as ES2025 `(?i:…)` groups.
 
+The other way, a pattern from JavaScript or a JSON Schema, as `RegExp` takes it with its flags:
+
+```php
+(new Translator())->toPcre('^\d+$');                    // /^[0-9]+$/Du: PHP's u would make \d Unicode
+(new Translator())->toPcre('^[a-z]+$', 'i')->matches('ABC');   // true
+(new Translator())->toPcre('(a)?b\1')->matches('b');           // true, as in JavaScript: (a)?b(?(1)\g{1})
+```
+
+\d, \w, \s, \b, `.`, `^` and `$` are written as ECMA-262 has them, `i` as the cases ECMA-262 matches (simple
+case folding with `u`, upper case without), and a backreference to a group not set matches nothing, as in
+JavaScript. A pattern `RegExp` refuses throws `InvalidPatternException`; what PCRE cannot do throws
+`UntranslatableException`, with the same `Issue`s: a backreference to a group in a repeat (ECMA-262 clears it
+at each round, PCRE keeps it), a lookbehind PCRE cannot take, `\p{…}` PCRE does not know, a group name beyond
+ASCII, the set operations of `v`, Annex B syntax and, without `u`, what takes half a character beyond U+FFFF.
+
 Checked by running both engines: `Ecma262\DifferentialTest` translates the patterns of both corpora and has Node
 run each on the subjects of the PCRE2 test suite and on generated strings, each also with a line break, a letter
 beyond ASCII and a character beyond U+FFFF around it — 2 490 patterns and 200 000 subjects, with no difference.
+The other way, the same patterns read as ECMA-262 with and without `u`: 6 500 translated, 400 000 subjects, and
+every pattern `RegExp` refuses refused too; the only differences are characters of a newer Unicode version.
 Unicode properties written as `\p{…}` use the engine's Unicode version, which may be newer than PCRE's.
 
 ## Command line

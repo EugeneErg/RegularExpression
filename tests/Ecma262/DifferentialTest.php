@@ -7,7 +7,9 @@ namespace Tests\Ecma262;
 use EugeneErg\RegularExpression\Ecma262\Translator;
 use EugeneErg\RegularExpression\Ecma262\UntranslatableException;
 use EugeneErg\RegularExpression\Generation\StringGenerator;
+use EugeneErg\RegularExpression\InvalidPatternException;
 use EugeneErg\RegularExpression\RegularExpression;
+use EugeneErg\RegularExpression\RegularExpressionException;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Random\Engine\Mt19937;
@@ -16,6 +18,7 @@ use Throwable;
 
 use function array_slice;
 use function count;
+use function sprintf;
 use function strlen;
 
 use const FILE_IGNORE_NEW_LINES;
@@ -79,6 +82,114 @@ final class DifferentialTest extends TestCase
 
             yield [$regex, $subjects];
         }
+    }
+
+    #[Test]
+    public function toPcreMatchesWhatRegExpMatches(): void
+    {
+        exec('node --version 2>/dev/null', $version, $status);
+
+        if ($status !== 0) {
+            // node is not installed
+            $this->expectNotToPerformAssertions();
+
+            return;
+        }
+
+        // ES2025's modifier groups and names in two branches, where this node has them
+        exec('node -e ' . escapeshellarg("new RegExp('(?i:a)'); new RegExp('(?<a>x)|(?<a>y)')") . ' 2>/dev/null', $output, $recent);
+
+        // the patterns of both corpora read as ECMA-262, with and without u; Unicode properties left out,
+        // as the engine's Unicode version may be newer than PCRE's
+        $cases = [];
+        $translator = new Translator();
+        $generator = new StringGenerator(maxRepetition: 4, attempts: 20, randomizer: new Randomizer(new Mt19937(11)));
+
+        foreach (self::patterns() as [$regex, $subjects]) {
+            if (str_contains($regex->modifiers, 'x') || preg_match('{\\\\[pP]}', $regex->pattern) === 1
+                || $recent !== 0 && preg_match('{\\(\\?[imsx-]+:|\\(\\?<(\\w+)>.*\\(\\?<\\1>}', $regex->pattern) === 1) {
+                continue;
+            }
+
+            $flags = (string) preg_replace('/[^ims]/', '', $regex->modifiers);
+
+            // strings are made only for a pattern ECMA-262 takes: the generator need not run on the rest,
+            // such as (?1(2)) of PCRE2 10.47, which some PCRE builds crash on
+            foreach ([$flags . 'u', $flags] as $tried) {
+                try {
+                    $translator->toPcre($regex->pattern, $tried);
+                } catch (RegularExpressionException) {
+                    continue;
+                }
+
+                foreach ([$generator->generate(...), $generator->generateNonMatching(...)] as $make) {
+                    try {
+                        $subjects[] = $make($regex);
+                    } catch (Throwable) {
+                        // a pattern with no such string
+                    }
+                }
+
+                break;
+            }
+
+            $all = ['', "\n", 'a', 'é', 'K', 'ſ', "\u{2028}"];
+
+            foreach ($subjects as $subject) {
+                array_push($all, $subject, $subject . "\n", '😀' . $subject, strtoupper($subject), strtolower($subject), "\r" . $subject . "\u{FEFF}");
+            }
+
+            $all = array_values(array_filter(array_unique($all), static fn (string $subject): bool => mb_check_encoding($subject, 'UTF-8') && strlen($subject) < 300));
+            $cases[] = ['ecma' => $regex->pattern, 'flags' => $flags . 'u', 'subjects' => $all];
+            $cases[] = ['ecma' => $regex->pattern, 'flags' => $flags, 'subjects' => $all];
+        }
+
+        $file = tempnam(sys_get_temp_dir(), 'ecma');
+        $this->assertNotFalse($file);
+        file_put_contents($file, implode("\n", array_map(static fn (array $case): string => json_encode($case, JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR), $cases)) . "\n");
+        exec('node ' . escapeshellarg(__DIR__ . '/regexp.mjs') . ' ' . escapeshellarg($file), $answers, $status);
+        unlink($file);
+        $this->assertSame(0, $status);
+        $this->assertCount(count($cases), $answers);
+
+        $translated = 0;
+        $differences = [];
+
+        foreach ($cases as $index => $case) {
+            /** @var array{valid: bool, results?: list<int>} $answer */
+            $answer = json_decode($answers[$index], true, flags: JSON_THROW_ON_ERROR);
+
+            try {
+                $pcre = $translator->toPcre($case['ecma'], $case['flags']);
+            } catch (UntranslatableException) {
+                continue;
+            } catch (InvalidPatternException $exception) {
+                if ($answer['valid']) {
+                    $differences[] = sprintf('/%s/%s: RegExp takes it, toPcre() says %s', $case['ecma'], $case['flags'], $exception->getMessage());
+                }
+
+                continue;
+            }
+
+            if (!$answer['valid']) {
+                $differences[] = sprintf('/%s/%s: RegExp refuses it, toPcre() wrote %s', $case['ecma'], $case['flags'], $pcre);
+
+                continue;
+            }
+
+            ++$translated;
+
+            foreach ($case['subjects'] as $at => $subject) {
+                $found = @preg_match((string) $pcre, $subject);
+
+                if ($found !== false && $found !== ($answer['results'][$at] ?? null)) {
+                    $differences[] = sprintf('/%s/%s as %s on %s: RegExp %d, PCRE %d', $case['ecma'], $case['flags'], $pcre, json_encode($subject, JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR), $answer['results'][$at] ?? -1, $found);
+                }
+            }
+        }
+
+        $this->assertGreaterThan(2000, $translated);
+        $this->assertSame([], array_slice($differences, 0, 20), count($differences) . ' differences');
     }
 
     #[Test]

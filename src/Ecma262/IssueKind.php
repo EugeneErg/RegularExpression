@@ -94,4 +94,34 @@ enum IssueKind: string
      * without u: what can take one byte of a character (., [^a], \W, \S, \D, \h, \v, \R …).
      */
     case ByteSemantics = 'byte-semantics';
+
+    /**
+     * to PCRE, without u or v: what takes one UTF-16 unit, half of a character beyond U+FFFF.
+     */
+    case CodeUnits = 'code-units';
+
+    /**
+     * to PCRE: octal escapes and other Annex B syntax of patterns without u.
+     */
+    case LegacySyntax = 'legacy-syntax';
+
+    /**
+     * to PCRE: a group name PCRE does not take (beyond ASCII, or longer than 32).
+     */
+    case GroupName = 'group-name';
+
+    /**
+     * to PCRE: nested classes, && and -- and \q{…} of the v flag.
+     */
+    case UnicodeSets = 'unicode-sets';
+
+    /**
+     * to PCRE: a backreference to a group in a repeat, which ECMA-262 clears at each round and PCRE keeps.
+     */
+    case RepeatedBackreference = 'backreference-repeated';
+
+    /**
+     * to PCRE: past a limit of PCRE, such as a repeat of more than 65 535 or a pattern too large to compile.
+     */
+    case Limit = 'limit';
 }
