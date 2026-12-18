@@ -45,6 +45,10 @@ final class TranslatorTest extends TestCase
 
         yield '\\A \\z \\Z' => ['/\\Aa\\z|b\\Z/', '^a$|b(?=\\n?$)'];
 
+        yield 'a class as written' => ['/^[A-Z0-9-]+$/D', '^[A-Z0-9\\-]+$'];
+
+        yield 'a negated class as written' => ['/[^a-z.]/u', '[^a-z.]'];
+
         yield 'dot' => ['/a.b/u', 'a[^\\n]b'];
 
         yield 'dot with s' => ['/a.b/su', 'a[\\s\\S]b'];
@@ -80,7 +84,7 @@ final class TranslatorTest extends TestCase
         $pattern = (new Translator())->fromPcre(RegularExpression::fromPattern('/^[\\w.-]+$/Du'))->pattern;
 
         // \p{L}\p{N}_ in PCRE2 10.42; 10.43 adds the non-spacing marks and the connector punctuation
-        $this->assertMatchesRegularExpression('{^\\^\\[\\\\p\\{L\\}(?:\\\\p\\{\\w+\\}|\\\\[-.]|_)+\\]\\+\\$$}', $pattern);
+        $this->assertMatchesRegularExpression('{^\\^\\[\\\\p\\{L\\}(?:\\\\p\\{\\w+\\}|\\\\-|\\.|_)+\\]\\+\\$$}', $pattern);
     }
 
     #[Test]

@@ -18,6 +18,7 @@ use EugeneErg\RegularExpression\Syntax\Nodes\Literal;
 use EugeneErg\RegularExpression\Syntax\Nodes\OptionSetting;
 use EugeneErg\RegularExpression\Syntax\Nodes\Pattern;
 use EugeneErg\RegularExpression\Syntax\Nodes\Quantified;
+use EugeneErg\RegularExpression\Syntax\Nodes\Range;
 use EugeneErg\RegularExpression\Syntax\Nodes\Sequence;
 use EugeneErg\RegularExpression\Syntax\Nodes\StartOption;
 use EugeneErg\RegularExpression\Syntax\Nodes\Subroutine;
@@ -27,11 +28,13 @@ use EugeneErg\RegularExpression\Syntax\Nodes\Verb;
 use EugeneErg\RegularExpression\Syntax\Options;
 
 use function array_intersect_key;
+use function array_map;
 use function array_search;
 use function count;
 use function implode;
 use function in_array;
 use function is_int;
+use function max;
 use function ord;
 use function preg_match;
 use function preg_replace_callback;
@@ -245,7 +248,8 @@ final class Writer
         return match (true) {
             $node instanceof Literal => [$this->literal($node, $options), true, $set],
             $node instanceof CharacterType => [$this->type($node, $options), true, $set],
-            $node instanceof CharacterClass, $node instanceof ExtendedCharacterClass, $node instanceof UnicodeProperty => [$this->characters($node, (string) $node, $options), true, $set],
+            $node instanceof CharacterClass => [$this->asWritten($node, $options) ?? $this->characters($node, (string) $node, $options), true, $set],
+            $node instanceof ExtendedCharacterClass, $node instanceof UnicodeProperty => [$this->characters($node, (string) $node, $options), true, $set],
             $node instanceof Assertion => [$this->assertion($node, $options), true, $set],
             $node instanceof Group => $this->group($node, $options, $set),
             $node instanceof Quantified => $this->quantified($node, $options, $set),
@@ -319,6 +323,39 @@ final class Writer
         }
 
         return CodePoints::write($set);
+    }
+
+    /**
+     * A class of characters and ranges, written as its author wrote it: ECMA-262 reads them alike.
+     * Not under i, which ECMA-262 would need a flag for; not a class that may take bytes.
+     */
+    private function asWritten(CharacterClass $class, Options $options): string|null
+    {
+        if (self::caseless($options) || $class->items === []) {
+            return null;
+        }
+
+        $written = '';
+
+        foreach ($class->items as $item) {
+            $codePoints = match (true) {
+                $item instanceof Literal => [$item->codePoint],
+                $item instanceof Range => [$item->from->codePoint, $item->to->codePoint],
+                default => null,
+            };
+
+            if ($codePoints === null || !$this->utf && ($class->negative || max($codePoints) > 0x7F)) {
+                return null;
+            }
+
+            if (max($codePoints) > 0xFFFF) {
+                $this->unicodeOnly = true;
+            }
+
+            $written .= implode('-', array_map(static fn (int $codePoint): string => CodePoints::character($codePoint, true), $codePoints));
+        }
+
+        return '[' . ($class->negative ? '^' : '') . $written . ']';
     }
 
     private function assertion(Assertion $assertion, Options $options): string

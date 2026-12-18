@@ -280,7 +280,7 @@ final class CodePoints
 
         if ($codePoint < 0x7F) {
             $character = chr($codePoint);
-            $special = $inClass ? '\\]^-[/{}()|.*+?$' : '\\^$.*+?()[]{}|/';
+            $special = $inClass ? '\\]^-[' : '\\^$.*+?()[]{}|/';
 
             return str_contains($special, $character) ? '\\' . $character : $character;
         }

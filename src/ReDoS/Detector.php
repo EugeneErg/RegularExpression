@@ -231,12 +231,16 @@ final class Detector
                     $subject = $prefix . str_repeat($pump, $times) . $ending;
 
                     if (@preg_match($pattern, $subject) === false && preg_last_error() === PREG_BACKTRACK_LIMIT_ERROR) {
+                        $position = $regex->syntaxTree()->positions->of($quantified);
+
                         return new Vulnerability(
                             $times <= self::EXPONENTIAL_PUMPS ? Vulnerability::EXPONENTIAL : Vulnerability::POLYNOMIAL,
                             (string) $quantified,
                             self::reason($quantified),
                             $subject,
                             (string) new Quantified($quantified->node, $quantified->min, $quantified->max, Quantified::POSSESSIVE),
+                            $position === null ? 0 : $position->offset,
+                            $position === null ? 0 : $position->length,
                         );
                     }
                 }
