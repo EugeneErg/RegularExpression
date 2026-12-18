@@ -353,6 +353,56 @@ The versions come from PCRE2's ChangeLog, from 10.23 on. They are checked agains
 PCRE2 test suite: every pattern 10.42 compiles needs nothing newer, and every one it rejects that a newer PCRE
 compiles needs something newer. `syntaxTree('10.42')` reads a pattern as a given version does.
 
+## ECMAScript: JavaScript and JSON Schema
+
+A PCRE pattern written in ECMA-262, matching the same strings — for a JSON Schema `pattern`, an OpenAPI
+document, a form checked in the browser:
+
+```php
+use EugeneErg\RegularExpression\Ecma262\{Translator, UntranslatableException};
+
+$translation = (new Translator())->fromPcre(RegularExpression::fromPattern('/^[\w.-]+@\w+\.com$/iu'));
+$translation->pattern;           // ^[\p{L}\p{N}\-\._]+@[\p{L}\p{N}_]+\.[Cc][Oo][Mm](?=\n?$)  for new RegExp(…, 'u')
+$translation->unicodeOnly;       // true: right only with the u flag
+$translation->needsLookbehind;   // false: no (?<=…), which Safari before 16.4 lacks
+```
+
+What PCRE and ECMA-262 read differently is written out, so the translation needs no flag but `u`:
+
+- What a class, `\d`, `\w`, `\s`, `.` or a letter under `i` takes is asked of PCRE itself, character by
+  character: PHP's `u` makes `\d` and `\w` Unicode (`\p{Nd}`, `[\p{L}\p{N}_]`, where ECMA-262 has ASCII), `\s` is
+  the space PCRE counts, `i` gives the cases PCRE matches (`k` → `[Kk]` and the Kelvin sign U+212A).
+- `$` without `D` lets a final line break through: `(?=\n?$)`; `m` makes `^` and `$` PCRE's, which end lines at
+  `\n` only. `\b` with `u` is PCRE's Unicode word boundary.
+- Possessive repeats and atomic groups become a lookahead and a backreference, `(?=(a+))\1`, the groups after
+  them renumbered; `\R` stays atomic; `U` swaps greedy and lazy; `A` anchors; `(*FAIL)` is `(?!)`.
+
+What has no equivalent is refused, all of it at once, in the order of the pattern, with offsets in characters:
+
+```php
+try {
+    (new Translator())->fromPcre(RegularExpression::fromPattern('/(a)?b\1|(?R)/'));
+} catch (UntranslatableException $exception) {
+    foreach ($exception->issues as $issue) {
+        // 5, 2, '\1', IssueKind::UnsetBackreference: PCRE fails a backreference to a group not set, ECMA-262 matches nothing
+        // 8, 4, '(?R)', IssueKind::Recursion
+        [$issue->offset, $issue->length, $issue->construct, $issue->kind, $issue->reason];
+    }
+}
+```
+
+`IssueKind` is stable, to decide on; `reason` is for people. Recursion, conditionals, backtracking verbs, `\G`,
+`\K`, `\X`, `\C`, callouts, branch resets, duplicate names, a backreference under `i` or to a group that may not
+be set, and atomic groups, possessive repeats or backreferences inside a lookbehind (ECMA-262 reads it
+backwards) are refused. Without `u` PCRE reads bytes, so whatever can take one byte of a character (`.`, `[^a]`,
+`\W`, a byte above 0x7F) is refused too: add `u`, or pass `assumeUtf8: true` to read the pattern as if it had it.
+`modifiers: true` writes letters under `i` as ES2025 `(?i:…)` groups.
+
+Checked by running both engines: `Ecma262\DifferentialTest` translates the patterns of both corpora and has Node
+run each on the subjects of the PCRE2 test suite and on generated strings, each also with a line break, a letter
+beyond ASCII and a character beyond U+FFFF around it — 2 490 patterns and 200 000 subjects, with no difference.
+Unicode properties written as `\p{…}` use the engine's Unicode version, which may be newer than PCRE's.
+
 ## Command line
 
 `vendor/bin/regex` does it for one pattern, with no analyser:

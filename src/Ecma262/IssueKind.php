@@ -1,0 +1,97 @@
+<?php
+
+declare(strict_types=1);
+
+namespace EugeneErg\RegularExpression\Ecma262;
+
+/**
+ * Why a construct has no ECMA-262 equivalent: stable codes to decide on. A minor release may add
+ * cases, so a match over them needs a default.
+ */
+enum IssueKind: string
+{
+    /**
+     * (?R), (?1), (?&name).
+     */
+    case Recursion = 'recursion';
+
+    /**
+     * (?(1)…|…).
+     */
+    case Conditional = 'conditional';
+
+    /**
+     * (*SKIP), (*PRUNE), (*COMMIT), (*ACCEPT), (*sr:…), (*napla:…) and the other (*…) constructs.
+     */
+    case BacktrackingVerb = 'backtracking-verb';
+
+    /**
+     * (*CRLF), (*ANYCRLF), (*ANY), (*CR), (*NUL), (*UCP), (*NOTEMPTY).
+     */
+    case StartOption = 'start-option';
+
+    /**
+     * (?C1).
+     */
+    case Callout = 'callout';
+
+    /**
+     * (?|…).
+     */
+    case BranchReset = 'branch-reset';
+
+    /**
+     * two groups of one name: the J modifier, (?J).
+     */
+    case DuplicateName = 'duplicate-name';
+
+    /**
+     * \1 under i.
+     */
+    case CaselessBackreference = 'backreference-caseless';
+
+    /**
+     * a backreference to a group that may not be set there: PCRE fails, ECMA-262 matches nothing.
+     */
+    case UnsetBackreference = 'backreference-unset';
+
+    /**
+     * an atomic group, a possessive repeat or a backreference inside a lookbehind, which ECMA-262 reads backwards.
+     */
+    case Lookbehind = 'lookbehind';
+
+    /**
+     * \G.
+     */
+    case MatchStart = 'match-start';
+
+    /**
+     * \K.
+     */
+    case Keep = 'keep';
+
+    /**
+     * \C.
+     */
+    case SingleByte = 'single-byte';
+
+    /**
+     * \X.
+     */
+    case Grapheme = 'grapheme';
+
+    /**
+     * \p{…} with no ECMA-262 equivalent.
+     */
+    case UnicodeProperty = 'unicode-property';
+
+    /**
+     * a byte above 0x7F in a pattern without u, written or escaped (\xFF).
+     */
+    case Bytes = 'bytes';
+
+    /**
+     * without u: what can take one byte of a character (., [^a], \W, \S, \D, \h, \v, \R …).
+     */
+    case ByteSemantics = 'byte-semantics';
+}
