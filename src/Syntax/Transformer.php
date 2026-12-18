@@ -50,7 +50,11 @@ final class Transformer
         $transformer = new self($modifiers, Closure::fromCallable($replace));
         $body = $transformer->node($tree->body, new Context(options: $transformer->options->current));
 
-        return new Pattern(self::as(Alternation::class, $body ?? $tree->body, $tree->body), $tree->groups, ...$tree->options);
+        $new = new Pattern(self::as(Alternation::class, $body ?? $tree->body, $tree->body), $tree->groups, ...$tree->options);
+        // the nodes kept as they were keep where they were written
+        $new->positions->copy($tree->positions);
+
+        return $new;
     }
 
     /**

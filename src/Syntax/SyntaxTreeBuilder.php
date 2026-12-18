@@ -95,8 +95,11 @@ final class SyntaxTreeBuilder
      * @param bool $utf the pattern is UTF-8 (u modifier or (*UTF))
      * @param bool $noAutoCapture the n modifier: plain ( ) groups do not capture
      */
+    private Positions $positions;
+
     public function __construct(private readonly bool $utf, private bool $noAutoCapture = false)
     {
+        $this->positions = new Positions();
     }
 
     /**
@@ -124,12 +127,13 @@ final class SyntaxTreeBuilder
 
     public function build(Node $root): Pattern
     {
+        $this->positions = new Positions($root->text);
         $options = [];
         $body = [];
 
         foreach ($root->children as $child) {
             if ($child instanceof Token && $child->name === PcreGrammar::START_OPTION) {
-                $options[] = new StartOption(substr($child->text, 2, -1));
+                $options[] = $this->at(new StartOption(substr($child->text, 2, -1)), $child);
             } else {
                 $body[] = $child;
             }
@@ -137,8 +141,26 @@ final class SyntaxTreeBuilder
 
         $alternation = $this->body($body);
         ksort($this->groups);
+        $pattern = new Pattern($alternation, $this->groups, ...$options);
+        $pattern->positions->copy($this->positions);
 
-        return new Pattern($alternation, $this->groups, ...$options);
+        return $pattern;
+    }
+
+    /**
+     * The node, its position noted: where the parser found it, in bytes.
+     *
+     * @template T of SyntaxNode|ClassItem|StartOption
+     *
+     * @param T $node
+     *
+     * @return T
+     */
+    private function at(SyntaxNode|ClassItem|StartOption $node, Node|Token $found, int|null $byteLength = null): SyntaxNode|ClassItem|StartOption
+    {
+        $this->positions->record($node, max(0, $found->offset), max(0, $byteLength ?? strlen($found->text)));
+
+        return $node;
     }
 
     /**
@@ -153,11 +175,20 @@ final class SyntaxTreeBuilder
         $highest = $start;
         $branches = [];
         $items = [];
+        // where the branch and the whole body start and end, in bytes
+        $branchStart = null;
+        $branchEnd = 0;
+        $bodyStart = null;
+        $bodyEnd = 0;
 
         foreach ($children as $child) {
+            $bodyStart ??= $child->offset;
+            $bodyEnd = $child->offset + strlen($child->text);
+
             if ($child instanceof Token && $child->name === PcreGrammar::BAR) {
-                $branches[] = new Sequence(...$items);
+                $branches[] = $this->span(new Sequence(...$items), $branchStart, $branchEnd);
                 $items = [];
+                $branchStart = null;
 
                 if ($branchReset) {
                     $highest = max($highest, $this->count);
@@ -167,12 +198,15 @@ final class SyntaxTreeBuilder
                 continue;
             }
 
+            $branchStart ??= $child->offset;
+            $branchEnd = $child->offset + strlen($child->text);
+
             if ($child instanceof Token && $child->name === PcreGrammar::SETTING) {
-                $items[] = $setting = new OptionSetting(
+                $items[] = $setting = $this->at(new OptionSetting(
                     str_replace('^', '', $child->groups['on'] ?? ''),
                     $child->groups['off'] ?? '',
                     isset($child->groups['reset']),
-                );
+                ), $child);
                 $this->setOptions($setting->on, $setting->off, $setting->reset);
 
                 continue;
@@ -183,7 +217,7 @@ final class SyntaxTreeBuilder
             }
         }
 
-        $branches[] = new Sequence(...$items);
+        $branches[] = $this->span(new Sequence(...$items), $branchStart, $branchEnd);
 
         if ($branchReset) {
             $this->count = max($highest, $this->count);
@@ -192,7 +226,25 @@ final class SyntaxTreeBuilder
         // an option setting lasts to the end of its group
         $this->noAutoCapture = $noAutoCapture;
 
-        return new Alternation(...$branches);
+        return $this->span(new Alternation(...$branches), $bodyStart, $bodyEnd);
+    }
+
+    /**
+     * The node, noted at the bytes from start to end, when anything was written there.
+     *
+     * @template T of SyntaxNode
+     *
+     * @param T $node
+     *
+     * @return T
+     */
+    private function span(SyntaxNode $node, int|null $start, int $end): SyntaxNode
+    {
+        if ($start !== null && $end > $start) {
+            $this->positions->record($node, max(0, $start), max(0, $end - $start));
+        }
+
+        return $node;
     }
 
     /**
@@ -202,9 +254,9 @@ final class SyntaxTreeBuilder
     {
         if ($item instanceof Token) {
             return match ($item->name) {
-                PcreGrammar::ANCHOR => [new Assertion($item->text)],
-                PcreGrammar::CALLOUT => [new Callout($item->groups['callout'] ?? '')],
-                PcreGrammar::VERB => [$this->verb($item)],
+                PcreGrammar::ANCHOR => [$this->at(new Assertion($item->text), $item)],
+                PcreGrammar::CALLOUT => [$this->at(new Callout($item->groups['callout'] ?? ''), $item)],
+                PcreGrammar::VERB => [$this->at($this->verb($item), $item)],
                 PcreGrammar::NOTHING => [],
                 default => throw new LogicException('Unexpected ' . $item->name . '.'),
             };
@@ -219,7 +271,10 @@ final class SyntaxTreeBuilder
 
         // a quantifier repeats the last character of \Q…\E or of an octal code with digits after it
         $last = array_pop($atom);
-        $atom[] = $this->quantified($last, $quantifier->text);
+        // the repeat starts where its atom does: the last character of \Q…\E starts after the first
+        $start = $this->positions->of($last)->byteOffset ?? $item->offset;
+        $atom[] = $repeat = $this->quantified($last, $quantifier->text);
+        $this->positions->record($repeat, max(0, $start), max(0, $item->offset + strlen($item->text) - $start));
 
         return $atom;
     }
@@ -230,26 +285,26 @@ final class SyntaxTreeBuilder
     private function atom(Node|Token $atom): array
     {
         if ($atom instanceof Node) {
-            return [match ($atom->name) {
+            return [$this->at(match ($atom->name) {
                 PcreGrammar::GROUP => $this->group($atom),
                 PcreGrammar::CONDITIONAL => $this->conditional($atom),
                 PcreGrammar::CLASS_ => $this->characterClass($atom),
                 default => throw new LogicException('Unexpected ' . $atom->name . '.'),
-            }];
+            }, $atom)];
         }
 
         return match ($atom->name) {
-            PcreGrammar::DOT => [new CharacterType(CharacterType::DOT)],
-            PcreGrammar::WORD_BOUNDARY_CLASS => [new Assertion($atom->text)],
-            PcreGrammar::VERB => [$this->verb($atom)],
+            PcreGrammar::DOT => [$this->at(new CharacterType(CharacterType::DOT), $atom)],
+            PcreGrammar::WORD_BOUNDARY_CLASS => [$this->at(new Assertion($atom->text), $atom)],
+            PcreGrammar::VERB => [$this->at($this->verb($atom), $atom)],
             PcreGrammar::QUOTE => $this->quote($atom),
-            PcreGrammar::NUMBER => $this->number($atom->groups['digits'] ?? '', false),
-            PcreGrammar::BACKREFERENCE => [new Backreference($this->reference($atom->groups))],
-            PcreGrammar::SUBROUTINE => [new Subroutine(
+            PcreGrammar::NUMBER => $this->number($atom, false),
+            PcreGrammar::BACKREFERENCE => [$this->at(new Backreference($this->reference($atom->groups)), $atom)],
+            PcreGrammar::SUBROUTINE => [$this->at(new Subroutine(
                 isset($atom->groups['recursion']) ? 0 : $this->reference($atom->groups),
                 $this->groupList($atom->groups['list'] ?? ''),
-            )],
-            PcreGrammar::EXTENDED_CLASS => [new ExtendedCharacterClass($atom->groups['body'] ?? '')],
+            ), $atom)],
+            PcreGrammar::EXTENDED_CLASS => [$this->at(new ExtendedCharacterClass($atom->groups['body'] ?? ''), $atom)],
             PcreGrammar::NOTHING => [],
             default => [$this->syntaxNode($this->classItem($atom))],
         };
@@ -270,11 +325,18 @@ final class SyntaxTreeBuilder
     private function quote(Token $quote): array
     {
         $text = $quote->groups['text'] ?? '';
+        // the characters start after \Q
+        $offset = $quote->offset + 2;
+        $literals = [];
 
-        return array_map(
-            fn (string $char): Literal => new Literal(self::code(Utf8::ord($char)), $this->utf),
-            Utf8::characters($text),
-        );
+        foreach (Utf8::characters($text) as $char) {
+            $literal = new Literal(self::code(Utf8::ord($char)), $this->utf);
+            $this->positions->record($literal, max(0, $offset), strlen($char));
+            $offset += strlen($char);
+            $literals[] = $literal;
+        }
+
+        return $literals;
     }
 
     /**
@@ -282,26 +344,44 @@ final class SyntaxTreeBuilder
      *
      * @return list<Backreference|Literal>
      */
-    private function number(string $digits, bool $inClass): array
+    private function number(Token $token, bool $inClass): array
     {
+        $digits = $token->groups['digits'] ?? '';
+        // the digits start after the backslash
+        $first = $token->offset + 1;
         $number = (int) $digits;
 
         // \8 or \9 and a number too big for a group: the digits themselves
         if (($digits[0] === '8' || $digits[0] === '9') && ($inClass || $number > 65535)) {
-            return array_map(fn (string $digit): Literal => new Literal(ord($digit), $this->utf), str_split($digits));
+            $literals = [];
+
+            foreach (str_split($digits) as $index => $digit) {
+                $literals[] = $literal = new Literal(ord($digit), $this->utf);
+                $this->positions->record($literal, max(0, $first + $index), 1);
+            }
+
+            return $literals;
         }
 
         if (!$inClass && ($number < 10 || $digits[0] === '8' || $digits[0] === '9' || $number <= $this->count)) {
-            return [new Backreference($number)];
+            return [$this->at(new Backreference($number), $token)];
         }
 
         // up to three octal digits, then the digits themselves
         $octal = substr($digits, 0, min(3, strspn($digits, '01234567')));
-        $result = $octal === '' ? [] : [new Literal(self::code(octdec($octal)), $this->utf)];
+        $result = [];
+
+        if ($octal !== '') {
+            $result[] = $code = new Literal(self::code(octdec($octal)), $this->utf);
+            // with its backslash
+            $this->positions->record($code, max(0, $token->offset), strlen($octal) + 1);
+        }
+
         $rest = substr($digits, strlen($octal));
 
-        foreach ($rest === '' ? [] : str_split($rest) as $digit) {
-            $result[] = new Literal(ord($digit), $this->utf);
+        foreach ($rest === '' ? [] : str_split($rest) as $index => $digit) {
+            $result[] = $literal = new Literal(ord($digit), $this->utf);
+            $this->positions->record($literal, max(0, $first + strlen($octal) + $index), 1);
         }
 
         return $result;
@@ -385,13 +465,13 @@ final class SyntaxTreeBuilder
             $child = array_shift($children);
 
             if ($child instanceof Token && $child->name === PcreGrammar::CALLOUT) {
-                $callout = new Callout($child->groups['callout'] ?? '');
+                $callout = $this->at(new Callout($child->groups['callout'] ?? ''), $child);
             } elseif ($child instanceof Token && $child->name === PcreGrammar::CONDITION) {
                 $condition = $this->condition($child->groups);
 
                 break;
             } elseif ($child instanceof Node) {
-                $condition = $this->group($child);
+                $condition = $this->at($this->group($child), $child);
 
                 break;
             }
@@ -465,6 +545,7 @@ final class SyntaxTreeBuilder
         $items = [];
         // an unescaped "-" after a character: a range if a character follows (as in [\Qa\E-\Qz\E])
         $dash = false;
+        $dashToken = null;
 
         foreach ($class->children as $index => $child) {
             if ($child instanceof Token && $child->name === PcreGrammar::NEGATE) {
@@ -476,14 +557,15 @@ final class SyntaxTreeBuilder
             if ($child instanceof Token && $child->name === PcreGrammar::CHAR && $child->text === '-' && !$dash
                 && end($items) instanceof Literal && isset($class->children[$index + 1])) {
                 $dash = true;
+                $dashToken = $child;
 
                 continue;
             }
 
             $new = match (true) {
-                $child instanceof Node => [new Range($this->classLiteral($child->children[0]), $this->classLiteral($child->children[1]))],
+                $child instanceof Node => [$this->at(new Range($this->classLiteral($child->children[0]), $this->classLiteral($child->children[1])), $child)],
                 $child->name === PcreGrammar::QUOTE => $this->quote($child),
-                $child->name === PcreGrammar::NUMBER => $this->number($child->groups['digits'] ?? '', true),
+                $child->name === PcreGrammar::NUMBER => $this->number($child, true),
                 $child->name === PcreGrammar::NOTHING => [],
                 default => [$this->classItem($child)],
             };
@@ -499,9 +581,15 @@ final class SyntaxTreeBuilder
                 if ($first instanceof Literal) {
                     $from = array_pop($items);
                     assert($from instanceof Literal);
-                    $new[0] = new Range($from, $first);
+                    $new[0] = $range = new Range($from, $first);
+                    $start = $this->positions->of($from)?->byteOffset;
+                    $end = $this->positions->of($first);
+
+                    if ($start !== null && $end !== null) {
+                        $this->positions->record($range, $start, max(0, $end->byteOffset + $end->byteLength - $start));
+                    }
                 } else {
-                    $items[] = new Literal(ord('-'), $this->utf);
+                    $items[] = $this->at(new Literal(ord('-'), $this->utf), $dashToken);
                 }
             }
 
@@ -512,7 +600,7 @@ final class SyntaxTreeBuilder
         }
 
         if ($dash) {
-            $items[] = new Literal(ord('-'), $this->utf);
+            $items[] = $this->at(new Literal(ord('-'), $this->utf), $dashToken);
         }
 
         return new CharacterClass($negative, ...$items);
@@ -521,7 +609,7 @@ final class SyntaxTreeBuilder
     private function classLiteral(Node|Token $token): Literal
     {
         if ($token instanceof Token && $token->name === PcreGrammar::NUMBER) {
-            $literal = $this->number($token->groups['digits'] ?? '', true)[0] ?? null;
+            $literal = $this->number($token, true)[0] ?? null;
             assert($literal instanceof Literal);
 
             return $literal;
@@ -540,6 +628,11 @@ final class SyntaxTreeBuilder
      * Characters, escapes and types that stand alone or in a class.
      */
     private function classItem(Token $token): ClassItem
+    {
+        return $this->at($this->classItemOf($token), $token);
+    }
+
+    private function classItemOf(Token $token): ClassItem
     {
         $groups = $token->groups;
 

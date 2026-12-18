@@ -188,6 +188,17 @@ $tree = Transformer::transform($re->syntaxTree(), fn (SyntaxNode $node, Context 
 
 The linter and the optimizer are built on them.
 
+The tree knows where the parser found each node: an offset and a length in characters of the pattern without its
+delimiters (code points when the pattern is UTF-8), the same in bytes, and the text written there. A node built
+later, by a `Transformer` callable or by hand, has no position; the nodes the callable keeps keep theirs.
+
+```php
+$tree = RegularExpression::fromPattern('/^пр(?>a|b)c++$/u')->syntaxTree();
+$position = $tree->positions->of($node);   // Syntax\Position or null
+$position->offset;                          // 10 for c++: characters, then byteOffset 12 in bytes
+$position->text;                            // 'c++'
+```
+
 A recursive pattern, with `(?(DEFINE)…)`, `(?&name)` or `(?R)`, can be made a parser that gives the tree of a
 subject, which PCRE cannot: [eugene-erg/regex-grammar](https://github.com/EugeneErg/regex-grammar).
 
