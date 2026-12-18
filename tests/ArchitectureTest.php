@@ -23,7 +23,7 @@ use function substr;
 /**
  * The dependencies of src/ go one way, from the integrations down to Text:
  *
- *     Text, the exception ← Syntax ← the core (RegularExpression, MatchResult …) ← Generation ← Analysis
+ *     Text, the exception ← Syntax ← the core (RegularExpression, MatchResult …) ← Generation ← Lint ← Analysis
  *         ← Integration, Faker, Rector ← PHPStan, Psalm, Cli
  *
  * A module uses its own classes and those of lower layers only. The edges the 3.0 work (#31) still
@@ -49,13 +49,14 @@ final class ArchitectureTest extends TestCase
         'MatchResult' => 2,
         'Capture' => 2,
         'Generation' => 3,
-        'Analysis' => 4,
-        'Integration' => 5,
-        'Faker' => 5,
-        'Rector' => 5,
-        'PHPStan' => 6,
-        'Psalm' => 6,
-        'Cli' => 6,
+        'Lint' => 4,
+        'Analysis' => 5,
+        'Integration' => 6,
+        'Faker' => 6,
+        'Rector' => 6,
+        'PHPStan' => 7,
+        'Psalm' => 7,
+        'Cli' => 7,
     ];
 
     /**
@@ -64,6 +65,7 @@ final class ArchitectureTest extends TestCase
     private const KNOWN = [
         'RegularExpression.php → Analysis' => 'step 5: the tools leave the core',
         'RegularExpression.php → Generation' => 'step 5: the tools leave the core',
+        'RegularExpression.php → Lint' => 'step 5: the tools leave the core',
         'Syntax/VersionRequirements.php → RegularExpression' => 'step 5: a tool, it moves out of Syntax',
     ];
 

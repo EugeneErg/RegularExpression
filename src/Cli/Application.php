@@ -4,9 +4,10 @@ declare(strict_types=1);
 
 namespace EugeneErg\RegularExpression\Cli;
 
-use EugeneErg\RegularExpression\Analysis\Finding;
 use EugeneErg\RegularExpression\Generation\StringGenerator;
 use EugeneErg\RegularExpression\Integration\Checks;
+use EugeneErg\RegularExpression\Lint\Finding;
+use EugeneErg\RegularExpression\Lint\Linter;
 use EugeneErg\RegularExpression\RegularExpression;
 use EugeneErg\RegularExpression\RegularExpressionException;
 use PhpParser\Error;
@@ -28,6 +29,7 @@ use function is_string;
 use function json_encode;
 use function max;
 use function preg_match;
+use function preg_split;
 use function rtrim;
 use function sprintf;
 use function stream_get_contents;
@@ -39,6 +41,7 @@ use const JSON_THROW_ON_ERROR;
 use const JSON_UNESCAPED_SLASHES;
 use const JSON_UNESCAPED_UNICODE;
 use const PHP_EOL;
+use const PREG_SPLIT_NO_EMPTY;
 use const STDIN;
 
 /**
@@ -54,13 +57,13 @@ use const STDIN;
 final class Application
 {
     private const COMMANDS = [
-        'lint' => 'errors, likely mistakes and, with --all, notes',
+        'lint' => 'errors, likely mistakes and, with --all, notes; --without=code,code leaves codes out',
         'explain' => 'the pattern in plain English',
         'optimize' => 'the same pattern shorter, and what changed',
         'generate' => 'strings it matches; --count=5 --min=3 --max=10, --not for near misses, --containing for search patterns, --seed=1',
         'redos' => 'inputs PCRE gives up on; --seconds=5',
         'pcre' => 'the PCRE2 release each piece of syntax needs',
-        'scan' => 'the patterns in PHP files and directories, checked by lint and redos; --all, --json, --github, --no-redos, --seconds=1',
+        'scan' => 'the patterns in PHP files and directories, checked by lint and redos; --all, --json, --github, --no-redos, --without=code,code, --seconds=1',
     ];
 
     /**
@@ -91,6 +94,22 @@ final class Application
     }
 
     /**
+     * The codes --without=code,code leaves out.
+     *
+     * @param array<string, string|true> $options
+     *
+     * @return list<string>
+     */
+    private static function without(array $options): array
+    {
+        $codes = $options['without'] ?? '';
+
+        $split = is_string($codes) ? preg_split('{[\\s,]+}', $codes, -1, PREG_SPLIT_NO_EMPTY) : false;
+
+        return $split === false ? [] : $split;
+    }
+
+    /**
      * --name=value and --flag apart from the patterns; a pattern may start with -, so only known options are options.
      *
      * @param list<string> $arguments
@@ -103,7 +122,7 @@ final class Application
         $patterns = [];
 
         foreach ($arguments as $argument) {
-            if (preg_match('{^--(all|json|github|no-redos|not|containing|count|min|max|seed|seconds)(?:=(.*))?$}s', $argument, $match) === 1) {
+            if (preg_match('{^--(all|json|github|no-redos|without|not|containing|count|min|max|seed|seconds)(?:=(.*))?$}s', $argument, $match) === 1) {
                 $options[$match[1]] = $match[2] ?? true;
             } elseif ($argument === '--') {
                 continue;
@@ -200,7 +219,7 @@ final class Application
         $findings = [];
         $failed = false;
 
-        foreach ($regex->lint((float) ($options['seconds'] ?? 1.0)) as $finding) {
+        foreach (Linter::default()->without(...self::without($options))->lint($regex, (float) ($options['seconds'] ?? 1.0)) as $finding) {
             if ($finding->severity !== Finding::INFO || isset($options['all'])) {
                 $findings[] = $finding;
                 $failed = $failed || $finding->severity !== Finding::INFO;
@@ -259,6 +278,7 @@ final class Application
             simplifications: isset($options['all']),
             reDoS: !isset($options['no-redos']),
             reDoSSeconds: (float) ($options['seconds'] ?? 1.0),
+            without: self::without($options),
         ));
         $reports = [];
         $unread = false;

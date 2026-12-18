@@ -31,9 +31,12 @@ final class LintRule implements Rule
 
     private Checks $checks;
 
-    public function __construct(private readonly bool $enabled = true, bool $simplifications = false)
+    /**
+     * @param list<string> $without the codes of the findings not reported
+     */
+    public function __construct(private readonly bool $enabled = true, bool $simplifications = false, array $without = [])
     {
-        $this->checks = new Checks(simplifications: $simplifications);
+        $this->checks = new Checks(simplifications: $simplifications, without: $without);
     }
 
     public function getNodeType(): string

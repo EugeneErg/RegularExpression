@@ -230,6 +230,32 @@ foreach (RegularExpression::fromPattern('/^(?:jpe?g|png|gif)$|[A-z]+\.[jpg|png]/
 35 rules in all. A rule says something only when it is sure. Tested on the PCRE2 test suite and on 671 patterns from real code:
 each part said never to match changes nothing when made `(*FAIL)`, and each simplification matches the same.
 
+The rules are classes of `Lint\Rules`, each reporting the codes its `codes()` lists. Leave codes out, or add a
+rule of your own — a `NodeRule` judges each node of the tree with its `Syntax\Context`, a `PatternRule` the
+pattern as a whole:
+
+```php
+use EugeneErg\RegularExpression\Lint\{Check, Finding, Linter, NodeRule};
+
+$linter = Linter::default()->without('class.single', 'redos');
+
+$linter = $linter->with(new class implements NodeRule {
+    public function codes(): array { return ['team.noDotStar']; }
+
+    public function checkNode(SyntaxNode $node, Check $check): void
+    {
+        if ((string) $node === '.*' && !$check->context->atEnd()) {
+            $check->report('team.noDotStar', Finding::WARNING, '.* in the middle backtracks', (string) $node);
+        }
+    }
+});
+
+$linter->lint($regex);
+```
+
+`vendor/bin/regex lint` and `scan` take `--without=class.single,redos`; the PHPStan extension and the Psalm plugin
+`lintWithout`.
+
 `optimize()` makes the simplifications:
 
 ```php
@@ -241,7 +267,8 @@ $o->changes;     // ['[0-9] becomes \d', '\d\d\d\d becomes \d{4}', …]
 Every rewrite keeps what the pattern matches, groups and offsets included; PCRE checks it on strings made
 from both patterns and their near misses, and rewrites it disagrees with are dropped. It is a check, not a
 proof. The PHPStan extension reports the errors and likely mistakes of constant patterns; the
-notes with `parameters: regularExpression: {lintSimplifications: true}`, none with `lint: false`.
+notes with `parameters: regularExpression: {lintSimplifications: true}`, none with `lint: false`, all but some
+with `lintWithout: [class.single, …]`.
 
 ## PCRE versions
 
@@ -350,6 +377,7 @@ or in `psalm.xml`, with the settings of the PHPStan extension, all optional:
         <reDoSSeconds>1.0</reDoSSeconds>
         <lint>true</lint>
         <lintSimplifications>false</lintSimplifications>
+        <lintWithout>class.single, alternation.characters</lintWithout>
         <frameworks>true</frameworks>
     </pluginClass>
 </plugins>

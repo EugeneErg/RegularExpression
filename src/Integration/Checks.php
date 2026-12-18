@@ -4,8 +4,9 @@ declare(strict_types=1);
 
 namespace EugeneErg\RegularExpression\Integration;
 
-use EugeneErg\RegularExpression\Analysis\Finding;
 use EugeneErg\RegularExpression\Analysis\Vulnerability;
+use EugeneErg\RegularExpression\Lint\Finding;
+use EugeneErg\RegularExpression\Lint\Linter;
 use EugeneErg\RegularExpression\RegularExpression;
 use EugeneErg\RegularExpression\RegularExpressionException;
 use EugeneErg\RegularExpression\Text\Utf8;
@@ -38,11 +39,15 @@ final class Checks
      */
     private array $checked = [];
 
+    /**
+     * @param list<string> $without the codes of the findings not reported, such as "class.single"
+     */
     public function __construct(
         public readonly bool $lint = true,
         public readonly bool $simplifications = false,
         public readonly bool $reDoS = true,
         public readonly float $reDoSSeconds = 1.0,
+        public readonly array $without = [],
     ) {
     }
 
@@ -118,7 +123,7 @@ final class Checks
         $source = (string) $regex;
         $found = [];
 
-        foreach ($regex->lint(0) as $finding) {
+        foreach (Linter::default()->without(...$this->without)->lint($regex, 0) as $finding) {
             if ($finding->severity !== Finding::INFO || $this->simplifications) {
                 $found[] = [sprintf('%s: %s', $source, self::finding($finding)), $finding->rule];
             }
@@ -152,7 +157,7 @@ final class Checks
             $regex = $pattern->fragment
                 ? new RegularExpression('^(?:' . preg_replace(['{^(?:\\^|\\\\A)}', '{(?<!\\\\)(?:\\$|\\\\[zZ])$}'], '', $pattern->source) . ')$', 'sDu', '#')
                 : RegularExpression::fromPattern($pattern->source);
-            $findings = $regex->lint($this->reDoS ? $this->reDoSSeconds : 0);
+            $findings = Linter::default()->without(...$this->without)->lint($regex, $this->reDoS ? $this->reDoSSeconds : 0);
         } catch (RegularExpressionException $exception) {
             // an offset in the route's pattern is not one in the part
             $message = $pattern->note ?? 'invalid regular expression: ' . preg_replace(['{^preg_match\\(\\): }', $pattern->fragment ? '{ at offset \\d+$}' : '{(?!)}'], '', $exception->getMessage());
