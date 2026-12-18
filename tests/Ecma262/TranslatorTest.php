@@ -77,6 +77,15 @@ final class TranslatorTest extends TestCase
     }
 
     #[Test]
+    public function writesUnicodeWordCharactersAsProperties(): void
+    {
+        $pattern = (new Translator())->fromPcre(RegularExpression::fromPattern('/^[\\w.-]+$/Du'))->pattern;
+
+        // PCRE2 10.43 adds the non-spacing marks and the connector punctuation to \w with u
+        $this->assertContains($pattern, ['^[\\p{L}\\p{N}_\\-\\.]+$', '^[\\p{L}\\p{N}\\p{Mn}\\p{Pc}\\-\\.]+$']);
+    }
+
+    #[Test]
     public function saysWhatTheTranslationNeeds(): void
     {
         $translator = new Translator();
