@@ -52,6 +52,7 @@ final class ArchitectureTest extends TestCase
         'Generation' => 3,
         'Explain' => 3,
         'Pcre' => 3,
+        'Ecma262' => 3,
         'ReDoS' => 4,
         'Lint' => 5,
         'Optimize' => 6,
