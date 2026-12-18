@@ -102,7 +102,7 @@
 {"pattern":"/\\A[\\pL\\pM\\pN]+\\z/u","simplest":"a"}
 {"pattern":"/^[+-]?\\d*+\\.?+(\\d*+)$/","simplest":""}
 {"pattern":"/^\\s*[+-]?\\d+\\s*\\z/","simplest":"0"}
-{"pattern":"/[^\\x00-\\x7F]/u","simplest":""}
+{"pattern":"/[^\\x00-\\x7F]/u","simplest":"á"}
 {"pattern":"/[\\r\\n]/","simplest":"\n"}
 {"pattern":"/\\[(.*)\\]/","simplest":"[]"}
 {"pattern":"/^#(?:(?:[0-9a-f]{3}){1,2}|(?:[0-9a-f]{4}){1,2})$/i","simplest":"#aaa"}
@@ -447,8 +447,8 @@
 {"pattern":"/^[a-z0-9@_\\.\\-]*$/i","simplest":""}
 {"pattern":"/[^\\p{L}]++/u","simplest":"0"}
 {"pattern":"/(?![\\p{Cyrillic}\\p{Greek}])\\p{Latin}/u","simplest":"a"}
-{"pattern":"/(?![\\p{Latin}\\p{Greek}])\\p{Cyrillic}/u","simplest":"Ѐ"}
-{"pattern":"/(?![\\p{Latin}\\p{Cyrillic}])\\p{Greek}/u","simplest":"͂"}
+{"pattern":"/(?![\\p{Latin}\\p{Greek}])\\p{Cyrillic}/u","simplest":"а"}
+{"pattern":"/(?![\\p{Latin}\\p{Cyrillic}])\\p{Greek}/u","simplest":"ͱ"}
 {"pattern":"/[^A-Za-z0-9]/","simplest":"!"}
 {"pattern":"/[^A-Za-z]/","simplest":"0"}
 {"pattern":"/[^\\x00-\\x1f\\x7f]/","simplest":"a"}
@@ -632,7 +632,7 @@
 {"pattern":"/&#(?:0*([0-9]++)|[xX]0*([0-9a-fA-F]++));/","simplest":"&#0;"}
 {"pattern":"/\\G(?:[\\x00-\\x7F]|[\\xC2-\\xDF][\\x80-\\xBF]|\\xE0[\\xA0-\\xBF][\\x80-\\xBF]|[\\xE1-\\xEC\\xEE\\xEF][\\x80-\\xBF]{2}|\\xED[\\x80-\\x9F][\\x80-\\xBF]|\\xF0[\\x90-\\xBF][\\x80-\\xBF]{2}|[\\xF1-\\xF3][\\x80-\\xBF]{3}|\\xF4[\\x80-\\x8F][\\x80-\\xBF]{2})*+\\K(?:\\xE0[\\xA0-\\xBF]|[\\xE1-\\xEC\\xEE\\xEF][\\x80-\\xBF]|\\xED[\\x80-\\x9F]|\\xF0[\\x90-\\xBF][\\x80-\\xBF]?|[\\xF1-\\xF3][\\x80-\\xBF]{1,2}|\\xF4[\\x80-\\x8F][\\x80-\\xBF]?|[\\x80-\\xFF])/","hex":"e0a0"}
 {"pattern":"/[^\\w#\\-.:]/","simplest":"!"}
-{"pattern":"/[^\\x00-\\x{2FF}]/u","simplest":"̀"}
+{"pattern":"/[^\\x00-\\x{2FF}]/u","simplest":"ͳ"}
 {"pattern":"/\\r\\n?|\\n/","simplest":"\r"}
 {"pattern":"/\\r?\\n/","simplest":"\n"}
 {"pattern":"/.{1,10000}/u","simplest":"a"}
@@ -643,7 +643,7 @@
 {"pattern":"/--------+\\r?\\n.+?(\\d+)\\r?\\n.+?(\\d+)\\r?\\n/","simplest":"--------\na0\na0\n"}
 {"pattern":"/\u001b\\[[^m]*m/","simplest":"\u001b[m"}
 {"pattern":"/\\033]8;[^;]*;[^\\033]*\\033\\\\/","simplest":"\u001b]8;;\u001b\\"}
-{"pattern":"/[^\\x00-\\x{10FF}]/u","simplest":"ᄀ"}
+{"pattern":"/[^\\x00-\\x{10FF}]/u","simplest":"ℽ"}
 {"pattern":"/^<(\\w+|(\\w+=[\\w,]+;?)*)>.+<\\/(\\w+|(\\w+=\\w+;?)*)?>$/","simplest":"<a>a</>"}
 {"pattern":"#(?<!\\\\)<(?:[a-z](?:[^\\\\<>]++|\\\\.)*+|/(?:[a-z][^<>]*+)?)>#i","simplest":"<a>"}
 {"pattern":"/(?<=\\n)/","none":true}

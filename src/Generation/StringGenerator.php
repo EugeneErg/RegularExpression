@@ -31,6 +31,8 @@ use function count;
 use function in_array;
 use function is_int;
 use function is_string;
+use function mb_ord;
+use function ord;
 use function strlen;
 
 use const PCRE_VERSION;
@@ -348,31 +350,33 @@ final class StringGenerator
 
     /**
      * The character a person reads most easily: a small letter, a capital, a digit, other printable
-     * ASCII, a space, then the rest in the order given.
+     * ASCII, a space, then a small letter, a letter and a digit beyond ASCII; the lowest of them.
      *
      * @param non-empty-list<string> $characters
      */
     private static function plainest(array $characters): string
     {
         $best = $characters[0];
-        $bestRank = 6;
+        $bestKey = [9, 0];
 
         foreach ($characters as $character) {
+            $single = strlen($character) === 1;
             $rank = match (true) {
-                $character >= 'a' && $character <= 'z' && strlen($character) === 1 => 0,
-                $character >= 'A' && $character <= 'Z' && strlen($character) === 1 => 1,
-                $character >= '0' && $character <= '9' && strlen($character) === 1 => 2,
-                $character > ' ' && $character < "\x7F" && strlen($character) === 1 => 3,
+                $single && $character >= 'a' && $character <= 'z' => 0,
+                $single && $character >= 'A' && $character <= 'Z' => 1,
+                $single && $character >= '0' && $character <= '9' => 2,
+                $single && $character > ' ' && $character < "\x7F" => 3,
                 $character === ' ' => 4,
-                default => 5,
+                preg_match('{^\\p{Ll}$}u', $character) === 1 => 5,
+                preg_match('{^\\p{L}$}u', $character) === 1 => 6,
+                preg_match('{^\\p{N}$}u', $character) === 1 => 7,
+                default => 8,
             };
+            // the lowest code point of a rank: the same character whatever order the characters came in
+            $key = [$rank, $single ? ord($character) : mb_ord($character, 'UTF-8')];
 
-            if ($rank < $bestRank) {
-                [$best, $bestRank] = [$character, $rank];
-
-                if ($rank === 0) {
-                    break;
-                }
+            if ($key < $bestKey) {
+                [$best, $bestKey] = [$character, $key];
             }
         }
 
