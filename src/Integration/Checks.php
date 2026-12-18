@@ -140,7 +140,7 @@ final class Checks
      */
     public function framework(FrameworkPattern $pattern): array
     {
-        $key = ($pattern->fragment ? 'f' : 'p') . ($pattern->note === null ? '' : 'n') . $pattern->source;
+        $key = ($pattern->fragment ? 'f' : 'p') . ($pattern->note === null ? '' : 'n') . $pattern->where . "\0" . $pattern->source;
 
         return $this->checked[$key] ??= $this->checkFramework($pattern);
     }

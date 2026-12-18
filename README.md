@@ -55,7 +55,7 @@ a positive lookbehind may also write its text over the end of what came before i
 `([ab])...(?<=\1)z` is met at once. A branch with an end anchor that more text must follow (`(\s|$)` before
 `\w+`) is not taken. `(*ACCEPT)` ends the subroutine call or the match it is in. Every string is matched
 against the whole pattern before it is returned. A pattern no string matches as a whole (`a^b`, `(?<=a)b`,
-endless recursion) throws `RegularExpressionException` after `attempts` tries, and one longer than
+endless recursion) throws `Generation\NoStringFoundException` after `attempts` tries, and one longer than
 `maxLength` at once. On the PCRE2 test suite, a string is found for every one of the 1 378 patterns that some
 subject of the suite matches as a whole.
 
@@ -83,6 +83,18 @@ $faker->unique()->regex('/[a-z]{3}/');
 ```
 
 `$faker->seed()` makes the strings repeat. `fakerphp/faker` is not a dependency: install it yourself.
+
+### The simplest string, for people to read
+
+```php
+(new StringGenerator())->simplest(RegularExpression::fromPattern('/^[A-Z]{3}-\d{4}$/'));   // "AAA-0000", every time
+```
+
+The first branch, the fewest repeats, the plainest character of each class — a small letter, a capital, a
+digit, other printable ASCII — and the case as written. Where a lookaround or a backreference refuses that
+string, the search goes on with a fixed seed and any character. No randomness: a pattern gives the same string
+every time and in every 3.x release, held by a test over 671 real patterns. For examples in documentation
+and in messages. A pattern that cannot match throws `Generation\NoStringFoundException`.
 
 ### Length, several strings, strings that do not match
 
@@ -145,7 +157,8 @@ $date->filter(['2026-12', 'none']);                              // [0 => '2026-
   (`group()` gives null, `has()` false), not `''`. `capture()` gives a group's text with its offset in bytes.
 - Every `preg_*` error — the backtrack limit, broken UTF-8 — throws `RegularExpressionException`; it is never
   taken for "no match".
-- An invalid pattern or modifier throws when the object is created.
+- An invalid pattern or modifier throws `InvalidPatternException` (a `RegularExpressionException`) when the object
+  is created.
 - `RegularExpression::literal('a.b')` is a pattern that matches exactly that text; `quote()` gives the escaped text.
 - `RegularExpression::template('^{{user}}@{{domain}}$', ['user' => $input, 'domain' => 'example.com'])` puts values
   from users into a pattern as plain text — escaped for every mode, the `x` modifier and character classes
@@ -439,9 +452,9 @@ RegularExpression::fromPattern('/^(a+)+$/');   // error: … can backtrack witho
 - The ReDoS check runs the patterns through PCRE at analysis (1 s each at most). Switch it off or give it
   more time: `parameters: regularExpression: {reDoS: false, reDoSSeconds: 1.0}`.
 
-### Patterns of Laravel and Symfony
+### Patterns of Laravel, Symfony and Assert
 
-Frameworks keep patterns in plain strings, where nothing tells PHPStan they are patterns. The extension knows
+Frameworks and validation libraries keep patterns in plain strings, where nothing tells PHPStan they are patterns. The extension knows
 where to look, and checks them as it checks its own — compiling, lint, ReDoS:
 
 ```php
@@ -453,11 +466,15 @@ $request->validate(['email' => 'required|regex:/^[jpg|png]$/D']);
 // error: Symfony Regex constraint /^(/: invalid regular expression: … missing closing parenthesis at offset 2.
 #[Route('/user/{x}', requirements: ['x' => 'a\bb'])]
 // error: Symfony route requirement for {x} a\bb: \b between a and b is never true: this never matches, at \b.
+Assert::key('code')->regex('/^(a+)+$/');
+// error: Assert regex rule /^(a+)+$/: can backtrack without end (exponential ReDoS): …
 ```
 
 - Laravel: `where()` of a route, `Route::pattern()` and `patterns()`, `regex:` and `not_regex:` rules — split at `|`
   as Laravel splits a field's rules given as a string.
 - Symfony: the `Regex` constraint (attribute or `new`), the `requirements` of a route attribute.
+- [eugene-erg/assert](https://github.com/EugeneErg/Assert): `Assert::regex()`, `regex()` in a rule chain, the
+  `#[Regex]` attribute. A pattern that is not a constant string, such as `Assert::ref(…)`, is left alone.
 - A route's part is checked as the router compiles it: anchored, with `sDu`.
 - The frameworks need not be installed with this package, nor this package know their versions: their classes
   are known by name. Off with `parameters: regularExpression: {frameworks: false}`.
