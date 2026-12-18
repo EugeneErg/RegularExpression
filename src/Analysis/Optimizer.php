@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace EugeneErg\RegularExpression\Analysis;
 
 use EugeneErg\RegularExpression\Generation\StringGenerator;
+use EugeneErg\RegularExpression\Lint\Linter;
 use EugeneErg\RegularExpression\RegularExpression;
 use EugeneErg\RegularExpression\RegularExpressionException;
 use EugeneErg\RegularExpression\Syntax\Context;
+use EugeneErg\RegularExpression\Syntax\Facts;
 use EugeneErg\RegularExpression\Syntax\Nodes\Alternation;
 use EugeneErg\RegularExpression\Syntax\Nodes\CharacterClass;
 use EugeneErg\RegularExpression\Syntax\Nodes\CharacterType;
@@ -53,11 +55,6 @@ use const PREG_OFFSET_CAPTURE;
  */
 final class Optimizer
 {
-    /**
-     * the characters that cannot be seen: spaces, controls and format characters, and the Hangul fillers.
-     */
-    public const INVISIBLE = '\\p{Z}\\p{Cc}\\p{Cf}\\x{115F}\\x{1160}\\x{3164}\\x{FFA0}';
-
     public const CLASSES = 'classes';
 
     public const DIGITS = 'digits';
@@ -176,7 +173,7 @@ final class Optimizer
 
         // characters that cannot be seen are written as \x{…}, never as they are
         return str_contains($modifiers, 'u') ? (string) preg_replace_callback(
-            '{(?![ ])[' . self::INVISIBLE . ']}u',
+            '{(?![ ])[' . Facts::INVISIBLE . ']}u',
             static fn (array $match): string => sprintf('\\x{%x}', Utf8::ord($match[0])),
             $pattern,
         ) : $pattern;
@@ -195,7 +192,7 @@ final class Optimizer
             if ($item instanceof CharacterClass && !$item->negative) {
                 $items = [...$items, ...$item->items];
             } elseif ($item instanceof Literal || $item instanceof UnicodeProperty
-                || ($item instanceof CharacterType && Linter::isCharacter($item) && $item->type !== CharacterType::DOT && $item->type !== 'N')) {
+                || ($item instanceof CharacterType && Facts::isCharacter($item) && $item->type !== CharacterType::DOT && $item->type !== 'N')) {
                 $items[] = $item;
             } else {
                 return null;
@@ -274,7 +271,7 @@ final class Optimizer
         $modifiers = $regex->modifiers;
 
         if ($this->on(self::MODIFIERS)) {
-            foreach ((new Linter())->lint($regex, 0) as $finding) {
+            foreach (Linter::default()->lint($regex, 0) as $finding) {
                 if ($finding->rule === 'modifier.unused') {
                     $modifiers = str_replace($finding->part, '', $modifiers);
                     $this->changes[] = sprintf('the %s modifier, which changes nothing, is left out', $finding->part);
@@ -334,7 +331,7 @@ final class Optimizer
         foreach ($alternation->branches as $branch) {
             $text = (string) $branch;
 
-            if ($this->on(self::BRANCHES) && isset($seen[$text]) && !Linter::captures($branch)) {
+            if ($this->on(self::BRANCHES) && isset($seen[$text]) && !Facts::captures($branch)) {
                 $this->changes[] = sprintf('the branch %s, written twice, is left once', $text === '' ? '(empty)' : $text);
 
                 continue;
@@ -388,10 +385,10 @@ final class Optimizer
         $count = count($items);
 
         for ($start = 0; $start < $count; $start = $end) {
-            $key = Linter::runKey($items[$start]);
+            $key = Facts::runKey($items[$start]);
             $end = $start + 1;
 
-            while ($key !== null && $end < $count && Linter::runKey($items[$end]) === $key) {
+            while ($key !== null && $end < $count && Facts::runKey($items[$end]) === $key) {
                 ++$end;
             }
 
@@ -402,7 +399,7 @@ final class Optimizer
                 $quantified = $quantified || $item instanceof Quantified;
             }
 
-            [$atom, $min, $max] = Linter::merge($run);
+            [$atom, $min, $max] = Facts::merge($run);
             $merged = $min === 1 && $max === 1 ? $atom : new Quantified($atom, $min, $max);
             $text = implode('', array_map(strval(...), $run));
 
@@ -428,21 +425,21 @@ final class Optimizer
 
         // (?:a)+: a+
         if ($this->on(self::GROUPS) && self::plain($node) && count($node->body->branches) === 1
-            && count($node->body->branches[0]->items) === 1 && Linter::isAtom($node->body->branches[0]->items[0])) {
+            && count($node->body->branches[0]->items) === 1 && Facts::isAtom($node->body->branches[0]->items[0])) {
             $this->changes[] = sprintf('%s becomes %s', $node, $node->body->branches[0]->items[0]);
             $node = $node->body->branches[0]->items[0];
         }
 
         $quantified = new Quantified($node, $quantified->min, $quantified->max, $quantified->mode);
 
-        if ($this->on(self::QUANTIFIERS) && !Linter::captures($node)) {
+        if ($this->on(self::QUANTIFIERS) && !Facts::captures($node)) {
             if ($quantified->max === 0) {
                 $this->changes[] = sprintf('%s, repeated no times, is left out', $quantified);
 
                 return null;
             }
 
-            if ($quantified->min === 1 && $quantified->max === 1 && ($quantified->mode !== Quantified::POSSESSIVE || Linter::isCharacter($node))) {
+            if ($quantified->min === 1 && $quantified->max === 1 && ($quantified->mode !== Quantified::POSSESSIVE || Facts::isCharacter($node))) {
                 $this->changes[] = sprintf('%s becomes %s', $quantified, $node);
 
                 return $node;
@@ -452,7 +449,7 @@ final class Optimizer
         $lazy = $quantified->mode === Quantified::LAZY && !$this->ungreedy
             || $quantified->mode === Quantified::GREEDY && $this->ungreedy && $quantified->min !== $quantified->max;
 
-        if ($this->on(self::LAZY_END) && $atEnd && $lazy && !$this->calls && !Linter::captures($node)) {
+        if ($this->on(self::LAZY_END) && $atEnd && $lazy && !$this->calls && !Facts::captures($node)) {
             $short = match ($quantified->min) {
                 0 => null,
                 1 => $node,
@@ -481,7 +478,7 @@ final class Optimizer
             }
 
             $class = new CharacterClass($class->negative, ...$items);
-            [$class, $removed] = Linter::withoutDuplicates($class, $this->caseless);
+            [$class, $removed] = Facts::withoutDuplicates($class, $this->caseless);
 
             if ($removed !== []) {
                 $this->changes[] = sprintf('%s, matched by other members, is left out of the class', implode(', ', $removed));
@@ -491,7 +488,7 @@ final class Optimizer
         $item = count($class->items) === 1 ? $class->items[0] : null;
 
         if ($this->on(self::CLASSES) && !$class->negative && ($item instanceof Literal || $item instanceof UnicodeProperty
-            || ($item instanceof CharacterType && Linter::isCharacter($item)))) {
+            || ($item instanceof CharacterType && Facts::isCharacter($item)))) {
             $this->changes[] = sprintf('%s becomes %s', $class, $item);
 
             return $item;

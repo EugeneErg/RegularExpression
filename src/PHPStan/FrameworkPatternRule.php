@@ -21,14 +21,18 @@ final class FrameworkPatternRule implements Rule
 {
     private Checks $checks;
 
+    /**
+     * @param list<string> $without the codes of the findings not reported
+     */
     public function __construct(
         private readonly bool $enabled = true,
         bool $lint = true,
         bool $simplifications = false,
         bool $reDoS = true,
         float $reDoSSeconds = 1.0,
+        array $without = [],
     ) {
-        $this->checks = new Checks($lint, $simplifications, $reDoS, $reDoSSeconds);
+        $this->checks = new Checks($lint, $simplifications, $reDoS, $reDoSSeconds, $without);
     }
 
     public function getNodeType(): string

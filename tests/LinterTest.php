@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Tests;
 
-use EugeneErg\RegularExpression\Analysis\Finding;
 use EugeneErg\RegularExpression\Generation\StringGenerator;
+use EugeneErg\RegularExpression\Lint\Finding;
 use EugeneErg\RegularExpression\RegularExpression;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;

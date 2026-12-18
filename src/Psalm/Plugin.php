@@ -12,8 +12,11 @@ use SimpleXMLElement;
 use function class_exists;
 use function in_array;
 use function is_numeric;
+use function preg_split;
 use function strtolower;
 use function trim;
+
+use const PREG_SPLIT_NO_EMPTY;
 
 /**
  * The Psalm plugin: in psalm.xml,.
@@ -25,7 +28,9 @@ use function trim;
  *     </plugins>
  *
  * or vendor/bin/psalm-plugin enable eugene-erg/regular-expression. The settings, all optional, are
- * those of the PHPStan extension: reDoS, reDoSSeconds, lint, lintSimplifications, frameworks.
+ * those of the PHPStan extension: reDoS, reDoSSeconds, lint, lintSimplifications, frameworks, and
+ * lintWithout, the codes to leave out, separated by commas or spaces:
+ * <lintWithout>class.single, alternation.characters</lintWithout>.
  */
 final class Plugin implements PluginEntryPointInterface
 {
@@ -36,6 +41,7 @@ final class Plugin implements PluginEntryPointInterface
             self::flag($config, 'lintSimplifications', false),
             self::flag($config, 'reDoS', true),
             self::number($config, 'reDoSSeconds', 1.0),
+            self::codes($config, 'lintWithout'),
         );
         Hooks::$frameworks = self::flag($config, 'frameworks', true);
 
@@ -58,6 +64,14 @@ final class Plugin implements PluginEntryPointInterface
         $text = self::setting($config, $name);
 
         return $text !== null && is_numeric($text) ? (float) $text : $default;
+    }
+
+    /**
+     * @return list<string>
+     */
+    private static function codes(SimpleXMLElement|null $config, string $name): array
+    {
+        return preg_split('{[\\s,]+}', self::setting($config, $name) ?? '', -1, PREG_SPLIT_NO_EMPTY) ?: [];
     }
 
     private static function setting(SimpleXMLElement|null $config, string $name): string|null

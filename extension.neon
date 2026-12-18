@@ -7,7 +7,7 @@
 # For patterns written as constant strings — new RegularExpression('…'), RegularExpression::fromPattern('…'),
 # literal(), withModifiers() — it reports patterns that do not compile, group('…') of a group the pattern
 # does not have, likely mistakes the linter finds (lintSimplifications: true adds what can be written
-# plainer), and ReDoS with the input that proves it; and match(), matchAll(), group() and the
+# plainer; lintWithout: [class.single, …] leaves out the codes listed), and ReDoS with the input that proves it; and match(), matchAll(), group() and the
 # callback of replace() get types that know the groups.
 #
 # The same checks run on the patterns Laravel and Symfony keep in strings (frameworks: false to switch
@@ -20,6 +20,7 @@ parameters:
         reDoSSeconds: 1.0
         lint: true
         lintSimplifications: false
+        lintWithout: []
         frameworks: true
 
 parametersSchema:
@@ -28,6 +29,7 @@ parametersSchema:
         reDoSSeconds: float()
         lint: bool()
         lintSimplifications: bool()
+        lintWithout: listOf(string())
         frameworks: bool()
     ])
 
@@ -55,6 +57,7 @@ services:
         arguments:
             enabled: %regularExpression.lint%
             simplifications: %regularExpression.lintSimplifications%
+            without: %regularExpression.lintWithout%
         tags: [phpstan.rules.rule]
 
     -
@@ -65,6 +68,7 @@ services:
             simplifications: %regularExpression.lintSimplifications%
             reDoS: %regularExpression.reDoS%
             reDoSSeconds: %regularExpression.reDoSSeconds%
+            without: %regularExpression.lintWithout%
         tags: [phpstan.rules.rule]
 
 rules:
