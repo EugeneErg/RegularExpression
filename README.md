@@ -266,7 +266,34 @@ $o->changes;     // ['[0-9] becomes \d', '\d\d\d\d becomes \d{4}', …]
 
 Every rewrite keeps what the pattern matches, groups and offsets included; PCRE checks it on strings made
 from both patterns and their near misses, and rewrites it disagrees with are dropped. It is a check, not a
-proof. The PHPStan extension reports the errors and likely mistakes of constant patterns; the
+proof.
+
+The rewrites are passes of `Optimize\Passes`: `branches`, `characters`, `groups`, `quantifiers`, `lazy end`,
+`classes`, `digits`, `modifiers`. Leave some out, or add your own — a `NodePass` rewrites nodes from the leaves
+up with their `Syntax\Context`, a `ModifierPass` the modifiers; a pass that changes what the pattern matches is
+dropped by the same check:
+
+```php
+use EugeneErg\RegularExpression\Optimize\{NodePass, Optimizer, Step};
+
+Optimizer::default()->without('digits', 'lazy end')->optimize($regex);
+
+Optimizer::default()->with(new class implements NodePass {
+    public function name(): string { return 'team.digitClass'; }
+
+    public function rewrite(SyntaxNode $node, Step $step): ?SyntaxNode
+    {
+        // \d → [0-9]: the same without u
+        if ($node instanceof CharacterType && $node->type === 'd' && !$step->scope->utf) {
+            $step->change('\d becomes [0-9]');
+
+            return new CharacterClass(false, new Range(new Literal(0x30), new Literal(0x39)));
+        }
+
+        return $node;
+    }
+})->without('digits')->optimize($regex);
+``` The PHPStan extension reports the errors and likely mistakes of constant patterns; the
 notes with `parameters: regularExpression: {lintSimplifications: true}`, none with `lint: false`, all but some
 with `lintWithout: [class.single, …]`.
 

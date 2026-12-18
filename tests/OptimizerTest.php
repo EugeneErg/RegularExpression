@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Tests;
 
-use EugeneErg\RegularExpression\Analysis\Optimizer;
+use EugeneErg\RegularExpression\Optimize\Optimizer;
 use EugeneErg\RegularExpression\RegularExpression;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;

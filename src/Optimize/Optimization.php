@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace EugeneErg\RegularExpression\Analysis;
+namespace EugeneErg\RegularExpression\Optimize;
 
 use EugeneErg\RegularExpression\RegularExpression;
 

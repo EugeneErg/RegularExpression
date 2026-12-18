@@ -6,13 +6,13 @@ namespace EugeneErg\RegularExpression;
 
 use EugeneErg\PegParser\Exceptions\ParseException;
 use EugeneErg\PegParser\Parser;
-use EugeneErg\RegularExpression\Analysis\Optimization;
-use EugeneErg\RegularExpression\Analysis\Optimizer;
 use EugeneErg\RegularExpression\Analysis\ReDoSDetector;
 use EugeneErg\RegularExpression\Analysis\Vulnerability;
 use EugeneErg\RegularExpression\Generation\StringGenerator;
 use EugeneErg\RegularExpression\Lint\Finding;
 use EugeneErg\RegularExpression\Lint\Linter;
+use EugeneErg\RegularExpression\Optimize\Optimization;
+use EugeneErg\RegularExpression\Optimize\Optimizer;
 use EugeneErg\RegularExpression\Syntax\Explainer;
 use EugeneErg\RegularExpression\Syntax\Nodes\Pattern;
 use EugeneErg\RegularExpression\Syntax\PcreGrammar;
@@ -488,7 +488,7 @@ final class RegularExpression implements JsonSerializable, Stringable
      */
     public function optimize(): Optimization
     {
-        return (new Optimizer())->optimize($this);
+        return Optimizer::default()->optimize($this);
     }
 
     /**
