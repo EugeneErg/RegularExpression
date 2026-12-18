@@ -349,7 +349,7 @@ document, a form checked in the browser:
 use EugeneErg\RegularExpression\Ecma262\{Translator, UntranslatableException};
 
 $translation = (new Translator())->fromPcre(RegularExpression::fromPattern('/^[\w.-]+@\w+\.com$/iu'));
-$translation->pattern;           // ^[\p{L}\p{N}_\-\.]+@[\p{L}\p{N}_]+\.[Cc][Oo][Mm](?=\n?$)  for new RegExp(…, 'u')
+$translation->pattern;           // ^[\p{L}\p{N}\-\._]+@[\p{L}\p{N}_]+\.[Cc][Oo][Mm](?=\n?$)  for new RegExp(…, 'u')
 $translation->unicodeOnly;       // true: right only with the u flag
 $translation->needsLookbehind;   // false: no (?<=…), which Safari before 16.4 lacks
 ```

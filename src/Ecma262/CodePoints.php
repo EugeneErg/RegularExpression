@@ -25,6 +25,7 @@ use function str_contains;
 use function strlen;
 use function strtoupper;
 use function substr;
+use function substr_count;
 use function usort;
 
 use const PREG_OFFSET_CAPTURE;
@@ -46,19 +47,24 @@ final class CodePoints
     private const CHUNK = 0x8000;
 
     /**
-     * Unicode properties a set may be written with, largest first: the inside of a class, the same in
-     * PCRE and ECMA-262. Matched against PCRE's own tables, so a set is written with them only where
-     * PCRE gives exactly those characters.
+     * The general categories a set may be written with, by group: those PCRE's tables give, so a set is
+     * written with one only where it holds every character PCRE puts in it. Unassigned, private use and
+     * surrogates are left out: engines on other Unicode versions disagree most there.
      */
-    private const PROPERTIES = [
-        '\\p{L}\\p{N}_', '\\p{L}\\p{N}', '\\p{L}\\p{Nd}_', '\\p{L}', '\\p{Lu}\\p{Ll}\\p{Lt}', '\\p{N}', '\\p{P}', '\\p{S}',
-        '\\p{Z}', '\\p{Ll}', '\\p{Lu}', '\\p{Nd}',
+    private const CATEGORIES = [
+        'L' => ['Lu', 'Ll', 'Lt', 'Lm', 'Lo'],
+        'M' => ['Mn', 'Mc', 'Me'],
+        'N' => ['Nd', 'Nl', 'No'],
+        'P' => ['Pc', 'Pd', 'Ps', 'Pe', 'Pi', 'Pf', 'Po'],
+        'S' => ['Sm', 'Sc', 'Sk', 'So'],
+        'Z' => ['Zs', 'Zl', 'Zp'],
+        'C' => ['Cc', 'Cf'],
     ];
 
     /**
-     * the most ranges written out beside a property.
+     * the most ranges written out beside the categories.
      */
-    private const REST = 12;
+    private const REST = 16;
 
     /**
      * @var array<string, list<array{int, int}>>
@@ -193,18 +199,6 @@ final class CodePoints
      */
     public static function write(array $set, bool $properties = true): string
     {
-        if ($properties && count($set) > self::REST) {
-            $written = self::withProperty($set, '');
-
-            if ($written === null) {
-                $written = self::withProperty(self::complement($set), '^');
-            }
-
-            if ($written !== null) {
-                return $written;
-            }
-        }
-
         $digits = [[0x30, 0x39]];
         $word = [[0x30, 0x39], [0x41, 0x5A], [0x5F, 0x5F], [0x61, 0x7A]];
 
@@ -227,10 +221,26 @@ final class CodePoints
         }
 
         $complement = self::complement($set);
+        $written = [
+            '[' . self::body($set) . ']',
+            '[^' . self::body($complement) . ']',
+        ];
 
-        return count($complement) < count($set) || count($complement) === count($set) && self::highest($set) === self::MAX
-            ? '[^' . self::body($complement) . ']'
-            : '[' . self::body($set) . ']';
+        if ($properties) {
+            $written[] = self::withCategories($set, '');
+            $written[] = self::withCategories($complement, '^');
+        }
+
+        // the shortest; of two alike, the one with fewer ranges
+        $best = $written[0];
+
+        foreach ($written as $one) {
+            if ($one !== null && mb_strlen($one, 'UTF-8') < mb_strlen($best, 'UTF-8')) {
+                $best = $one;
+            }
+        }
+
+        return $best;
     }
 
     /**
@@ -292,31 +302,42 @@ final class CodePoints
     }
 
     /**
+     * The set as the general categories it holds whole and the few ranges left beside them.
+     *
      * @param list<array{int, int}> $set
      */
-    private static function withProperty(array $set, string $negation): string|null
+    private static function withCategories(array $set, string $negation): string|null
     {
-        foreach (self::PROPERTIES as $property) {
-            $characters = self::of('[' . $property . ']', true, '');
+        $written = [];
+        $rest = $set;
 
-            if ($characters === [] || !self::contains($set, $characters)) {
-                continue;
+        foreach (self::CATEGORIES as $group => $categories) {
+            $whole = [];
+
+            foreach ($categories as $category) {
+                $characters = self::of('\\p{' . $category . '}', true, '');
+
+                if ($characters !== [] && self::contains($set, $characters)) {
+                    $whole[] = $category;
+                    $rest = self::minus($rest, $characters);
+                }
             }
 
-            $rest = self::minus($set, $characters);
-
-            if (count($rest) > self::REST) {
-                continue;
-            }
-
-            if ($rest === [] && preg_match('{^\\\\p\\{\\w+\\}$}', $property) === 1) {
-                return $negation === '' ? $property : '\\P' . substr($property, 2);
-            }
-
-            return '[' . $negation . $property . self::body($rest) . ']';
+            // C is only a part of its group here: \p{C} would take the unassigned too
+            $written[] = count($whole) === count($categories) && $group !== 'C' ? '\\p{' . $group . '}' : implode('', array_map(static fn (string $category): string => '\\p{' . $category . '}', $whole));
         }
 
-        return null;
+        $properties = implode('', $written);
+
+        if ($properties === '' || count($rest) > self::REST) {
+            return null;
+        }
+
+        if ($rest === [] && substr_count($properties, '\\p') === 1) {
+            return $negation === '' ? $properties : '\\P' . substr($properties, 2);
+        }
+
+        return '[' . $negation . $properties . self::body($rest) . ']';
     }
 
     /**

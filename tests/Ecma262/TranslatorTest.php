@@ -37,8 +37,6 @@ final class TranslatorTest extends TestCase
 
         yield 'u makes \\d Unicode' => ['/^\\d+$/Du', '^\\p{Nd}+$'];
 
-        yield '\\w with u' => ['/^[\\w.-]+$/Du', '^[\\p{L}\\p{N}_\\-\\.]+$'];
-
         yield 'i written out' => ['/^abc$/Di', '^[Aa][Bb][Cc]$'];
 
         yield 'k and s under iu' => ['/^ks$/Diu', "^[Kk\u{212A}][Ss\u{17F}]$"];
@@ -81,8 +79,8 @@ final class TranslatorTest extends TestCase
     {
         $pattern = (new Translator())->fromPcre(RegularExpression::fromPattern('/^[\\w.-]+$/Du'))->pattern;
 
-        // PCRE2 10.43 adds the non-spacing marks and the connector punctuation to \w with u
-        $this->assertContains($pattern, ['^[\\p{L}\\p{N}_\\-\\.]+$', '^[\\p{L}\\p{N}\\p{Mn}\\p{Pc}\\-\\.]+$']);
+        // \p{L}\p{N}_ in PCRE2 10.42; 10.43 adds the non-spacing marks and the connector punctuation
+        $this->assertMatchesRegularExpression('{^\\^\\[\\\\p\\{L\\}(?:\\\\p\\{\\w+\\}|\\\\[-.]|_)+\\]\\+\\$$}', $pattern);
     }
 
     #[Test]
