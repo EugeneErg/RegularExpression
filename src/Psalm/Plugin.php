@@ -71,7 +71,9 @@ final class Plugin implements PluginEntryPointInterface
      */
     private static function codes(SimpleXMLElement|null $config, string $name): array
     {
-        return preg_split('{[\\s,]+}', self::setting($config, $name) ?? '', -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        $split = preg_split('{[\\s,]+}', self::setting($config, $name) ?? '', -1, PREG_SPLIT_NO_EMPTY);
+
+        return $split === false ? [] : $split;
     }
 
     private static function setting(SimpleXMLElement|null $config, string $name): string|null

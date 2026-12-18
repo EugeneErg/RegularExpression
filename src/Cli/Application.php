@@ -104,7 +104,9 @@ final class Application
     {
         $codes = $options['without'] ?? '';
 
-        return is_string($codes) ? (preg_split('{[\\s,]+}', $codes, -1, PREG_SPLIT_NO_EMPTY) ?: []) : [];
+        $split = is_string($codes) ? preg_split('{[\\s,]+}', $codes, -1, PREG_SPLIT_NO_EMPTY) : false;
+
+        return $split === false ? [] : $split;
     }
 
     /**
