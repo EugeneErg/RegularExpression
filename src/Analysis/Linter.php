@@ -6,6 +6,7 @@ namespace EugeneErg\RegularExpression\Analysis;
 
 use EugeneErg\RegularExpression\RegularExpression;
 use EugeneErg\RegularExpression\RegularExpressionException;
+use EugeneErg\RegularExpression\Syntax\Context;
 use EugeneErg\RegularExpression\Syntax\Nodes\Alternation;
 use EugeneErg\RegularExpression\Syntax\Nodes\Assertion;
 use EugeneErg\RegularExpression\Syntax\Nodes\Backreference;
@@ -24,6 +25,8 @@ use EugeneErg\RegularExpression\Syntax\Nodes\Sequence;
 use EugeneErg\RegularExpression\Syntax\Nodes\Subroutine;
 use EugeneErg\RegularExpression\Syntax\Nodes\SyntaxNode;
 use EugeneErg\RegularExpression\Syntax\Nodes\UnicodeProperty;
+use EugeneErg\RegularExpression\Syntax\Visitor;
+use EugeneErg\RegularExpression\Syntax\Walker;
 use EugeneErg\RegularExpression\Text\Utf8;
 
 use function array_map;
@@ -52,7 +55,7 @@ use function strtolower;
  *
  * @internal use RegularExpression::lint()
  */
-final class Linter
+final class Linter implements Visitor
 {
     /**
      * the ASCII characters a character type always matches, whatever the mode and the locale.
@@ -149,41 +152,9 @@ final class Linter
         return [$atom, $min, $max];
     }
 
-    /**
-     * Whether some part of the tree, class members included, is as asked.
-     *
-     * @param callable(ClassItem|SyntaxNode): bool $test
-     */
-    public static function has(SyntaxNode|ClassItem $node, callable $test): bool
-    {
-        if ($test($node)) {
-            return true;
-        }
-
-        $children = match (true) {
-            $node instanceof Alternation => $node->branches,
-            $node instanceof Sequence => $node->items,
-            $node instanceof Group => [$node->body],
-            $node instanceof Quantified => [$node->node],
-            $node instanceof Conditional => $node->condition instanceof Group ? [$node->condition, $node->body] : [$node->body],
-            $node instanceof CharacterClass => $node->items,
-            $node instanceof Range => [$node->from, $node->to],
-            $node instanceof Pattern => [$node->body],
-            default => [],
-        };
-
-        foreach ($children as $child) {
-            if (self::has($child, $test)) {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
     public static function captures(SyntaxNode $node): bool
     {
-        return self::has($node, static fn (SyntaxNode|ClassItem $item): bool => $item instanceof Group && $item->kind === Group::CAPTURING);
+        return Walker::any($node, static fn (SyntaxNode|ClassItem $item): bool => $item instanceof Group && $item->kind === Group::CAPTURING);
     }
 
     /**
@@ -260,7 +231,7 @@ final class Linter
 
     private static function hasCase(Alternation $body, bool $utf): bool
     {
-        return self::has($body, static function (SyntaxNode|ClassItem $node) use ($utf): bool {
+        return Walker::any($body, static function (SyntaxNode|ClassItem $node) use ($utf): bool {
             return match (true) {
                 $node instanceof Literal => self::isCased($node->codePoint, $utf),
                 $node instanceof Range => $node->from->codePoint <= 0x7A && $node->to->codePoint >= 0x41
@@ -284,7 +255,7 @@ final class Linter
 
     private static function calls(Alternation $body): bool
     {
-        return self::has($body, static fn (SyntaxNode|ClassItem $node): bool => $node instanceof Subroutine
+        return Walker::any($body, static fn (SyntaxNode|ClassItem $node): bool => $node instanceof Subroutine
             || ($node instanceof Group && $node->kind === Group::BRANCH_RESET)
             || ($node instanceof Conditional && $node->condition === 'DEFINE')
             || ($node instanceof OptionSetting && str_contains($node->on, 'J'))
@@ -296,7 +267,7 @@ final class Linter
      */
     private static function canBeEmpty(SyntaxNode $node): bool
     {
-        if (self::has($node, static fn (SyntaxNode|ClassItem $item): bool => $item instanceof Backreference || $item instanceof Subroutine
+        if (Walker::any($node, static fn (SyntaxNode|ClassItem $item): bool => $item instanceof Backreference || $item instanceof Subroutine
             || $item instanceof Assertion || ($item instanceof Group && $item->isAssertion()) || $item instanceof Conditional)) {
             return false;
         }
@@ -334,31 +305,6 @@ final class Linter
         }
 
         return false;
-    }
-
-    /**
-     * Whether nothing at all comes after the part: no character, no assertion, no repetition.
-     *
-     * @param list<array{Sequence, int}> $path
-     * @param list<SyntaxNode> $ancestors
-     */
-    private static function endsThePattern(array $path, array $ancestors): bool
-    {
-        foreach ($path as [$sequence, $index]) {
-            if ($index !== count($sequence->items) - 1) {
-                return false;
-            }
-        }
-
-        foreach ($ancestors as $ancestor) {
-            if ($ancestor instanceof Quantified && $ancestor->max !== 1
-                || $ancestor instanceof Group && $ancestor->kind !== Group::CAPTURING && $ancestor->kind !== Group::NON_CAPTURING
-                || $ancestor instanceof Conditional) {
-                return false;
-            }
-        }
-
-        return true;
     }
 
     private static function isAlphanumeric(int $codePoint): bool
@@ -467,7 +413,7 @@ final class Linter
             $this->newlines = $this->newlines || in_array($option->name, ['CR', 'LF', 'CRLF', 'ANYCRLF', 'ANY', 'NUL'], true);
         }
 
-        $this->conditions = self::has($tree->body, static fn (SyntaxNode|ClassItem $node): bool => $node instanceof Conditional);
+        $this->conditions = Walker::any($tree->body, static fn (SyntaxNode|ClassItem $node): bool => $node instanceof Conditional);
         $this->calls = self::calls($tree->body);
         $this->opened = [];
         $this->names = [];
@@ -478,7 +424,7 @@ final class Linter
             }
         }
 
-        $this->alternation($tree->body, [], [], false, false);
+        Walker::walk($tree, $this, $regex->modifiers);
         $this->unusedModifiers($regex, $tree);
         $this->sourceRules($regex, $tree);
         $this->dollarNewline($regex, $tree);
@@ -504,99 +450,83 @@ final class Linter
     }
 
     /**
-     * @param list<array{Sequence, int}> $path the sequences around the node and where it stands in each
-     * @param list<SyntaxNode> $ancestors the nodes around it, the nearest last
+     * @internal the walk of the tree: the rules of each node, before the nodes inside it
      */
-    private function alternation(Alternation $alternation, array $path, array $ancestors, bool $lookaround, bool $repeated): void
+    public function enter(SyntaxNode $node, Context $context): void
     {
-        $this->anchoredBranches($alternation);
-        $this->duplicateBranches($alternation);
-        $this->characterBranches($alternation, $ancestors);
-        $this->dotOrNewline($alternation);
-        $this->emptyBranch($alternation, $ancestors);
+        $this->caseless = $context->has('i');
+        $this->multiline = $context->has('m');
+        $this->ungreedy = $context->has('U');
+        $this->dotAll = $context->has('s');
+        $parent = $context->parent();
 
-        if (!$lookaround && !$this->calls && self::endsThePattern($path, $ancestors)) {
-            $this->unreachableBranches($alternation);
+        if ($parent instanceof Sequence && !$node instanceof OptionSetting && !$this->calls) {
+            $this->neighbours($parent->items, $context->positions[count($context->positions) - 1][1]);
         }
 
-        foreach ($alternation->branches as $branch) {
-            $this->sequence($branch, $path, [...$ancestors, $alternation], $lookaround, $repeated);
-        }
-    }
-
-    /**
-     * @param list<array{Sequence, int}> $path
-     * @param list<SyntaxNode> $ancestors
-     */
-    private function sequence(Sequence $sequence, array $path, array $ancestors, bool $lookaround, bool $repeated): void
-    {
-        $this->repeatedRuns($sequence);
-        $this->multibyteRepeats($sequence);
-
-        foreach ($sequence->items as $index => $item) {
-            if ($item instanceof OptionSetting) {
-                $this->redundantOptions($item->on, $item->off, $item->reset, (string) $item);
-                $this->switch($item->on, $item->off, $item->reset);
-
-                continue;
-            }
-
-            if (!$this->calls) {
-                $this->neighbours($sequence->items, $index);
-            }
-
-            $this->node($item, [...$path, [$sequence, $index]], [...$ancestors, $sequence], $lookaround, $repeated);
-        }
-    }
-
-    /**
-     * @param list<array{Sequence, int}> $path
-     * @param list<SyntaxNode> $ancestors
-     */
-    private function node(SyntaxNode $node, array $path, array $ancestors, bool $lookaround, bool $repeated): void
-    {
         match (true) {
-            $node instanceof Group => $this->group($node, $path, $ancestors, $lookaround, $repeated),
-            $node instanceof Quantified => $this->quantified($node, $path, $ancestors, $lookaround, $repeated),
-            $node instanceof Conditional => $this->conditional($node, $path, $ancestors, $lookaround, $repeated),
+            $node instanceof Alternation => $parent instanceof Conditional ? null : $this->alternation($node, $context),
+            $node instanceof Sequence => $this->sequence($node),
+            $node instanceof OptionSetting => $this->redundantOptions($node->on, $node->off, $node->reset, (string) $node),
+            $node instanceof Group => $this->group($node, $parent),
+            $node instanceof Quantified => $this->quantified($node, $context),
             $node instanceof CharacterClass => $this->characterClass($node),
-            $node instanceof Assertion => $this->assertion($node, $path, $lookaround),
-            $node instanceof Backreference => $this->backreference($node, $repeated),
+            $node instanceof Assertion => $this->assertion($node, $context->positions, $context->inLookaround),
+            $node instanceof Backreference => $this->backreference($node, $context->repeated),
             default => null,
         };
     }
 
     /**
-     * @param list<array{Sequence, int}> $path
-     * @param list<SyntaxNode> $ancestors
+     * @internal the rules a group can be judged by only once all of it is walked
      */
-    private function group(Group $group, array $path, array $ancestors, bool $lookaround, bool $repeated): void
+    public function leave(SyntaxNode $node, Context $context): void
     {
-        $parent = $ancestors[count($ancestors) - 1] ?? null;
-
-        if ($group->kind === Group::NON_CAPTURING && $group->on === '' && $group->off === '' && !$group->reset) {
-            $this->plainGroup($group, $parent);
+        if (!$node instanceof Group || $node->kind !== Group::CAPTURING) {
+            return;
         }
 
-        $modes = [$this->caseless, $this->multiline, $this->ungreedy, $this->dotAll];
-        $this->redundantOptions($group->on, $group->off, $group->reset, (string) $group);
-        $this->switch($group->on, $group->off, $group->reset);
-        $this->alternation($group->body, $path, [...$ancestors, $group], $lookaround || $group->isAssertion(), $repeated);
-        [$this->caseless, $this->multiline, $this->ungreedy, $this->dotAll] = $modes;
-
-        if ($group->kind === Group::CAPTURING && !$this->conditions && $group->body->getMaxLength() === 0) {
+        if (!$this->conditions && $node->body->getMaxLength() === 0) {
             $this->report(
                 'group.emptyCapture',
                 Finding::INFO,
-                sprintf('group %s can only capture an empty string', $group->name ?? (string) $group->number),
-                (string) $group,
+                sprintf('group %s can only capture an empty string', $node->name ?? (string) $node->number),
+                (string) $node,
             );
         }
 
         // set when it closes: inside itself, the group has not matched yet
-        if ($group->kind === Group::CAPTURING && $group->number !== null) {
-            $this->opened[$group->number] = true;
+        if ($node->number !== null) {
+            $this->opened[$node->number] = true;
         }
+    }
+
+    private function alternation(Alternation $alternation, Context $context): void
+    {
+        $this->anchoredBranches($alternation);
+        $this->duplicateBranches($alternation);
+        $this->characterBranches($alternation, $context->ancestors);
+        $this->dotOrNewline($alternation);
+        $this->emptyBranch($alternation, $context->ancestors);
+
+        if (!$context->inLookaround && !$this->calls && $context->atEnd()) {
+            $this->unreachableBranches($alternation);
+        }
+    }
+
+    private function sequence(Sequence $sequence): void
+    {
+        $this->repeatedRuns($sequence);
+        $this->multibyteRepeats($sequence);
+    }
+
+    private function group(Group $group, SyntaxNode|null $parent): void
+    {
+        if ($group->kind === Group::NON_CAPTURING && $group->on === '' && $group->off === '' && !$group->reset) {
+            $this->plainGroup($group, $parent);
+        }
+
+        $this->redundantOptions($group->on, $group->off, $group->reset, (string) $group);
     }
 
     /**
@@ -638,11 +568,7 @@ final class Linter
         }
     }
 
-    /**
-     * @param list<array{Sequence, int}> $path
-     * @param list<SyntaxNode> $ancestors
-     */
-    private function quantified(Quantified $quantified, array $path, array $ancestors, bool $lookaround, bool $repeated): void
+    private function quantified(Quantified $quantified, Context $context): void
     {
         $node = $quantified->node;
         $many = $quantified->max === null || $quantified->max > 1;
@@ -693,7 +619,7 @@ final class Linter
         $lazy = $quantified->mode === Quantified::LAZY && !$this->ungreedy
             || $quantified->mode === Quantified::GREEDY && $this->ungreedy && $quantified->min !== $quantified->max;
 
-        if ($lazy && !$lookaround && !$this->calls && self::endsThePattern($path, $ancestors)) {
+        if ($lazy && !$context->inLookaround && !$this->calls && $context->atEnd()) {
             $this->report(
                 'quantifier.lazyAtEnd',
                 Finding::WARNING,
@@ -710,23 +636,6 @@ final class Linter
                     default => (string) new Quantified($node, $quantified->min, $quantified->min),
                 },
             );
-        }
-
-        $this->node($node, $path, [...$ancestors, $quantified], $lookaround, $repeated || $many);
-    }
-
-    /**
-     * @param list<array{Sequence, int}> $path
-     * @param list<SyntaxNode> $ancestors
-     */
-    private function conditional(Conditional $conditional, array $path, array $ancestors, bool $lookaround, bool $repeated): void
-    {
-        if ($conditional->condition instanceof Group) {
-            $this->group($conditional->condition, $path, [...$ancestors, $conditional], true, $repeated);
-        }
-
-        foreach ($conditional->body->branches as $branch) {
-            $this->sequence($branch, $path, [...$ancestors, $conditional], $lookaround, $repeated);
         }
     }
 
@@ -1010,7 +919,7 @@ final class Linter
         $loose = false;
 
         foreach (array_slice($branches, 1, -1) as $branch) {
-            $loose = $loose || !self::has($branch, static fn (SyntaxNode|ClassItem $node): bool => $node instanceof Assertion);
+            $loose = $loose || !Walker::any($branch, static fn (SyntaxNode|ClassItem $node): bool => $node instanceof Assertion);
         }
 
         if (!$loose) {
@@ -1145,10 +1054,10 @@ final class Linter
         $text = (string) $tree;
         $used = [
             'i' => self::hasCase($tree->body, $this->utf),
-            's' => self::has($tree->body, static fn (SyntaxNode|ClassItem $node): bool => $node instanceof CharacterType && $node->type === CharacterType::DOT),
-            'm' => self::has($tree->body, static fn (SyntaxNode|ClassItem $node): bool => $node instanceof Assertion && in_array($node->text, ['^', '$'], true)),
-            'D' => !str_contains($regex->modifiers, 'm') && self::has($tree->body, static fn (SyntaxNode|ClassItem $node): bool => $node instanceof Assertion && $node->text === '$'),
-            'U' => self::has($tree->body, static fn (SyntaxNode|ClassItem $node): bool => $node instanceof Quantified),
+            's' => Walker::any($tree->body, static fn (SyntaxNode|ClassItem $node): bool => $node instanceof CharacterType && $node->type === CharacterType::DOT),
+            'm' => Walker::any($tree->body, static fn (SyntaxNode|ClassItem $node): bool => $node instanceof Assertion && in_array($node->text, ['^', '$'], true)),
+            'D' => !str_contains($regex->modifiers, 'm') && Walker::any($tree->body, static fn (SyntaxNode|ClassItem $node): bool => $node instanceof Assertion && $node->text === '$'),
+            'U' => Walker::any($tree->body, static fn (SyntaxNode|ClassItem $node): bool => $node instanceof Quantified),
         ];
 
         foreach ($used as $modifier => $isUsed) {
@@ -1442,7 +1351,7 @@ final class Linter
 
         if (!$this->utf) {
             $property = null;
-            self::has($tree->body, static function (SyntaxNode|ClassItem $node) use (&$property): bool {
+            Walker::any($tree->body, static function (SyntaxNode|ClassItem $node) use (&$property): bool {
                 if ($node instanceof UnicodeProperty) {
                     $property ??= $node;
 
@@ -1487,18 +1396,6 @@ final class Linter
                 '\\z',
             );
         }
-    }
-
-    private function switch(string $on, string $off, bool $reset): void
-    {
-        if ($reset) {
-            $this->caseless = $this->multiline = $this->ungreedy = $this->dotAll = false;
-        }
-
-        $this->dotAll = ($this->dotAll || str_contains($on, 's')) && !str_contains($off, 's');
-        $this->ungreedy = ($this->ungreedy || str_contains($on, 'U')) && !str_contains($off, 'U');
-        $this->caseless = ($this->caseless || str_contains($on, 'i')) && !str_contains($off, 'i');
-        $this->multiline = ($this->multiline || str_contains($on, 'm')) && !str_contains($off, 'm');
     }
 
     /**
