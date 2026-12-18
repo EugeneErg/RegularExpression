@@ -43,9 +43,9 @@ try {
             $generator = new StringGenerator(randomizer: new Randomizer(new Mt19937(1)));
 
             try {
-                return $regex->generate(generator: $generator);
+                return $generator->generate($regex);
             } catch (RegularExpressionException) {
-                return $regex->generateContaining(generator: $generator);
+                return $generator->generateContaining($regex);
             }
         })(),
         'phpregex' => (new SampleGenerator(seed: 1))->generate($pattern),

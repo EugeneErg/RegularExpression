@@ -14,15 +14,21 @@ composer require eugene-erg/regular-expression
 ```
 
 ```php
+use EugeneErg\RegularExpression\Generation\StringGenerator;
 use EugeneErg\RegularExpression\RegularExpression;
 
 $username = RegularExpression::fromPattern('/[a-z][a-z0-9_]{2,15}/');
+$strings = new StringGenerator();
 
-$username->generate();                            // e.g. "efehgezbxr5615ph"
-$username->generate(minLength: 3, maxLength: 3);  // e.g. "efe"
-$username->generateMany(5, matching: false);      // e.g. ["_f2", "]1K", "hm07eJtajfl", …]: none is a username as a whole
-$username->matches('bob_42');                     // true
+$strings->generate($username);                            // e.g. "efehgezbxr5615ph"
+$strings->generate($username, minLength: 3, maxLength: 3);  // e.g. "efe"
+$strings->generateMany($username, 5, matching: false);      // e.g. ["_f2", "]1K", "hm07eJtajfl", …]: none is a username as a whole
+$username->matches('bob_42');                             // true
 ```
+
+The pattern is the object, the tools take it: `StringGenerator`, `Lint\Linter`, `Optimize\Optimizer`,
+`ReDoS\Detector`, `Explain\Explainer`, `Pcre\Requirements`. Each is a class of its own, with what it can be
+given — rules, passes, a random source — and none is a method of the pattern.
 
 ## Generating strings
 
@@ -30,13 +36,13 @@ $username->matches('bob_42');                     // true
 use EugeneErg\RegularExpression\Generation\StringGenerator;
 use EugeneErg\RegularExpression\RegularExpression;
 
-RegularExpression::fromPattern('/[A-Z]\d{2,4}-(?<w>[a-z]+)=\k<w>/')->generate();   // "K738-qix=qix"
+(new StringGenerator())->generate(RegularExpression::fromPattern('/[A-Z]\d{2,4}-(?<w>[a-z]+)=\k<w>/'));   // "K738-qix=qix"
 
 $generator = new StringGenerator(
     maxRepetition: 3,                                        // a+ gives 1 to 4 letters
     randomizer: new Random\Randomizer(new Random\Engine\Mt19937(42)),   // the same strings every run
 );
-RegularExpression::fromPattern('/\p{Cyrillic}+/u')->generate(generator: $generator);
+$generator->generate(RegularExpression::fromPattern('/\p{Cyrillic}+/u'));
 ```
 
 A string the whole pattern matches: the tree is walked with random choices (a branch, a repeat count, a
@@ -60,7 +66,7 @@ match. `generateContaining()` makes a string the pattern finds a match in, as `p
 lookaheads at its end and the lookbehinds at its start made into text around the match:
 
 ```php
-RegularExpression::fromPattern('/(And|Or)(?=[A-Z])/')->generateContaining();   // e.g. "OrR"
+(new StringGenerator())->generateContaining(RegularExpression::fromPattern('/(And|Or)(?=[A-Z])/'));   // e.g. "OrR"
 ```
 
 ### With Faker
@@ -82,11 +88,12 @@ $faker->unique()->regex('/[a-z]{3}/');
 
 ```php
 $email = RegularExpression::fromPattern('/[a-z]+@[a-z]+\.com/');
+$strings = new StringGenerator();
 
-$email->generate(minLength: 12, maxLength: 12);              // "luhcy@pz.com"
-$email->generateMany(5);                                     // five different addresses
-$email->generateNonMatching();                               // "n\"bd@tjtr.ofm": an address, a little broken
-$email->generateMany(5, minLength: 10, matching: false);     // five different non-addresses of 10 or more characters
+$strings->generate($email, minLength: 12, maxLength: 12);              // "luhcy@pz.com"
+$strings->generateMany($email, 5);                                     // five different addresses
+$strings->generateNonMatching($email);                                 // "n\"bd@tjtr.ofm": an address, a little broken
+$strings->generateMany($email, 5, minLength: 10, matching: false);     // five different non-addresses of 10 or more characters
 ```
 
 Lengths are in characters: code points in UTF mode, bytes otherwise. With a length the walk aims at it: a length
@@ -186,10 +193,12 @@ subject, which PCRE cannot: [eugene-erg/regex-grammar](https://github.com/Eugene
 
 ## ReDoS
 
-`findReDoS()` finds the repeats that make PCRE backtrack without end, and proves each one with an input:
+`ReDoS\Detector` finds the repeats that make PCRE backtrack without end, and proves each one with an input:
 
 ```php
-$v = RegularExpression::fromPattern('/^(\w+\s?)*$/')->findReDoS()[0];
+use EugeneErg\RegularExpression\ReDoS\Detector;
+
+$v = (new Detector())->find(RegularExpression::fromPattern('/^(\w+\s?)*$/'))[0];
 
 $v->kind;     // "exponential": a few dozen characters are enough ("polynomial": thousands are)
 $v->part;     // "(\w+\s?)*"
@@ -202,14 +211,16 @@ Every repeat that can run long is a suspect. For each, inputs are built the way 
 leading to the repeat, a piece it matches, many times, an ending that breaks the match — and PCRE itself
 runs them, with JIT off and the default backtrack limit. A repeat is reported only when PCRE gives up, so
 its own optimisations (a required character missing, auto-possessification) never raise a false alarm.
-An empty list is not a proof of safety; the search stops after `findReDoS(seconds: 5.0)`.
+An empty list is not a proof of safety; the search stops after `find($regex, seconds: 5.0)`.
 
 ## Linting and optimizing
 
-`lint()` finds the parts of a pattern that are most likely mistakes, and those that can be written plainer:
+`Lint\Linter` finds the parts of a pattern that are most likely mistakes, and those that can be written plainer:
 
 ```php
-foreach (RegularExpression::fromPattern('/^(?:jpe?g|png|gif)$|[A-z]+\.[jpg|png]/')->lint() as $finding) {
+use EugeneErg\RegularExpression\Lint\Linter;
+
+foreach (Linter::default()->lint(RegularExpression::fromPattern('/^(?:jpe?g|png|gif)$|[A-z]+\.[jpg|png]/')) as $finding) {
     echo "$finding->severity $finding->rule: $finding->message ($finding->part → $finding->fix)\n";
 }
 // warning class.suspiciousRange: the range A-z takes the punctuation between letters and digits too (A-z → A-Za-z)
@@ -256,10 +267,12 @@ $linter->lint($regex);
 `vendor/bin/regex lint` and `scan` take `--without=class.single,redos`; the PHPStan extension and the Psalm plugin
 `lintWithout`.
 
-`optimize()` makes the simplifications:
+`Optimize\Optimizer` makes the simplifications:
 
 ```php
-$o = RegularExpression::fromPattern('/(?:[0-9][0-9][0-9][0-9])-(?:a|b)/i')->optimize();
+use EugeneErg\RegularExpression\Optimize\Optimizer;
+
+$o = Optimizer::default()->optimize(RegularExpression::fromPattern('/(?:[0-9][0-9][0-9][0-9])-(?:a|b)/i'));
 $o->optimized;   // /\d{4}-[ab]/i
 $o->changes;     // ['[0-9] becomes \d', '\d\d\d\d becomes \d{4}', …]
 ```
@@ -300,14 +313,16 @@ with `lintWithout: [class.single, …]`.
 ## PCRE versions
 
 PHP uses the PCRE2 it was built with: 10.42 in PHP 8.3, newer in PHP 8.4, the system's one in many
-distributions (`PCRE_VERSION` says which). `pcreRequirements()` lists the syntax a pattern uses that not every
-release has, with the release that brought it; `minimumPcreVersion()` gives the oldest that reads the pattern:
+distributions (`PCRE_VERSION` says which). `Pcre\Requirements::of()` lists the syntax a pattern uses that not
+every release has, with the release that brought it; `minimum()` gives the oldest that reads the pattern:
 
 ```php
-RegularExpression::fromPattern('/(*pla:\d)(?1(2))/')->pcreRequirements();
+use EugeneErg\RegularExpression\Pcre\Requirements;
+
+(new Requirements())->of(RegularExpression::fromPattern('/(*pla:\d)(?1(2))/'));
 // ['calls that return groups: (?1(2,3))' => '10.47', 'alphabetic assertion names: (*pla:…), (*atomic:…)' => '10.33']
 
-RegularExpression::fromPattern('/a{,3}/')->minimumPcreVersion();   // "10.43": text before, a quantifier since
+(new Requirements())->minimum(RegularExpression::fromPattern('/a{,3}/'));   // "10.43": text before, a quantifier since
 ```
 
 The versions come from PCRE2's ChangeLog, from 10.23 on. They are checked against PCRE2 10.42 itself on the
@@ -447,10 +462,10 @@ return RectorConfig::configure()->withRules([
 
 ## Explaining
 
-`explain()` reads the pattern out in plain English, one part per line:
+`Explain\Explainer` reads the pattern out in plain English, one part per line:
 
 ```php
-echo $re->explain();
+echo (new EugeneErg\RegularExpression\Explain\Explainer())->explain($re);
 // - group 1 "year":
 //   - a digit — 4 times
 // - "-"
@@ -478,6 +493,20 @@ callouts, start-of-pattern options, comments, and the `x`/`xx` modes — also sw
 - `{,3}` and spaces inside braces are quantifiers since PCRE2 10.43 and text before: the installed version
   decides, or pass one: `syntaxTree('10.43')`.
 
+## Upgrading from 2.x
+
+3.0 takes the tools out of the pattern: each is a class that takes it. See [UPGRADE.md](UPGRADE.md) for every
+method; in short:
+
+| 2.x | 3.0 |
+|---|---|
+| `$re->generate()`, `generateContaining()`, `generateNonMatching()`, `generateMany()` | `(new StringGenerator())->generate($re)` and the same names |
+| `$re->lint()` | `Linter::default()->lint($re)` |
+| `$re->optimize()` | `Optimizer::default()->optimize($re)` |
+| `$re->findReDoS()` | `(new ReDoS\Detector())->find($re)` |
+| `$re->explain()` | `(new Explain\Explainer())->explain($re)` |
+| `$re->pcreRequirements()`, `minimumPcreVersion()` | `(new Pcre\Requirements())->of($re)`, `->minimum($re)` |
+
 ## Upgrading from 1.x
 
 | 1.x | 2.0 |
@@ -490,7 +519,7 @@ callouts, start-of-pattern options, comments, and the `x`/`xx` modes — also sw
 | `grep(new Strings(...))` | `filter([...])` |
 | `splitOffsetCapture()` → `OffsetCapture` | `splitWithOffsets()` → `Capture` (`text`, `offset`) |
 | `RegularExpressionInformation::fromPattern($p)->getGroups()` | `RegularExpression::fromPattern($p)->groups()` (`minLength()`, `maxLength()`, `syntaxTree()`, `normalize()`) |
-| `$info->generate($generator, $min, $max)` | `$re->generate($min, $max, $generator)` |
+| `$info->generate($generator, $min, $max)` | `$generator->generate($re, $min, $max)` (3.0) |
 | `Strings`, `Callables`, `ResultCount`, `ResultsCount` | plain arrays and strings |
 | a `preg_*` error: `[]`, `null` or an exception | always `RegularExpressionException` |
 

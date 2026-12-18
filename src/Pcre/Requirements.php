@@ -2,10 +2,11 @@
 
 declare(strict_types=1);
 
-namespace EugeneErg\RegularExpression\Syntax;
+namespace EugeneErg\RegularExpression\Pcre;
 
 use EugeneErg\RegularExpression\RegularExpression;
 use EugeneErg\RegularExpression\RegularExpressionException;
+use EugeneErg\RegularExpression\Syntax\Lengths;
 use EugeneErg\RegularExpression\Syntax\Nodes\Alternation;
 use EugeneErg\RegularExpression\Syntax\Nodes\CharacterClass;
 use EugeneErg\RegularExpression\Syntax\Nodes\Conditional;
@@ -19,6 +20,7 @@ use EugeneErg\RegularExpression\Syntax\Nodes\SyntaxNode;
 use EugeneErg\RegularExpression\Syntax\Nodes\UnicodeProperty;
 use EugeneErg\RegularExpression\Syntax\Nodes\Verb;
 
+use function array_values;
 use function in_array;
 use function strlen;
 
@@ -29,9 +31,11 @@ use const PCRE_VERSION;
  * (from PCRE2's ChangeLog). PHP 7.3 came with PCRE2 10.32, PHP 8.3 with 10.42; a PHP built against the
  * system library has that one: PCRE_VERSION says which.
  *
- * @internal
+ *     (new Requirements())->of(RegularExpression::fromPattern('/(*pla:a)(?1(2))/'));
+ *     // ['calls that return groups: (?1(2,3))' => '10.47', 'alphabetic assertion names: …' => '10.33']
+ *     (new Requirements())->minimum($regex);   // "10.47"
  */
-final class VersionRequirements
+final class Requirements
 {
     /**
      * spellings the syntax tree does not keep: found in the text of the pattern, outside escapes and classes.
@@ -98,6 +102,17 @@ final class VersionRequirements
         }
 
         return false;
+    }
+
+    /**
+     * The oldest PCRE2 release that reads the pattern as the installed one does: "10.30" for a pattern
+     * that needs nothing newer.
+     *
+     * @throws RegularExpressionException
+     */
+    public function minimum(RegularExpression $regex): string
+    {
+        return array_values($this->of($regex))[0] ?? '10.30';
     }
 
     /**

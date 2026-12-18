@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace EugeneErg\RegularExpression\Rector;
 
 use ArgumentCountError;
+use EugeneErg\RegularExpression\Optimize\Optimizer;
 use EugeneErg\RegularExpression\RegularExpression;
 use EugeneErg\RegularExpression\RegularExpressionException;
 use PhpParser\Node;
@@ -32,7 +33,7 @@ final class OptimizeRegularExpressionRector extends AbstractRector
     private static function optimized(callable $make): RegularExpression|null
     {
         try {
-            $optimization = $make()->optimize();
+            $optimization = Optimizer::default()->optimize($make());
         } catch (RegularExpressionException|ArgumentCountError) {
             return null;
         }

@@ -4,9 +4,10 @@ declare(strict_types=1);
 
 namespace EugeneErg\RegularExpression\Integration;
 
-use EugeneErg\RegularExpression\Analysis\Vulnerability;
 use EugeneErg\RegularExpression\Lint\Finding;
 use EugeneErg\RegularExpression\Lint\Linter;
+use EugeneErg\RegularExpression\ReDoS\Detector;
+use EugeneErg\RegularExpression\ReDoS\Vulnerability;
 use EugeneErg\RegularExpression\RegularExpression;
 use EugeneErg\RegularExpression\RegularExpressionException;
 use EugeneErg\RegularExpression\Text\Utf8;
@@ -100,7 +101,7 @@ final class Checks
         $source = (string) $regex;
         $messages = [];
 
-        foreach ($regex->findReDoS($this->reDoSSeconds) as $vulnerability) {
+        foreach ((new Detector())->find($regex, $this->reDoSSeconds) as $vulnerability) {
             $messages[] = self::vulnerability($source, $vulnerability);
         }
 

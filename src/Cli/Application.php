@@ -4,10 +4,14 @@ declare(strict_types=1);
 
 namespace EugeneErg\RegularExpression\Cli;
 
+use EugeneErg\RegularExpression\Explain\Explainer;
 use EugeneErg\RegularExpression\Generation\StringGenerator;
 use EugeneErg\RegularExpression\Integration\Checks;
 use EugeneErg\RegularExpression\Lint\Finding;
 use EugeneErg\RegularExpression\Lint\Linter;
+use EugeneErg\RegularExpression\Optimize\Optimizer;
+use EugeneErg\RegularExpression\Pcre\Requirements;
+use EugeneErg\RegularExpression\ReDoS\Detector;
 use EugeneErg\RegularExpression\RegularExpression;
 use EugeneErg\RegularExpression\RegularExpressionException;
 use PhpParser\Error;
@@ -198,7 +202,7 @@ final class Application
 
             return match ($command) {
                 'lint' => $this->lint($regex, $options),
-                'explain' => $this->write($regex->explain()),
+                'explain' => $this->write((new Explainer())->explain($regex)),
                 'optimize' => $this->optimize($regex),
                 'generate' => $this->generate($regex, $options),
                 'redos' => $this->redos($regex, $options),
@@ -323,7 +327,7 @@ final class Application
 
     private function optimize(RegularExpression $regex): int
     {
-        $optimization = $regex->optimize();
+        $optimization = Optimizer::default()->optimize($regex);
         $this->write((string) $optimization->optimized);
 
         foreach ($optimization->changes as $change) {
@@ -347,9 +351,9 @@ final class Application
         for ($i = 0; $i < $count; ++$i) {
             try {
                 $this->write(match (true) {
-                    isset($options['not']) => $regex->generateNonMatching($min, $max, $generator),
-                    isset($options['containing']) => $regex->generateContaining($min, $max, $generator),
-                    default => $regex->generate($min, $max, $generator),
+                    isset($options['not']) => $generator->generateNonMatching($regex, $min, $max),
+                    isset($options['containing']) => $generator->generateContaining($regex, $min, $max),
+                    default => $generator->generate($regex, $min, $max),
                 });
             } catch (RegularExpressionException $exception) {
                 throw $exception;
@@ -368,7 +372,7 @@ final class Application
      */
     private function redos(RegularExpression $regex, array $options): int
     {
-        $found = $regex->findReDoS((float) ($options['seconds'] ?? 5.0));
+        $found = (new Detector())->find($regex, (float) ($options['seconds'] ?? 5.0));
 
         foreach ($found as $vulnerability) {
             $this->write(sprintf('%s ReDoS at %s: %s', $vulnerability->kind, $vulnerability->part, $vulnerability->reason));
@@ -385,11 +389,11 @@ final class Application
 
     private function pcre(RegularExpression $regex): int
     {
-        foreach ($regex->pcreRequirements() as $syntax => $version) {
+        foreach ((new Requirements())->of($regex) as $syntax => $version) {
             $this->write(sprintf('%s: PCRE2 %s', $syntax, $version));
         }
 
-        $this->write('needs PCRE2 ' . $regex->minimumPcreVersion());
+        $this->write('needs PCRE2 ' . (new Requirements())->minimum($regex));
 
         return 0;
     }

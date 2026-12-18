@@ -6,18 +6,9 @@ namespace EugeneErg\RegularExpression;
 
 use EugeneErg\PegParser\Exceptions\ParseException;
 use EugeneErg\PegParser\Parser;
-use EugeneErg\RegularExpression\Analysis\ReDoSDetector;
-use EugeneErg\RegularExpression\Analysis\Vulnerability;
-use EugeneErg\RegularExpression\Generation\StringGenerator;
-use EugeneErg\RegularExpression\Lint\Finding;
-use EugeneErg\RegularExpression\Lint\Linter;
-use EugeneErg\RegularExpression\Optimize\Optimization;
-use EugeneErg\RegularExpression\Optimize\Optimizer;
-use EugeneErg\RegularExpression\Syntax\Explainer;
 use EugeneErg\RegularExpression\Syntax\Nodes\Pattern;
 use EugeneErg\RegularExpression\Syntax\PcreGrammar;
 use EugeneErg\RegularExpression\Syntax\SyntaxTreeBuilder;
-use EugeneErg\RegularExpression\Syntax\VersionRequirements;
 use EugeneErg\RegularExpression\Text\Utf8;
 use JsonSerializable;
 use Stringable;
@@ -46,7 +37,7 @@ use const PREG_UNMATCHED_AS_NULL;
  *     $date->match('on 2024-05')?->group('year');     // "2024"
  *     $date->replace('2024-05', '$2.$1');              // "05.2024"
  *     $date->groups();                                 // [1 => 'year', 2 => 'month']
- *     $date->generate();                               // "7301-58"
+ *     (new StringGenerator())->generate($date);                               // "7301-58"
  */
 final class RegularExpression implements JsonSerializable, Stringable
 {
@@ -416,99 +407,6 @@ final class RegularExpression implements JsonSerializable, Stringable
     }
 
     /**
-     * The syntax the pattern uses that not every PCRE2 release has, with the release that brought each:
-     *
-     *     RegularExpression::fromPattern('/(*pla:a)(?1(2))/')->pcreRequirements();
-     *     // ['calls that return groups: (?1(2,3))' => '10.47', 'alphabetic assertion names: …' => '10.33']
-     *
-     * @return array<string, string> feature => PCRE2 version, the newest first
-     *
-     * @throws RegularExpressionException
-     */
-    public function pcreRequirements(): array
-    {
-        return (new VersionRequirements())->of($this);
-    }
-
-    /**
-     * The oldest PCRE2 release that reads the pattern as the installed one does: "10.30" for a pattern
-     * that needs nothing newer.
-     *
-     * @throws RegularExpressionException
-     */
-    public function minimumPcreVersion(): string
-    {
-        return array_values($this->pcreRequirements())[0] ?? '10.30';
-    }
-
-    /**
-     * The repeats that make PCRE backtrack without end (ReDoS), each with an input that proves it:
-     *
-     *     RegularExpression::fromPattern('/^(\w+\s?)*$/')->findReDoS()[0]->attack;   // "axaxax…ax!"
-     *
-     * A repeat is reported only when PCRE itself exhausts the backtrack limit on the input built for
-     * it, so there are no false alarms; an empty list is not a proof of safety.
-     *
-     * @param float $seconds the search stops after this time: a pattern with very many repeats may not be searched through
-     *
-     * @return list<Vulnerability>
-     *
-     * @throws RegularExpressionException
-     */
-    public function findReDoS(float $seconds = 5.0): array
-    {
-        return (new ReDoSDetector())->find($this, $seconds);
-    }
-
-    /**
-     * The parts of the pattern that are most likely mistakes, and those that can be written plainer:
-     *
-     *     RegularExpression::fromPattern('/^a|b$/')->lint()[0]->fix;   // "^(?:a|b)$"
-     *
-     * @param float $reDoSSeconds time for the ReDoS search; 0 leaves it out
-     *
-     * @return list<Finding>
-     *
-     * @throws RegularExpressionException
-     */
-    public function lint(float $reDoSSeconds = 1.0): array
-    {
-        return Linter::default()->lint($this, $reDoSSeconds);
-    }
-
-    /**
-     * The same pattern written shorter, with what was changed:
-     *
-     *     RegularExpression::fromPattern('/(?:[0-9][0-9][0-9][0-9])|(?:a|b)/')->optimize()->optimized;   // /\d{4}|[ab]/
-     *
-     * Only rewrites that keep every match the same are made, groups and offsets included; PCRE
-     * checks it on strings made from both patterns, and a rewrite it disagrees with is dropped.
-     *
-     * @throws RegularExpressionException
-     */
-    public function optimize(): Optimization
-    {
-        return Optimizer::default()->optimize($this);
-    }
-
-    /**
-     * The pattern in plain English, one part per line:
-     *
-     *     RegularExpression::fromPattern('/(?<year>\d{4})-(\d\d)?/')->explain();
-     *     // - group 1 "year":
-     *     //   - a digit, 4 times
-     *     // - "-"
-     *     // - optional group 2:
-     *     //   - a digit, 2 times
-     *
-     * @throws RegularExpressionException
-     */
-    public function explain(): string
-    {
-        return (new Explainer())->explain($this->syntaxTree(), $this->modifiers);
-    }
-
-    /**
      * The capturing groups: number => name, or null for a group without a name.
      *
      * @return array<int, string|null>
@@ -542,71 +440,6 @@ final class RegularExpression implements JsonSerializable, Stringable
     public function maxLength(): int|null
     {
         return $this->syntaxTree()->getMaxLength();
-    }
-
-    /**
-     * A random string the whole pattern matches; see StringGenerator for how and its limits.
-     *
-     *     $re->generate(minLength: 8, maxLength: 12);
-     *
-     * @param int<0, max>|null $minLength the fewest characters (code points in UTF mode, bytes otherwise)
-     * @param int<0, max>|null $maxLength the most characters
-     *
-     * @throws RegularExpressionException no such string was found
-     */
-    public function generate(int|null $minLength = null, int|null $maxLength = null, StringGenerator|null $generator = null): string
-    {
-        return ($generator ?? new StringGenerator())->generate($this, $minLength, $maxLength);
-    }
-
-    /**
-     * A random string in which the pattern finds a match, as preg_match() searches: for patterns that
-     * look for something in a text, such as (And|Or)(?=[A-Z]), which no string matches as a whole.
-     *
-     * @param int<0, max>|null $minLength the fewest characters of the whole string
-     * @param int<0, max>|null $maxLength the most characters
-     *
-     * @throws RegularExpressionException no such string was found
-     */
-    public function generateContaining(int|null $minLength = null, int|null $maxLength = null, StringGenerator|null $generator = null): string
-    {
-        return ($generator ?? new StringGenerator())->generateContaining($this, $minLength, $maxLength);
-    }
-
-    /**
-     * A random string the whole pattern does not match, most often one that misses it only just.
-     *
-     * @param int<0, max>|null $minLength the fewest characters
-     * @param int<0, max>|null $maxLength the most characters
-     *
-     * @throws RegularExpressionException no such string was found
-     */
-    public function generateNonMatching(int|null $minLength = null, int|null $maxLength = null, StringGenerator|null $generator = null): string
-    {
-        return ($generator ?? new StringGenerator())->generateNonMatching($this, $minLength, $maxLength);
-    }
-
-    /**
-     * Different random strings, all matching the whole pattern, or with $matching false all not.
-     *
-     *     $re->generateMany(10, minLength: 4);
-     *
-     * @param int $count how many, at least one
-     * @param int<0, max>|null $minLength the fewest characters
-     * @param int<0, max>|null $maxLength the most characters
-     *
-     * @return non-empty-list<string>
-     *
-     * @throws RegularExpressionException fewer were found
-     */
-    public function generateMany(
-        int $count,
-        int|null $minLength = null,
-        int|null $maxLength = null,
-        bool $matching = true,
-        StringGenerator|null $generator = null,
-    ): array {
-        return ($generator ?? new StringGenerator())->generateMany($this, $count, $minLength, $maxLength, $matching);
     }
 
     /**

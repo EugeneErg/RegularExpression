@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace Tests;
 
-use EugeneErg\RegularExpression\Analysis\Vulnerability;
+use EugeneErg\RegularExpression\ReDoS\Detector;
+use EugeneErg\RegularExpression\ReDoS\Vulnerability;
 use EugeneErg\RegularExpression\RegularExpression;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
@@ -23,7 +24,7 @@ final class ReDoSTest extends TestCase
     #[DataProvider('provideFindsAndProvesReDoSCases')]
     public function findsAndProvesReDoS(string $pattern, string $part, string $kind): void
     {
-        $vulnerabilities = RegularExpression::fromPattern($pattern)->findReDoS();
+        $vulnerabilities = (new Detector())->find(RegularExpression::fromPattern($pattern));
 
         $this->assertNotSame([], $vulnerabilities);
         $this->assertSame($part, $vulnerabilities[0]->part);
@@ -74,7 +75,7 @@ final class ReDoSTest extends TestCase
     #[DataProvider('provideLeavesSafePatternsAloneCases')]
     public function leavesSafePatternsAlone(string $pattern): void
     {
-        $this->assertSame([], RegularExpression::fromPattern($pattern)->findReDoS());
+        $this->assertSame([], (new Detector())->find(RegularExpression::fromPattern($pattern)));
     }
 
     /**
@@ -96,7 +97,7 @@ final class ReDoSTest extends TestCase
     #[Test]
     public function stopsInTime(): void
     {
-        $this->assertSame([], RegularExpression::fromPattern('/^(a+)+$/')->findReDoS(0.0));
+        $this->assertSame([], (new Detector())->find(RegularExpression::fromPattern('/^(a+)+$/'), 0.0));
     }
 
     #[Test]
@@ -104,7 +105,7 @@ final class ReDoSTest extends TestCase
     {
         $jit = ini_get('pcre.jit');
         $limit = ini_get('pcre.backtrack_limit');
-        RegularExpression::fromPattern('/^(a+)+$/')->findReDoS();
+        (new Detector())->find(RegularExpression::fromPattern('/^(a+)+$/'));
 
         $this->assertSame([$jit, $limit], [ini_get('pcre.jit'), ini_get('pcre.backtrack_limit')]);
     }

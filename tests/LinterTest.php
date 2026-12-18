@@ -6,6 +6,7 @@ namespace Tests;
 
 use EugeneErg\RegularExpression\Generation\StringGenerator;
 use EugeneErg\RegularExpression\Lint\Finding;
+use EugeneErg\RegularExpression\Lint\Linter;
 use EugeneErg\RegularExpression\RegularExpression;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
@@ -91,7 +92,7 @@ final class LinterTest extends TestCase
     {
         $found = [];
 
-        foreach (RegularExpression::fromPattern($pattern)->lint() as $finding) {
+        foreach (Linter::default()->lint(RegularExpression::fromPattern($pattern)) as $finding) {
             if ($finding->rule === $rule) {
                 $found[] = [$finding->part, $finding->fix];
                 $this->assertNotSame('', $finding->message);
@@ -239,7 +240,7 @@ final class LinterTest extends TestCase
     {
         $this->assertSame([], array_map(
             static fn (Finding $finding): string => $finding->rule . ': ' . $finding->part,
-            RegularExpression::fromPattern($pattern)->lint(),
+            Linter::default()->lint(RegularExpression::fromPattern($pattern)),
         ));
     }
 
@@ -348,7 +349,7 @@ final class LinterTest extends TestCase
     #[Test]
     public function aMultibyteClassWithoutUIsAnError(): void
     {
-        $finding = RegularExpression::fromPattern('/[é]/')->lint()[0];
+        $finding = Linter::default()->lint(RegularExpression::fromPattern('/[é]/'))[0];
 
         $this->assertSame(Finding::ERROR, $finding->severity);
     }
@@ -369,14 +370,14 @@ final class LinterTest extends TestCase
         $checked = 0;
 
         foreach (self::cases() as [$regex, $subjects]) {
-            $findings = $regex->lint(0);
+            $findings = Linter::default()->lint($regex, 0);
             $canonical = (string) $regex->syntaxTree();
             $strings = $subjects;
 
             for ($i = 0; $findings !== [] && $i < 8; ++$i) {
-                foreach ([$regex->generate(...), $regex->generateNonMatching(...)] as $make) {
+                foreach ([$generator->generate(...), $generator->generateNonMatching(...)] as $make) {
                     try {
-                        $strings[] = $make(generator: $generator);
+                        $strings[] = $make($regex);
                     } catch (Throwable) {
                     }
                 }

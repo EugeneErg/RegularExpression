@@ -34,9 +34,7 @@ use ReverseRegex\Random\MersenneRandom;
 
 try {
     $string = match ($which) {
-        'ours' => (new RegularExpression($pattern, $flags, "\x01"))->generate(
-            generator: new StringGenerator(randomizer: new Randomizer(new Mt19937(1))),
-        ),
+        'ours' => (new StringGenerator(randomizer: new Randomizer(new Mt19937(1))))->generate(new RegularExpression($pattern, $flags, "\x01")),
         'phpregex' => (new SampleGenerator(seed: 1))->generate('/' . str_replace('/', '\\/', $pattern) . '/' . $flags),
         'reverse' => (static function () use ($pattern): string {
             $parser = new Parser(new Lexer($pattern), new Scope(), new Scope());
