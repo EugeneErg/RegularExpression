@@ -30,6 +30,9 @@ final class ReDoSTest extends TestCase
         $this->assertSame($part, $vulnerabilities[0]->part);
         $this->assertSame($kind, $vulnerabilities[0]->kind);
         $this->assertNotSame('', $vulnerabilities[0]->reason);
+        // where the part is, in the pattern without its delimiters
+        $body = RegularExpression::fromPattern($pattern)->pattern;
+        $this->assertSame($part, mb_substr($body, $vulnerabilities[0]->offset, $vulnerabilities[0]->length));
 
         // the input really makes PCRE give up, and the possessive repeat does not
         $jit = (string) ini_get('pcre.jit');
@@ -69,6 +72,14 @@ final class ReDoSTest extends TestCase
         ];
 
         yield 'repeats next to each other' => ['/a.*.*.*=.*/', '.*', Vulnerability::POLYNOMIAL];
+    }
+
+    #[Test]
+    public function placesThePartInCharacters(): void
+    {
+        $vulnerability = (new Detector())->find(RegularExpression::fromPattern('/^жж(a+)+$/u'))[0];
+
+        $this->assertSame([3, 5], [$vulnerability->offset, $vulnerability->length]);
     }
 
     #[Test]

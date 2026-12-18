@@ -226,6 +226,7 @@ $v = (new Detector())->find(RegularExpression::fromPattern('/^(\w+\s?)*$/'))[0];
 
 $v->kind;     // "exponential": a few dozen characters are enough ("polynomial": thousands are)
 $v->part;     // "(\w+\s?)*"
+$v->offset;   // 1, and $v->length 9: where it is, in characters of the pattern without its delimiters
 $v->reason;   // "it repeats a part that repeats itself: a run of text can be split between the two in very many ways"
 $v->attack;   // "5i5i5i…5i!": preg_match() on it exhausts the backtrack limit
 $v->fix;      // "(\w+\s?)*+": the repeat made possessive — check the pattern still matches what it should
@@ -362,7 +363,7 @@ document, a form checked in the browser:
 use EugeneErg\RegularExpression\Ecma262\{Translator, UntranslatableException};
 
 $translation = (new Translator())->fromPcre(RegularExpression::fromPattern('/^[\w.-]+@\w+\.com$/iu'));
-$translation->pattern;           // ^[\p{L}\p{N}\-\._]+@[\p{L}\p{N}_]+\.[Cc][Oo][Mm](?=\n?$)  for new RegExp(…, 'u')
+$translation->pattern;           // ^[\p{L}\p{N}\-._]+@[\p{L}\p{N}_]+\.[Cc][Oo][Mm](?=\n?$)  for new RegExp(…, 'u')
 $translation->unicodeOnly;       // true: right only with the u flag
 $translation->needsLookbehind;   // false: no (?<=…), which Safari before 16.4 lacks
 ```
