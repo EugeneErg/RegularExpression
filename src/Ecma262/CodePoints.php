@@ -147,6 +147,17 @@ final class CodePoints
 
     /**
      * @param list<array{int, int}> $set
+     * @param list<array{int, int}> $other
+     *
+     * @return list<array{int, int}>
+     */
+    public static function union(array $set, array $other): array
+    {
+        return self::normalize([...$set, ...$other]);
+    }
+
+    /**
+     * @param list<array{int, int}> $set
      * @param list<array{int, int}> $part
      */
     public static function contains(array $set, array $part): bool
