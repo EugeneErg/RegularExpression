@@ -7,6 +7,7 @@ namespace EugeneErg\RegularExpression\Lint\Rules;
 use EugeneErg\RegularExpression\Lint\Check;
 use EugeneErg\RegularExpression\Lint\Finding;
 use EugeneErg\RegularExpression\Lint\PatternRule;
+use EugeneErg\RegularExpression\ReDoS\Detector;
 
 use function sprintf;
 
@@ -27,7 +28,7 @@ final class ReDoS implements PatternRule
             return;
         }
 
-        foreach ($check->scope->regex->findReDoS($check->scope->reDoSSeconds) as $vulnerability) {
+        foreach ((new Detector())->find($check->scope->regex, $check->scope->reDoSSeconds) as $vulnerability) {
             $check->report(
                 'redos',
                 Finding::WARNING,

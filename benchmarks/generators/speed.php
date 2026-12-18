@@ -27,9 +27,9 @@ foreach (file(__DIR__ . '/corpus/corpus.jsonl') ?: [] as $line) {
         $make = match ($which) {
             'ours' => (static function () use ($regex): Closure {
                 $generator = new StringGenerator(randomizer: new Randomizer(new Mt19937(1)));
-                $regex->generateContaining(generator: $generator);   // reads the pattern
+                $generator->generateContaining($regex);   // reads the pattern
 
-                return static fn (): string => $regex->generateContaining(generator: $generator);
+                return static fn (): string => $generator->generateContaining($regex);
             })(),
             'phpregex' => (static function () use ($pattern): Closure {
                 $generator = new SampleGenerator(seed: 1);

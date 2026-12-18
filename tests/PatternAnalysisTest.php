@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Tests;
 
+use EugeneErg\RegularExpression\Explain\Explainer;
+use EugeneErg\RegularExpression\Pcre\Requirements;
 use EugeneErg\RegularExpression\RegularExpression;
 use EugeneErg\RegularExpression\RegularExpressionException;
 use EugeneErg\RegularExpression\Syntax\Nodes\Backreference;
@@ -256,7 +258,7 @@ final class PatternAnalysisTest extends TestCase
     #[DataProvider('provideExplainsAPatternCases')]
     public function explainsAPattern(string $pattern, string $explanation): void
     {
-        $this->assertSame($explanation, RegularExpression::fromPattern($pattern)->explain());
+        $this->assertSame($explanation, (new Explainer())->explain(RegularExpression::fromPattern($pattern)));
     }
 
     /**
@@ -337,7 +339,7 @@ final class PatternAnalysisTest extends TestCase
                 continue;
             }
 
-            $explanation = (new RegularExpression($pattern, $data['flags'], "\x01"))->explain();
+            $explanation = (new Explainer())->explain(new RegularExpression($pattern, $data['flags'], "\x01"));
             $this->assertMatchesRegularExpression('/^(?:(?: {2})*- .*\\n?)*$/u', $explanation, $pattern);
             ++$count;
         }
@@ -352,7 +354,7 @@ final class PatternAnalysisTest extends TestCase
     #[DataProvider('provideListsWhatNeedsANewerPcreCases')]
     public function listsWhatNeedsANewerPcre(string $pattern, array $requirements): void
     {
-        $this->assertSame($requirements, RegularExpression::fromPattern($pattern)->pcreRequirements());
+        $this->assertSame($requirements, (new Requirements())->of(RegularExpression::fromPattern($pattern)));
     }
 
     /**
@@ -398,7 +400,7 @@ final class PatternAnalysisTest extends TestCase
                 continue;
             }
 
-            $minimum = (new RegularExpression($pattern, $data['flags'], "\x01"))->minimumPcreVersion();
+            $minimum = (new Requirements())->minimum(new RegularExpression($pattern, $data['flags'], "\x01"));
             $needsNewer = version_compare($minimum, '10.42', '>');
             $newer += (int) $needsNewer;
 

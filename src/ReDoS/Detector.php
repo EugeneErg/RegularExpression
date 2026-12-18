@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace EugeneErg\RegularExpression\Analysis;
+namespace EugeneErg\RegularExpression\ReDoS;
 
 use EugeneErg\RegularExpression\Generation\StringGenerator;
 use EugeneErg\RegularExpression\RegularExpression;
@@ -35,9 +35,9 @@ use const PREG_BACKTRACK_LIMIT_ERROR;
  *
  * Not a proof of safety: an input of another shape may still be slow.
  *
- * @internal
+ *     (new Detector())->find(RegularExpression::fromPattern('/^(\w+\s?)*$/'))[0]->attack;   // "axaxax…ax!"
  */
-final class ReDoSDetector
+final class Detector
 {
     /**
      * the backtrack limit PHP sets by default.
@@ -256,7 +256,7 @@ final class ReDoSDetector
         }
 
         try {
-            return (new RegularExpression($part, $regex->modifiers, $regex->openDelimiter))->generate(maxLength: 40, generator: self::generator());
+            return self::generator()->generate(new RegularExpression($part, $regex->modifiers, $regex->openDelimiter), maxLength: 40);
         } catch (RegularExpressionException) {
             // a backreference to a group elsewhere, a lookbehind that needs more text …
             return '';
@@ -282,7 +282,7 @@ final class ReDoSDetector
 
         for ($try = 0; $try < 8 && count($strings) < 4; ++$try) {
             try {
-                $strings[] = $repeated->generate(1, 4, $generator);
+                $strings[] = $generator->generate($repeated, 1, 4);
             } catch (RegularExpressionException) {
                 break;
             }

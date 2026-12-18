@@ -2,8 +2,10 @@
 
 declare(strict_types=1);
 
-namespace EugeneErg\RegularExpression\Syntax;
+namespace EugeneErg\RegularExpression\Explain;
 
+use EugeneErg\RegularExpression\RegularExpression;
+use EugeneErg\RegularExpression\RegularExpressionException;
 use EugeneErg\RegularExpression\Syntax\Nodes\Alternation;
 use EugeneErg\RegularExpression\Syntax\Nodes\Assertion;
 use EugeneErg\RegularExpression\Syntax\Nodes\Backreference;
@@ -44,7 +46,7 @@ use function sprintf;
  *     - optional group 2:
  *       - a digit, 2 times
  *
- * @internal
+ *     (new Explainer())->explain(RegularExpression::fromPattern('/(?<year>\d{4})-(\d\d)?/'));
  */
 final class Explainer
 {
@@ -263,9 +265,21 @@ final class Explainer
     }
 
     /**
+     * The pattern in plain English.
+     *
+     * @throws RegularExpressionException
+     */
+    public function explain(RegularExpression $regex): string
+    {
+        return $this->explainTree($regex->syntaxTree(), $regex->modifiers);
+    }
+
+    /**
+     * A syntax tree in plain English.
+     *
      * @param string $modifiers the pattern's modifiers: m and s change what ^, $ and . mean
      */
-    public function explain(Pattern $pattern, string $modifiers = ''): string
+    public function explainTree(Pattern $pattern, string $modifiers = ''): string
     {
         $this->multiline = str_contains($modifiers, 'm');
         $this->dotAll = str_contains($modifiers, 's');

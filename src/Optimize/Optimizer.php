@@ -125,9 +125,9 @@ final class Optimizer
 
         foreach ([$original, $optimized] as $regex) {
             for ($i = 0; $i < 25 && hrtime(true) < $deadline; ++$i) {
-                foreach ([$regex->generate(...), $regex->generateNonMatching(...), $regex->generateContaining(...)] as $make) {
+                foreach ([$generator->generate(...), $generator->generateNonMatching(...), $generator->generateContaining(...)] as $make) {
                     try {
-                        $subjects[] = $make(generator: $generator);
+                        $subjects[] = $make($regex);
                     } catch (Throwable) {
                     }
                 }

@@ -43,7 +43,7 @@ final class RegularExpressionProvider extends Base
      */
     public function regex(string $pattern, int|null $minLength = null, int|null $maxLength = null): string
     {
-        return $this->pattern($pattern)->generate($minLength, $maxLength, $this->generator());
+        return $this->generator()->generate($this->pattern($pattern), $minLength, $maxLength);
     }
 
     /**
@@ -57,7 +57,7 @@ final class RegularExpressionProvider extends Base
      */
     public function regexNot(string $pattern, int|null $minLength = null, int|null $maxLength = null): string
     {
-        return $this->pattern($pattern)->generateNonMatching($minLength, $maxLength, $this->generator());
+        return $this->generator()->generateNonMatching($this->pattern($pattern), $minLength, $maxLength);
     }
 
     /**

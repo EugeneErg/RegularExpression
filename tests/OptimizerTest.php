@@ -64,7 +64,7 @@ final class OptimizerTest extends TestCase
     #[DataProvider('provideOptimizesCases')]
     public function optimizes(string $pattern, string $expected): void
     {
-        $optimization = RegularExpression::fromPattern($pattern)->optimize();
+        $optimization = Optimizer::default()->optimize(RegularExpression::fromPattern($pattern));
 
         $this->assertSame($expected, (string) $optimization->optimized);
         $this->assertTrue($optimization->changed());
@@ -131,7 +131,7 @@ final class OptimizerTest extends TestCase
     #[DataProvider('provideKeepsCases')]
     public function keeps(string $pattern): void
     {
-        $optimization = RegularExpression::fromPattern($pattern)->optimize();
+        $optimization = Optimizer::default()->optimize(RegularExpression::fromPattern($pattern));
 
         $this->assertSame($pattern, (string) $optimization->optimized);
         $this->assertSame([], $optimization->changes);
@@ -182,7 +182,7 @@ final class OptimizerTest extends TestCase
         $changed = 0;
 
         foreach (self::cases() as [$regex, $subjects]) {
-            $optimization = $regex->optimize();
+            $optimization = Optimizer::default()->optimize($regex);
 
             if (!$optimization->changed()) {
                 continue;

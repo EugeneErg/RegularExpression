@@ -23,11 +23,12 @@ use function substr;
 /**
  * The dependencies of src/ go one way, from the integrations down to Text:
  *
- *     Text, the exception ← Syntax ← the core (RegularExpression, MatchResult …) ← Generation ← Lint ← Analysis ← Optimize
+ *     Text, the exception ← Syntax ← the core (RegularExpression, MatchResult …)
+ *         ← Generation, Explain, Pcre ← ReDoS ← Lint ← Optimize
  *         ← Integration, Faker, Rector ← PHPStan, Psalm, Cli
  *
- * A module uses its own classes and those of lower layers only. The edges the 3.0 work (#31) still
- * has to remove are listed below; one that is gone must leave the list too.
+ * A module uses its own classes and those of lower layers only: the core knows no tool, a tool knows
+ * the core and the tools below it.
  *
  * @internal
  */
@@ -49,8 +50,10 @@ final class ArchitectureTest extends TestCase
         'MatchResult' => 2,
         'Capture' => 2,
         'Generation' => 3,
-        'Lint' => 4,
-        'Analysis' => 5,
+        'Explain' => 3,
+        'Pcre' => 3,
+        'ReDoS' => 4,
+        'Lint' => 5,
         'Optimize' => 6,
         'Integration' => 7,
         'Faker' => 7,
@@ -58,17 +61,6 @@ final class ArchitectureTest extends TestCase
         'PHPStan' => 8,
         'Psalm' => 8,
         'Cli' => 8,
-    ];
-
-    /**
-     * the edges against the layers that are still there, by file, and the step of #31 that removes them.
-     */
-    private const KNOWN = [
-        'RegularExpression.php → Analysis' => 'step 5: the tools leave the core',
-        'RegularExpression.php → Generation' => 'step 5: the tools leave the core',
-        'RegularExpression.php → Lint' => 'step 5: the tools leave the core',
-        'RegularExpression.php → Optimize' => 'step 5: the tools leave the core',
-        'Syntax/VersionRequirements.php → RegularExpression' => 'step 5: a tool, it moves out of Syntax',
     ];
 
     /**
@@ -114,9 +106,6 @@ final class ArchitectureTest extends TestCase
     public function dependenciesGoDownTheLayers(): void
     {
         $found = self::violations();
-        $known = self::KNOWN;
-        ksort($known);
-
-        $this->assertSame(array_keys($known), array_keys($found), 'a new edge against the layers, or a known one gone: update KNOWN');
+        $this->assertSame([], array_keys($found), 'a dependency against the layers');
     }
 }
