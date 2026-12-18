@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Tests\PHPStan\Data;
 
+use EugeneErg\Assert\Assert as Rules;
+use EugeneErg\Assert\Attributes\Regex;
+use EugeneErg\Assert\Chain;
 use Illuminate\Routing\Route;
 use Illuminate\Support\Facades\Route as RouteFacade;
 use Symfony\Component\Routing\Attribute\Route as RouteAttribute;
@@ -40,4 +43,25 @@ function show(): void
 function constraint(): Assert\Regex
 {
     return new Assert\Regex('/\\p{L}+/');
+}
+
+function rules(mixed $value, string $pattern, Chain $chain): void
+{
+    Rules::regex($value, '/^[A-z]+$/D');
+    Rules::regex($value, pattern: '~(~u');
+    $chain->regex('/^(a+)+$/');
+    $chain->regex(pattern: '/^\\d+$/D');
+    $chain->regex(Rules::ref('pattern'));
+    Rules::regex($value, $pattern);
+}
+
+final class frameworks
+{
+    public function __construct(
+        #[Regex('/^[A-z]+$/u')]
+        public string $code,
+        #[Regex(pattern: '/^\\d+$/D')]
+        public string $number,
+    ) {
+    }
 }
