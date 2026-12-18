@@ -39,7 +39,9 @@ final class FrameworkPatternRuleTest extends RuleTestCase
             ['Assert regex rule /^[A-z]+$/D: the range A-z takes the punctuation between letters and digits too, at A-z. Write A-Za-z instead.', 50],
             ['Assert regex rule ~(~u: invalid regular expression: Compilation failed: missing closing parenthesis at offset 1.', 51],
             ['Assert regex rule /^(a+)+$/: can backtrack without end (exponential ReDoS): it repeats a part that repeats itself: a run of text can be split between the two in very many ways; PCRE gives up on "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa!", at (a+)+. Write (a+)++ instead.', 52],
-            ['Assert Regex attribute /^[A-z]+$/u: the range A-z takes the punctuation between letters and digits too, at A-z. Write A-Za-z instead.', 61],
+            ['Assert regex rule /^[A-z]$/D: the range A-z takes the punctuation between letters and digits too, at A-z. Write A-Za-z instead.', 56],
+            ['Assert Regex attribute /(/: invalid regular expression: Compilation failed: missing closing parenthesis at offset 1.', 62],
+            ['Assert Regex attribute /^[A-z]+$/u: the range A-z takes the punctuation between letters and digits too, at A-z. Write A-Za-z instead.', 68],
         ]);
     }
 

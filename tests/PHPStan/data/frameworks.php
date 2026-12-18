@@ -53,6 +53,13 @@ function rules(mixed $value, string $pattern, Chain $chain): void
     $chain->regex(pattern: '/^\\d+$/D');
     $chain->regex(Rules::ref('pattern'));
     Rules::regex($value, $pattern);
+    Rules::that($value)->regex('/^[A-z]$/D');
+    Rules::key('code')->regex(pattern: '/^\\d+$/D');
+}
+
+function regexAttribute(): Regex
+{
+    return new Regex('/(/');
 }
 
 final class frameworks
