@@ -27,7 +27,8 @@ use function strtolower;
 /**
  * The patterns frameworks keep in strings, where PHPStan sees no pattern: Laravel's route
  * where() and pattern(), its regex: and not_regex: validation rules; Symfony's Regex constraint and
- * route requirements. The frameworks need not be installed: classes are known by their names.
+ * route requirements; eugene-erg/assert's regex() rule and Regex attribute. The frameworks need not be
+ * installed: classes are known by their names.
  *
  * @internal
  */
@@ -38,6 +39,12 @@ final class FrameworkPatterns
     private const LARAVEL_FACADE = 'Illuminate\\Support\\Facades\\Route';
 
     private const SYMFONY_REGEX = 'Symfony\\Component\\Validator\\Constraints\\Regex';
+
+    private const ASSERT = 'EugeneErg\\Assert\\Assert';
+
+    private const ASSERT_CHAIN = 'EugeneErg\\Assert\\Chain';
+
+    private const ASSERT_REGEX = 'EugeneErg\\Assert\\Attributes\\Regex';
 
     private const SYMFONY_ROUTES = ['Symfony\\Component\\Routing\\Attribute\\Route', 'Symfony\\Component\\Routing\\Annotation\\Route', 'Symfony\\Component\\Routing\\Route'];
 
@@ -52,8 +59,8 @@ final class FrameworkPatterns
         }
 
         return match (true) {
-            $node instanceof MethodCall => self::laravelRoute($node, $values),
-            $node instanceof StaticCall => self::laravelFacade($node, $values),
+            $node instanceof MethodCall => [...self::laravelRoute($node, $values), ...self::assertChain($node, $values)],
+            $node instanceof StaticCall => [...self::laravelFacade($node, $values), ...self::assert($node, $values)],
             $node instanceof Array_ => self::laravelRules($node, $values),
             $node instanceof New_ && $node->class instanceof Name => self::symfony($values->resolve($node->class), $node->getArgs(), $values),
             $node instanceof Attribute => self::symfony($values->resolve($node->name), $node->args, $values),
@@ -140,6 +147,56 @@ final class FrameworkPatterns
     }
 
     /**
+     * Assert::regex($subject, '/…/').
+     *
+     * @return list<FrameworkPattern>
+     */
+    private static function assert(StaticCall $call, Values $values): array
+    {
+        $method = $call->name;
+
+        if (!$call->class instanceof Name || !$method instanceof Identifier || $method->toLowerString() !== 'regex'
+            || $values->resolve($call->class) !== self::ASSERT) {
+            return [];
+        }
+
+        return self::pattern($call->getArgs(), 1, $values, 'Assert regex rule');
+    }
+
+    /**
+     * Assert::that($x)->regex('/…/'), Assert::key('a')->regex('/…/').
+     *
+     * @return list<FrameworkPattern>
+     */
+    private static function assertChain(MethodCall $call, Values $values): array
+    {
+        $method = $call->name;
+
+        if (!$method instanceof Identifier || $method->toLowerString() !== 'regex'
+            || !in_array(self::ASSERT_CHAIN, $values->classes($call->var), true)) {
+            return [];
+        }
+
+        return self::pattern($call->getArgs(), 0, $values, 'Assert regex rule');
+    }
+
+    /**
+     * The pattern argument, when it is one constant string; a reference to another field or an
+     * expression is known only when the data are checked.
+     *
+     * @param array<Arg> $args
+     *
+     * @return list<FrameworkPattern>
+     */
+    private static function pattern(array $args, int $position, Values $values, string $where): array
+    {
+        $pattern = self::argument($args, $position, 'pattern');
+        $strings = $pattern === null ? [] : $values->strings($pattern);
+
+        return count($strings) === 1 ? [new FrameworkPattern($where, $strings[0], false)] : [];
+    }
+
+    /**
      * new Assert\Regex('/…/'), #[Assert\Regex(pattern: '/…/')], #[Route('/{id}', requirements: ['id' => '\d+'])].
      *
      * @param array<Arg> $args
@@ -149,10 +206,11 @@ final class FrameworkPatterns
     private static function symfony(string $class, array $args, Values $values): array
     {
         if ($class === self::SYMFONY_REGEX) {
-            $pattern = self::argument($args, 0, 'pattern');
-            $strings = $pattern === null ? [] : $values->strings($pattern);
+            return self::pattern($args, 0, $values, 'Symfony Regex constraint');
+        }
 
-            return count($strings) === 1 ? [new FrameworkPattern('Symfony Regex constraint', $strings[0], false)] : [];
+        if ($class === self::ASSERT_REGEX) {
+            return self::pattern($args, 0, $values, 'Assert Regex attribute');
         }
 
         if (in_array($class, self::SYMFONY_ROUTES, true)) {

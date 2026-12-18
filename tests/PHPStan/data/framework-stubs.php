@@ -46,3 +46,46 @@ namespace Symfony\Component\Routing\Attribute {
         }
     }
 }
+
+namespace EugeneErg\Assert {
+    class Chain
+    {
+        public function regex(mixed $pattern): self
+        {
+            return $this;
+        }
+    }
+
+    class Assert
+    {
+        public static function that(mixed $subject): Chain
+        {
+            return new Chain();
+        }
+
+        public static function key(int|string $key, int|string ...$path): Chain
+        {
+            return new Chain();
+        }
+
+        public static function regex(mixed $subject, mixed $pattern): object
+        {
+            return new \stdClass();
+        }
+
+        public static function ref(string $path): object
+        {
+            return new \stdClass();
+        }
+    }
+}
+
+namespace EugeneErg\Assert\Attributes {
+    #[\Attribute]
+    class Regex
+    {
+        public function __construct(public mixed $pattern)
+        {
+        }
+    }
+}

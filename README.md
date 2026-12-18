@@ -389,9 +389,9 @@ RegularExpression::fromPattern('/^(a+)+$/');   // error: … can backtrack witho
 - The ReDoS check runs the patterns through PCRE at analysis (1 s each at most). Switch it off or give it
   more time: `parameters: regularExpression: {reDoS: false, reDoSSeconds: 1.0}`.
 
-### Patterns of Laravel and Symfony
+### Patterns of Laravel, Symfony and Assert
 
-Frameworks keep patterns in plain strings, where nothing tells PHPStan they are patterns. The extension knows
+Frameworks and validation libraries keep patterns in plain strings, where nothing tells PHPStan they are patterns. The extension knows
 where to look, and checks them as it checks its own — compiling, lint, ReDoS:
 
 ```php
@@ -403,11 +403,15 @@ $request->validate(['email' => 'required|regex:/^[jpg|png]$/D']);
 // error: Symfony Regex constraint /^(/: invalid regular expression: … missing closing parenthesis at offset 2.
 #[Route('/user/{x}', requirements: ['x' => 'a\bb'])]
 // error: Symfony route requirement for {x} a\bb: \b between a and b is never true: this never matches, at \b.
+Assert::key('code')->regex('/^(a+)+$/');
+// error: Assert regex rule /^(a+)+$/: can backtrack without end (exponential ReDoS): …
 ```
 
 - Laravel: `where()` of a route, `Route::pattern()` and `patterns()`, `regex:` and `not_regex:` rules — split at `|`
   as Laravel splits a field's rules given as a string.
 - Symfony: the `Regex` constraint (attribute or `new`), the `requirements` of a route attribute.
+- [eugene-erg/assert](https://github.com/EugeneErg/Assert): `Assert::regex()`, `regex()` in a rule chain, the
+  `#[Regex]` attribute. A pattern that is not a constant string, such as `Assert::ref(…)`, is left alone.
 - A route's part is checked as the router compiles it: anchored, with `sDu`.
 - The frameworks need not be installed with this package, nor this package know their versions: their classes
   are known by name. Off with `parameters: regularExpression: {frameworks: false}`.
