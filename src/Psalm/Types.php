@@ -71,7 +71,7 @@ final class Types implements AfterClassLikeVisitInterface, MethodReturnTypeProvi
 
         if ($event->getFqClasslikeName() === RegularExpression::class) {
             return match ($method) {
-                'frompattern', 'literal', 'withmodifiers' => self::made($event),
+                'frompattern', 'literal', 'template', 'withmodifiers', 'prefixed' => self::made($event),
                 'match' => $pattern === null ? null : new Union([self::of(MatchResult::class, $pattern), Type::getNull()->getSingleAtomic()]),
                 'matchall' => $pattern === null ? null : Type::getList(new Union([self::of(MatchResult::class, $pattern)])),
                 default => null,

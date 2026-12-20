@@ -94,6 +94,7 @@ final class PluginTest extends TestCase
             [51, 'UnknownRegularExpressionGroup', '/(?<user>\\w+)@(?<host>[\\w.]+)(?<tld>\\.com)?/ has no group "hots"; its groups are 0, 1 "user", 2 "host", 3 "tld".'],
             [57, 'Trace', '$replaced: string'],
             [59, 'Trace', '$typed: EugeneErg\\RegularExpression\\MatchResult<\'/(?<user>\\\\w+)@(?<host>[\\\\w.]+)(?<tld>\\\\.com)?/\'>'],
+            [69, 'Trace', '$stamp: EugeneErg\\RegularExpression\\RegularExpression<\'/(a)(b)?-(?<p_n>\\\\d)/\'>'],
         ], self::issues('types.php'));
     }
 }

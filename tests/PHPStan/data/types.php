@@ -50,4 +50,16 @@ function types(string $subject, string $any): void
     assertType('string|null', $built->match($subject)?->group(1));
 
     assertType('EugeneErg\\RegularExpression\\RegularExpression', new RegularExpression($any));
+
+    // a template of constants: its parts go in with their groups moved
+    $time = RegularExpression::fromPattern('/(?<hour>\\d\\d):(\\d\\d)/i');
+    $stamp = RegularExpression::template('^{{date}}T{{time}}$', ['date' => $date, 'time' => $time]);
+    assertType('EugeneErg\\RegularExpression\\RegularExpression</^(?<year>\\d{4})-(\\d\\d)(?<day>-\\d\\d)?T(?i:(?<hour>\\d\\d):(\\d\\d))$/>', $stamp);
+    assertType('string|null', $stamp->match($subject)?->group('hour'));
+    assertType('string|null', $stamp->match($subject)?->group(5));
+    assertType('null', $stamp->match($subject)?->group(6));
+
+    $span = RegularExpression::template('{{from}}-{{to}}', ['from' => $time->prefixed('from_'), 'to' => $time->prefixed('to_')]);
+    assertType('string|null', $span->match($subject)?->group('to_hour'));
+    assertType('EugeneErg\\RegularExpression\\RegularExpression', RegularExpression::template('{{x}}', ['x' => $any]));
 }

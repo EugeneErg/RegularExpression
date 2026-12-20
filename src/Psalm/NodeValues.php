@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace EugeneErg\RegularExpression\Psalm;
 
 use EugeneErg\RegularExpression\Integration\Values;
+use EugeneErg\RegularExpression\RegularExpression;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Expr\Array_;
 use PhpParser\Node\Name;
@@ -13,11 +14,13 @@ use PhpParser\Node\Scalar\String_;
 use Psalm\NodeTypeProvider;
 use Psalm\StatementsSource;
 use Psalm\Type;
+use Psalm\Type\Atomic\TGenericObject;
 use Psalm\Type\Atomic\TKeyedArray;
 use Psalm\Type\Atomic\TLiteralString;
 use Psalm\Type\Atomic\TNamedObject;
 use Psalm\Type\Union;
 
+use function array_values;
 use function count;
 use function is_string;
 
@@ -123,7 +126,17 @@ final class NodeValues implements Values
 
     public function pattern(Expr $expr): string|null
     {
-        return null;
+        $atomics = $this->types->getType($expr)?->getAtomicTypes() ?? [];
+        $atomic = count($atomics) === 1 ? array_values($atomics)[0] : null;
+
+        if (!$atomic instanceof TGenericObject || $atomic->value !== RegularExpression::class) {
+            return null;
+        }
+
+        $parameter = $atomic->type_params[0]->getAtomicTypes();
+        $literal = count($parameter) === 1 ? array_values($parameter)[0] : null;
+
+        return $literal instanceof TLiteralString ? $literal->value : null;
     }
 
     /**

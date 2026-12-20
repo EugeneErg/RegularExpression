@@ -4,16 +4,16 @@ declare(strict_types=1);
 
 namespace EugeneErg\RegularExpression;
 
-use EugeneErg\PegParser\Exceptions\ParseException;
-use EugeneErg\PegParser\Parser;
+use EugeneErg\RegularExpression\Syntax\Names;
 use EugeneErg\RegularExpression\Syntax\Nodes\Pattern;
-use EugeneErg\RegularExpression\Syntax\PcreGrammar;
-use EugeneErg\RegularExpression\Syntax\SyntaxTreeBuilder;
-use EugeneErg\RegularExpression\Text\Utf8;
+use EugeneErg\RegularExpression\Syntax\Nodes\SyntaxNode;
+use EugeneErg\RegularExpression\Syntax\Part;
+use EugeneErg\RegularExpression\Syntax\Reader;
+use EugeneErg\RegularExpression\Syntax\Template;
+use EugeneErg\RegularExpression\Syntax\Transformer;
 use JsonSerializable;
 use Stringable;
 
-use function array_key_exists;
 use function is_array;
 use function is_string;
 
@@ -105,59 +105,47 @@ final class RegularExpression implements JsonSerializable, Stringable
      */
     public static function quote(string $text): string
     {
-        return (string) preg_replace('{\\s}', '\\\\$0', preg_quote($text));
+        return Template::quote($text);
     }
 
     /**
-     * A pattern with values put in at {{name}}, each matched as plain text — for values from users:
+     * A pattern with values put in at {{name}}. Text is matched as it is — for values from users:
      *
      *     RegularExpression::template('^{{user}}@{{domain}}$', ['user' => $input, 'domain' => 'example.com']);
      *     RegularExpression::template('\b{{word}}\b', ['word' => ['cat', 'dog']], 'i');   // one of the words
      *
+     * A RegularExpression goes in as a part of the pattern, to build one of others:
+     *
+     *     $date = RegularExpression::fromPattern('/(\d{4})-(\d\d)-(\d\d)/');
+     *     $time = RegularExpression::fromPattern('/(?<hour>\d\d):\d\d/i');
+     *     RegularExpression::template('^{{date}}T{{time}}$', ['date' => $date, 'time' => $time]);
+     *
+     * A part keeps its meaning: it is grouped, so {{part}}+ repeats it whole; its options (i, m, s,
+     * x, n, U) hold inside it only, and the template's do not reach in; its group numbers, and those
+     * of the template after it, move to where the groups now stand. A part cannot go into a character
+     * class or a branch reset, call the whole pattern with (?R) or have start options such as (*UTF);
+     * it must agree with the template on u, D and A; a group name given twice throws, unless the
+     * template has J — ->prefixed() renames a part's groups.
+     *
      * A list stands for any one of its values. A placeholder without a value, or a value without a
      * placeholder, throws: a typo never leaves a hole in the pattern. Write \{{ for literal braces.
      *
-     * @param array<string, float|int|list<float|int|string|Stringable>|string|Stringable> $values
+     * @param array<string, float|int|list<float|int|RegularExpression|string|Stringable>|RegularExpression|string|Stringable> $values
      *
      * @throws RegularExpressionException
      */
     public static function template(string $pattern, array $values, string $modifiers = '', string $openDelimiter = '/'): self
     {
-        $used = [];
-        $missing = [];
-        $result = preg_replace_callback(
-            // a placeholder is not preceded by an odd number of backslashes
-            '{(?<!\\\\)((?:\\\\\\\\)*+)\\{\\{([A-Za-z_]\\w*+)\\}\\}}',
-            static function (array $match) use ($values, &$used, &$missing): string {
-                $name = $match[2];
+        $part = static fn (float|int|self|string|Stringable $value): float|int|Part|string|Stringable => $value instanceof self
+            ? new Part($value->syntaxTree(), $value->modifiers, (string) $value)
+            : $value;
+        $given = [];
 
-                if (!array_key_exists($name, $values)) {
-                    $missing[] = $name;
-
-                    return $match[0];
-                }
-
-                $used[$name] = true;
-                $value = $values[$name];
-
-                return $match[1] . (is_array($value)
-                    // none of no values: nothing matches
-                    ? ($value === [] ? '(*FAIL)' : '(?:' . implode('|', array_map(static fn (string|int|float|Stringable $one): string => self::quote((string) $one), $value)) . ')')
-                    : self::quote((string) $value));
-            },
-            $pattern,
-        );
-        $unused = array_diff(array_keys($values), array_keys($used));
-
-        if ($missing !== [] || $unused !== []) {
-            throw new RegularExpressionException(
-                trim(($missing === [] ? '' : 'No value for {{' . implode('}}, {{', array_unique($missing)) . '}}. ')
-                . ($unused === [] ? '' : 'No placeholder for ' . implode(', ', $unused) . '.')),
-                0,
-            );
+        foreach ($values as $name => $value) {
+            $given[$name] = is_array($value) ? array_map($part, $value) : $part($value);
         }
 
-        return new self((string) $result, $modifiers, $openDelimiter);
+        return new self(Template::fill($pattern, $given, $modifiers), $modifiers, $openDelimiter);
     }
 
     /**
@@ -204,6 +192,26 @@ final class RegularExpression implements JsonSerializable, Stringable
         if (preg_last_error() !== PREG_NO_ERROR) {
             self::fail();
         }
+    }
+
+    /**
+     * The same pattern with its group names prefixed, the references to them too: to put one part
+     * into a template twice.
+     *
+     *     $time->prefixed('start_');   // (?<start_hour>\d\d):\d\d
+     *
+     * @throws RegularExpressionException the prefix does not start a name: a letter or an underscore,
+     *                                    then letters, digits and underscores
+     */
+    public function prefixed(string $prefix): self
+    {
+        if (preg_match('{^[A-Za-z_]\\w*+$}D', $prefix) !== 1) {
+            throw new RegularExpressionException('A group name cannot start with "' . $prefix . '".', 0);
+        }
+
+        $tree = Transformer::transform($this->syntaxTree(), static fn (SyntaxNode $node): SyntaxNode => Names::prefix($node, $prefix), $this->modifiers);
+
+        return new self((string) $tree, $this->modifiers, $this->openDelimiter);
     }
 
     public function jsonSerialize(): string
@@ -373,18 +381,7 @@ final class RegularExpression implements JsonSerializable, Stringable
             return $this->trees[$version];
         }
 
-        $utf = $this->isUtf();
-        $mode = str_contains($this->modifiers, 'x') ? PcreGrammar::MODE_EXTENDED : PcreGrammar::MODE_NORMAL;
-        // the grammar reads UTF-8: a pattern of bytes is read as Latin-1, one character per byte
-        $source = $utf ? $this->pattern : Utf8::fromLatin1($this->pattern);
-
-        try {
-            $root = (new Parser(PcreGrammar::grammar($mode, version_compare($version, '10.43', '>='))))->parse($source);
-        } catch (ParseException $exception) {
-            throw new RegularExpressionException('Cannot read the pattern ' . $this . ': ' . $exception->getMessage(), 0, previous: $exception);
-        }
-
-        return $this->trees[$version] = (new SyntaxTreeBuilder($utf, str_contains($this->modifiers, 'n')))->build($root);
+        return $this->trees[$version] = Reader::read($this->pattern, $this->modifiers, $version, (string) $this);
     }
 
     /**
@@ -392,8 +389,7 @@ final class RegularExpression implements JsonSerializable, Stringable
      */
     public function isUtf(): bool
     {
-        return str_contains($this->modifiers, 'u')
-            || preg_match('{^(?:\\(\\*[A-Z_0-9=]++\\))*?\\(\\*UTF8?\\)}', $this->pattern) === 1;
+        return Reader::isUtf($this->pattern, $this->modifiers);
     }
 
     /**
