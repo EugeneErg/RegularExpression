@@ -6,7 +6,7 @@ PHP uses (lookarounds, backreferences, recursion, conditionals, verbs) and finds
 pattern of the PCRE2 test suite that has one. Around it, patterns as objects: matching, replacing and
 splitting with exceptions instead of `preg_*`'s silent `false` and `null`, and the syntax tree of a pattern.
 
-**Documentation:** https://eugeneerg.github.io/regular-expression-docs/ — guides, recipes and a comparison
+**Documentation:** https://eugeneerg.github.io/docs/regex/ — guides, recipes and a comparison
 with composer/pcre, spatie/regex, T-Regx, PHPRegex and ReverseRegex.
 
 ```bash
