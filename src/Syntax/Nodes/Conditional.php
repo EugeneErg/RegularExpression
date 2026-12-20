@@ -4,8 +4,9 @@ declare(strict_types=1);
 
 namespace EugeneErg\RegularExpression\Syntax\Nodes;
 
+use EugeneErg\RegularExpression\Syntax\Names;
+
 use function count;
-use function in_array;
 use function is_int;
 
 /**
@@ -29,7 +30,8 @@ final readonly class Conditional implements SyntaxNode
         $condition = match (true) {
             $this->condition instanceof Group => ($this->callout ?? '') . $this->condition,
             is_int($this->condition) => '(' . $this->condition . ')',
-            default => in_array($this->condition, ['DEFINE'], true) || preg_match('{^(?:R|VERSION)}', $this->condition) === 1
+            // a group named Rate is (<Rate>): (Rate) would be read as a check of recursion
+            default => Names::isCheck($this->condition)
                 ? '(' . $this->condition . ')'
                 : '(<' . $this->condition . '>)',
         };

@@ -62,4 +62,9 @@ function types(string $email): void
     $plain = static function (RegularExpression $r): string|null {
         return $r->match('x')?->group(1);
     };
+
+    $stamp = RegularExpression::template('{{a}}-{{b}}', ['a' => $new, 'b' => RegularExpression::fromPattern('/(?<n>\\d)/')->prefixed('p_')]);
+
+    /** @psalm-trace $stamp */
+    $digit = $stamp->match('x')?->group('p_n');
 }

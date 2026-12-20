@@ -167,6 +167,40 @@ $date->filter(['2026-12', 'none']);                              // [0 => '2026-
 - `RegularExpressions` applies several patterns one after another, with one replacement for all or one each
   (strings and callbacks mixed).
 
+### A pattern made of patterns
+
+A `RegularExpression` given to `template()` goes in as a part of the pattern, not as text. Gluing patterns as
+strings breaks them without a word — `\1` of the second points at a group of the first, an `i` spills over or is
+lost, two `(?<h>…)` do not compile; here each part keeps its meaning:
+
+```php
+$date = RegularExpression::fromPattern('/(\d{4})-(\d\d)-(\d\d)/');
+$time = RegularExpression::fromPattern('/(?<hour>\d\d):(\d\d)/i');
+
+$stamp = RegularExpression::template('^(["\']?){{date}}T{{time}}\1$', ['date' => $date, 'time' => $time]);
+// /^(["']?)(\d{4})-(\d\d)-(\d\d)T(?i:(?<hour>\d\d):(\d\d))\g{1}$/
+
+$stamp->match('"2026-12-20T10:30"')?->group('hour');   // '10'
+
+$span = RegularExpression::template('{{from}}-{{to}}', [
+    'from' => $time->prefixed('from_'),   // (?<from_hour>…): one part twice needs its names apart
+    'to' => $time->prefixed('to_'),
+]);
+```
+
+- A part is grouped where it needs to be, so `{{part}}+` repeats it whole and `a|b` stays apart. Its options
+  (`i`, `m`, `s`, `x`, `n`, `U`) hold inside it only, and the template's do not reach in.
+- Group numbers move to where the groups now stand — in the parts, and in the template after them: the
+  date's groups are 2–4 now, and a number in the template is a group of the template. Names stay; refer to a
+  group of a part by its name.
+- It throws, rather than build something else: a part in a character class or `(?|…)`, a part that calls the
+  whole pattern with `(?R)` or has start options such as `(*UTF)`, a part that disagrees with the template on
+  `u`, `D` or `A`, a group name given twice (unless the template has `J`).
+- Anchors stay as written: a validator `/^\d{4}$/` keeps its `^` and `$` inside the template. The linter
+  points out an anchor that can no longer match where it stands.
+- A list may mix parts and text: `['x' => [$date, 'today']]` is one of them.
+- PHPStan and Psalm know the groups of a template made of constants, parts given as variables included.
+
 The pattern, modifiers and delimiter are kept apart: `new RegularExpression('a/b', 'i')` is written as
 `/a\/b/i` — the delimiter is escaped where the pattern has it unescaped. `fromPattern()` reads one written with
 any delimiter, `{…}` and the other mirrored pairs too.
@@ -467,6 +501,7 @@ RegularExpression::fromPattern('/^(a+)+$/');   // error: … can backtrack witho
 
 - `match()`, `matchAll()`, `group()`, `capture()`, `has()` and an untyped `replace()` callback parameter get
   types that know the groups: `string` for a group in every match, `string|null` for an optional one.
+  A pattern built by `template()` of constants, its parts included, and `prefixed()` are known too.
 - The ReDoS check runs the patterns through PCRE at analysis (1 s each at most). Switch it off or give it
   more time: `parameters: regularExpression: {reDoS: false, reDoSSeconds: 1.0}`.
 
