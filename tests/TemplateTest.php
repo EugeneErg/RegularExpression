@@ -22,11 +22,13 @@ use function preg_match;
 use function preg_replace;
 use function str_contains;
 use function str_split;
+use function version_compare;
 
 use const ARRAY_FILTER_USE_KEY;
 use const FILE_IGNORE_NEW_LINES;
 use const FILE_SKIP_EMPTY_LINES;
 use const JSON_THROW_ON_ERROR;
+use const PCRE_VERSION;
 use const PREG_OFFSET_CAPTURE;
 use const PREG_UNMATCHED_AS_NULL;
 
@@ -201,6 +203,17 @@ final class TemplateTest extends TestCase
             try {
                 $part = new RegularExpression($case['pattern']['t'] ?? '(*FAIL)', (string) preg_replace('/[^imsxUnDAJu]/', '', $case['flags']));
             } catch (Throwable) {
+                continue;
+            }
+
+            // what (*COMMIT), (*PRUNE), (*SKIP) and (*THEN) do hangs on PCRE's start-of-match optimizations, which
+            // anything before the part changes: /a?(?=b(*COMMIT)c|)d/ finds "d" in "bd", and with (*NO_START_OPT) not
+            if (preg_match('{\\(\\*(?:COMMIT|PRUNE|SKIP|THEN)\\b}', $part->pattern) === 1) {
+                continue;
+            }
+
+            // a call that gives back groups, (?1(2)), crashes the JIT of PCRE2 10.47–10.49 (GHSA-xp6h-2mfg-88g9)
+            if (version_compare(PCRE_VERSION, '10.50', '<') && preg_match('{\\(\\?(?:R|[+-]?\\d++|&\\w++|P>\\w++)\\(}', $part->pattern) === 1) {
                 continue;
             }
 

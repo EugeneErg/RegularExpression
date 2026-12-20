@@ -199,6 +199,8 @@ $span = RegularExpression::template('{{from}}-{{to}}', [
 - Anchors stay as written: a validator `/^\d{4}$/` keeps its `^` and `$` inside the template. The linter
   points out an anchor that can no longer match where it stands.
 - A list may mix parts and text: `['x' => [$date, 'today']]` is one of them.
+- `(*COMMIT)`, `(*PRUNE)`, `(*SKIP)` and `(*THEN)` hang on PCRE's start-of-match optimizations, which what
+  stands before a part changes: `/a?(?=b(*COMMIT)c|)d/` finds `d` in `bd`, and with `(*NO_START_OPT)` nothing.
 - PHPStan and Psalm know the groups of a template made of constants, parts given as variables included.
 
 The pattern, modifiers and delimiter are kept apart: `new RegularExpression('a/b', 'i')` is written as
