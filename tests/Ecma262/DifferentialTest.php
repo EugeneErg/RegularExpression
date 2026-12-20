@@ -113,8 +113,10 @@ final class DifferentialTest extends TestCase
 
             $flags = (string) preg_replace('/[^ims]/', '', $regex->modifiers);
 
-            // strings are made only for a pattern ECMA-262 takes: the generator need not run on the rest,
-            // such as (?1(2)) of PCRE2 10.47, which some PCRE builds crash on
+            // strings are made only for a pattern ECMA-262 takes: the rest are refused, so their strings
+            // compare nothing. It also keeps clear of a PCRE2 JIT bug: on 10.47–10.49 matching a possessive group
+            // around a call that returns captures, as /(?:(a)((?1(2)))++X|k)/ on "aak", crashes PHP
+            // (GHSA-xp6h-2mfg-88g9, fixed in 10.50)
             foreach ([$flags . 'u', $flags] as $tried) {
                 try {
                     $translator->toPcre($regex->pattern, $tried);
