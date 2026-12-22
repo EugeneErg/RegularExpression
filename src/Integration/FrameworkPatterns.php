@@ -217,7 +217,11 @@ final class FrameworkPatterns
             // the requirements are the third argument of the attribute and of the Route class alike
             $requirements = self::argument($args, 2, 'requirements');
 
-            return $requirements === null ? [] : self::named($requirements, $values, 'Symfony route requirement');
+            // _custom_access and the like are not of the path: options kept beside the requirements, as Drupal does
+            return $requirements === null ? [] : array_values(array_filter(
+                self::named($requirements, $values, 'Symfony route requirement'),
+                static fn (FrameworkPattern $pattern): bool => preg_match('{\\{_(?!locale\\}|format\\})}', $pattern->where) !== 1,
+            ));
         }
 
         return [];

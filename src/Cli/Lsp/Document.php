@@ -4,20 +4,18 @@ declare(strict_types=1);
 
 namespace EugeneErg\RegularExpression\Cli\Lsp;
 
-use EugeneErg\RegularExpression\Cli\Scanner;
+use EugeneErg\RegularExpression\Cli\SourceIndex;
 use EugeneErg\RegularExpression\Cli\SourceValues;
 use EugeneErg\RegularExpression\Integration\FrameworkPatterns;
 use EugeneErg\RegularExpression\Integration\LibraryPatterns;
-use EugeneErg\RegularExpression\Integration\PregCalls;
+use EugeneErg\RegularExpression\Integration\PatternCalls;
 use EugeneErg\RegularExpression\RegularExpression;
 use EugeneErg\RegularExpression\RegularExpressionException;
 use PhpParser\ErrorHandler\Collecting;
 use PhpParser\Node;
 use PhpParser\Node\Expr;
-use PhpParser\Node\Expr\FuncCall;
 use PhpParser\Node\Expr\MethodCall;
 use PhpParser\Node\Scalar\String_;
-use PhpParser\Node\Stmt\ClassLike;
 use PhpParser\NodeFinder;
 use PhpParser\NodeTraverser;
 use PhpParser\NodeVisitor\NameResolver;
@@ -43,14 +41,14 @@ final class Document
 
     public readonly Text $text;
 
-    public function __construct(public readonly string $uri, string $source, public readonly int|null $version)
+    public function __construct(public readonly string $uri, string $source, public readonly int|null $version, public readonly PatternCalls $calls = new PatternCalls())
     {
         $this->text = new Text($source);
         // a file being written is seldom whole: what can be read of it is
         $errors = new Collecting();
-        $statements = (new ParserFactory())->createForHostVersion()->parse($source, $errors) ?? [];
+        $statements = (new ParserFactory())->createForNewestSupportedVersion()->parse($source, $errors) ?? [];
         $statements = (new NodeTraverser(new NameResolver($errors)))->traverse($statements);
-        $values = new SourceValues(Scanner::constants($statements));
+        $values = new SourceValues(SourceIndex::of($statements), $statements);
         $visitor = new class($values, $this) extends NodeVisitorAbstract {
             public function __construct(private readonly SourceValues $values, private readonly Document $document)
             {
@@ -58,11 +56,15 @@ final class Document
 
             public function enterNode(Node $node): null
             {
-                if ($node instanceof ClassLike && $node->namespacedName !== null) {
-                    $this->values->class = $node->namespacedName->toString();
-                }
-
+                $this->values->enter($node);
                 $this->document->read($node, $this->values);
+
+                return null;
+            }
+
+            public function leaveNode(Node $node): null
+            {
+                $this->values->leave($node);
 
                 return null;
             }
@@ -122,13 +124,15 @@ final class Document
             }
         }
 
-        if ($node instanceof FuncCall) {
-            foreach (PregCalls::patterns($node, $values) as $source) {
+        $call = $this->calls->of($node, $values);
+
+        if ($call !== null) {
+            foreach (PatternCalls::patterns($call, $values) as $source) {
                 $this->add($node, self::compiled($source), $source);
             }
 
-            foreach (PregCalls::replacements($node, $values) as $message) {
-                $replacement = $node->getArgs()[1] ?? $node;
+            foreach (PatternCalls::replacements($call, $values) as $message) {
+                $replacement = $call->replacement ?? $call->pattern;
                 $this->replacements[] = [$replacement->getStartFilePos(), $replacement->getEndFilePos() + 1, $message];
             }
         }

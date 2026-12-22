@@ -608,10 +608,15 @@ vendor/bin/regex pcre '/(*pla:a)b/'          # the PCRE2 release each piece need
 a vulnerability or `compare` a difference, 2 for a pattern PCRE does not compile or a comparison that cannot be
 decided — for scripts and CI.
 
-`scan` checks the patterns of a whole codebase, still with no analyser: those of `preg_*` calls, of this library,
-of Laravel's routes and validation rules and of Symfony's `Regex` constraint and route requirements, written as string
-literals, their concatenations or class constants. It reads the code with `nikic/php-parser` 5, which PHPStan,
-Psalm and Rector already bring: `composer require --dev nikic/php-parser` otherwise.
+`scan` checks the patterns of a whole codebase, still with no analyser. It reads the code with `nikic/php-parser` 5,
+which PHPStan, Psalm and Rector already bring: `composer require --dev nikic/php-parser` otherwise. The patterns are
+those given to
+
+- `preg_*`, `filter_var()` with `FILTER_VALIDATE_REGEXP`, `RegexIterator`, and this library;
+- composer/pcre, nette/utils, spatie/regex, the strings of Laravel (`Str`, `Str::of()`) and Symfony, Symfony's Finder;
+- PHPUnit, Pest, webmozart/assert, beberlei/assert, Respect\Validation and eugene-erg/assert;
+- Laravel's routes and validation rules, Symfony's `Regex` constraint and route requirements;
+- calls of your own, named: `--call='App\Str::matches#1'`, `#1` when the pattern is the second argument.
 
 ```bash
 vendor/bin/regex scan src config          # file:line: message [rule]; vendor/ and dot directories are skipped
@@ -619,8 +624,15 @@ vendor/bin/regex scan src --github        # annotations on the lines of a pull r
 vendor/bin/regex scan src --json          # --all adds the notes, --no-redos leaves out the ReDoS search
 ```
 
-It exits with 1 when it finds something and 2 when a file does not parse. A pattern only known at run time, or
-built from a variable, is not read: PHPStan and Psalm, which know the types, find more.
+It exits with 1 when it finds something and 2 when a file does not parse. A pattern is read where it is written: in the
+call, a constant of any file scanned, a private property never written, a variable written once, an array walked by
+`foreach`, and what is put together of these. The calls whose pattern is known only at run time are counted, and
+`--unread` lists them; in those `preg_quote($value)` without the delimiter, which a value with a `/` breaks, is still
+found (`quote.delimiter`). PHPStan and Psalm, which know the
+types, read more.
+
+A finding that is meant to be is left out by a comment on its line or the one above: `// @regex-ignore`, or
+`// @regex-ignore class.single, redos` for these codes only.
 
 ## In the editor
 
@@ -635,7 +647,7 @@ built from a variable, is not read: PHPStan and Psalm, which know the types, fin
 - as you type, what may follow: escapes after `\`, properties in `\p{`, classes in `[:`, groups after `(?`, the names of the
   pattern's own groups in `\k<` and `(?&`, modifiers after the closing delimiter, each with what it means.
 
-It looks where `regex scan` does: `preg_*`, `RegularExpression`, and the rules of Laravel, Symfony and Assert.
+It looks where [`regex scan`](#command-line) does; `calls` in the options names calls of your own.
 Nothing leaves the machine. It needs `composer require --dev nikic/php-parser`.
 
 **PhpStorm**: install the free plugin [LSP4IJ](https://plugins.jetbrains.com/plugin/23257-lsp4ij), then
@@ -680,7 +692,7 @@ starts any server, such as [Generic LSP Client](https://github.com/llllvvuu/vsco
 The settings go in the initialization options; these are the defaults:
 
 ```json
-{"lintSimplifications": true, "lintWithout": [], "reDoS": true, "reDoSSeconds": 0.3}
+{"lintSimplifications": true, "lintWithout": [], "reDoS": true, "reDoSSeconds": 0.3, "calls": []}
 ```
 
 ## For coding agents
@@ -731,8 +743,9 @@ RegularExpression::fromPattern('/^(a+)+$/');   // error: … can backtrack witho
 - `match()`, `matchAll()`, `group()`, `capture()`, `has()` and an untyped `replace()` callback parameter get
   types that know the groups: `string` for a group in every match, `string|null` for an optional one.
   A pattern built by `template()` of constants, its parts included, and `prefixed()` are known too.
-- The patterns of `preg_*()` calls are checked too: likely mistakes, ReDoS, and the references of a replacement.
-  Off with `parameters: regularExpression: {preg: false}`.
+- The patterns given to `preg_*()` and to [other libraries](#command-line) are checked too: likely mistakes, ReDoS, the
+  references of a replacement, `preg_quote()` without the delimiter. Calls of your own are named in
+  `parameters: regularExpression: {calls: ['App\Str::matches#1']}`; off with `preg: false`.
 
   ```php
   preg_match('/^[A-z]+$/', $name);              // the range A-z takes the punctuation between letters and digits too
@@ -771,8 +784,8 @@ Assert::key('code')->regex('/^(a+)+$/');
 
 ## Psalm
 
-The same checks run in Psalm: patterns that do not compile, ReDoS, what the linter finds, `preg_*()` calls and
-their replacements, and the patterns of Laravel and Symfony.
+The same checks run in Psalm: patterns that do not compile, ReDoS, what the linter finds, the patterns given to
+`preg_*()` and [other libraries](#command-line), their replacements, and the patterns of Laravel and Symfony.
 
 ```bash
 vendor/bin/psalm-plugin enable eugene-erg/regular-expression
@@ -788,6 +801,7 @@ or in `psalm.xml`, with the settings of the PHPStan extension, all optional:
         <lint>true</lint>
         <lintSimplifications>false</lintSimplifications>
         <lintWithout>class.single, alternation.characters</lintWithout>
+        <calls>App\Str::matches#1</calls>
         <preg>true</preg>
         <frameworks>true</frameworks>
     </pluginClass>

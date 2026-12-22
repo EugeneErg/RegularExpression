@@ -15,7 +15,6 @@ use EugeneErg\RegularExpression\RegularExpression;
 use EugeneErg\RegularExpression\RegularExpressionException;
 use PhpParser\Node;
 use PhpParser\Node\AttributeGroup;
-use PhpParser\Node\Expr\FuncCall;
 use PhpParser\Node\Expr\New_;
 use Psalm\CodeLocation;
 use Psalm\Issue\PluginIssue;
@@ -25,7 +24,7 @@ use Psalm\Plugin\EventHandler\Event\AfterExpressionAnalysisEvent;
 use Psalm\StatementsSource;
 
 /**
- * Every expression Psalm hands over: the patterns of this library and those of Laravel.
+ * Every expression Psalm hands over: the patterns of this library, those given to calls, those frameworks keep.
  *
  * @internal
  */
@@ -70,10 +69,6 @@ final class Hooks implements AfterExpressionAnalysisInterface
             }
         }
 
-        if (self::$preg && $expr instanceof FuncCall) {
-            self::reportAll($checks->preg($expr, $values), $expr, $source);
-        }
-
         self::frameworks($expr, $source);
 
         return null;
@@ -93,13 +88,19 @@ final class Hooks implements AfterExpressionAnalysisInterface
 
     private static function frameworks(Node $node, StatementsSource $source): void
     {
+        $checks = self::$checks ??= new Checks();
+        $values = new NodeValues($source);
+        $call = self::$preg ? $checks->call($node, $values) : null;
+
+        if ($call !== null) {
+            self::reportAll($checks->patterns($call, $values), $node, $source);
+        }
+
         if (!self::$frameworks) {
             return;
         }
 
-        $checks = self::$checks ??= new Checks();
-
-        foreach (FrameworkPatterns::of($node, new NodeValues($source)) as $pattern) {
+        foreach (FrameworkPatterns::of($node, $values) as $pattern) {
             self::reportAll($checks->framework($pattern), $node, $source);
         }
     }

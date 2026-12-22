@@ -24,6 +24,13 @@ final class RegularExpressionTest extends TestCase
     }
 
     #[Test]
+    public function readsWhiteSpaceAroundAPatternAsPhpDoes(): void
+    {
+        $this->assertSame('/a b/xi', (string) RegularExpression::fromPattern("\n\t /a b/x\n i"));
+        $this->assertSame('{a}', (string) RegularExpression::fromPattern("\v{a}\r\n"));
+    }
+
+    #[Test]
     public function readsAPatternWithMirroredDelimiters(): void
     {
         $regex = RegularExpression::fromPattern('{test{2}/.}A');

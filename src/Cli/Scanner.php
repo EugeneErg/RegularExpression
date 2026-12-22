@@ -7,18 +7,15 @@ namespace EugeneErg\RegularExpression\Cli;
 use EugeneErg\RegularExpression\Integration\Checks;
 use EugeneErg\RegularExpression\Integration\FrameworkPatterns;
 use EugeneErg\RegularExpression\Integration\LibraryPatterns;
+use EugeneErg\RegularExpression\Integration\PatternCall;
+use EugeneErg\RegularExpression\Integration\PatternCalls;
 use EugeneErg\RegularExpression\RegularExpression;
 use EugeneErg\RegularExpression\RegularExpressionException;
 use FilesystemIterator;
 use PhpParser\Error;
 use PhpParser\Node;
 use PhpParser\Node\Expr;
-use PhpParser\Node\Expr\FuncCall;
 use PhpParser\Node\Expr\MethodCall;
-use PhpParser\Node\Name;
-use PhpParser\Node\Scalar\String_;
-use PhpParser\Node\Stmt\ClassConst;
-use PhpParser\Node\Stmt\ClassLike;
 use PhpParser\NodeTraverser;
 use PhpParser\NodeVisitor\NameResolver;
 use PhpParser\NodeVisitorAbstract;
@@ -29,27 +26,26 @@ use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
 use SplFileInfo;
 
+use function array_filter;
 use function array_keys;
 use function array_values;
 use function in_array;
 use function is_dir;
 use function is_file;
+use function preg_match;
 use function sort;
+use function sprintf;
 use function str_ends_with;
 use function str_starts_with;
-use function strtolower;
 
 /**
  * The patterns of a codebase, found in its PHP files without running it, and what the linter and
- * the ReDoS check say of each: preg_* calls, this library's patterns, those Laravel and Symfony keep.
+ * the ReDoS check say of each: those given to calls, this library's, those Laravel and Symfony keep.
  *
  * @internal
  */
 final class Scanner
 {
-    /**
-     * the functions whose first argument is a pattern or an array of them.
-     */
     /**
      * directories not walked into, unless named.
      */
@@ -57,9 +53,12 @@ final class Scanner
 
     private Parser $parser;
 
+    private SourceIndex $index;
+
     public function __construct(private readonly Checks $checks)
     {
-        $this->parser = (new ParserFactory())->createForHostVersion();
+        $this->parser = (new ParserFactory())->createForNewestSupportedVersion();
+        $this->index = new SourceIndex();
     }
 
     /**
@@ -91,7 +90,10 @@ final class Scanner
 
             /** @var SplFileInfo $file */
             foreach (new RecursiveIteratorIterator(new RecursiveCallbackFilterIterator($directory, $filter)) as $file) {
-                $files[$file->getPathname()] = true;
+                // a directory reached by a link is not walked into
+                if ($file->isFile()) {
+                    $files[$file->getPathname()] = true;
+                }
             }
         }
 
@@ -102,46 +104,24 @@ final class Scanner
     }
 
     /**
-     * The string constants of the classes in the code, by lowercased Class::NAME.
-     *
-     * @param array<Node> $statements
-     *
-     * @return array<string, string>
+     * Reads the constants of a file, for the patterns other files keep in them.
      */
-    public static function constants(array $statements): array
+    public function learn(string $code): void
     {
-        $collector = new class() extends NodeVisitorAbstract {
-            /**
-             * @var array<string, string>
-             */
-            public array $constants = [];
+        if (preg_match('{\\bconst\\b}i', $code) !== 1) {
+            return;
+        }
 
-            public function enterNode(Node $node): null
-            {
-                if ($node instanceof ClassLike && $node->namespacedName !== null) {
-                    foreach ($node->stmts as $statement) {
-                        if (!$statement instanceof ClassConst) {
-                            continue;
-                        }
-
-                        foreach ($statement->consts as $constant) {
-                            if ($constant->value instanceof String_) {
-                                $this->constants[strtolower($node->namespacedName->toString()) . '::' . $constant->name->toString()] = $constant->value->value;
-                            }
-                        }
-                    }
-                }
-
-                return null;
-            }
-        };
-        (new NodeTraverser($collector))->traverse($statements);
-
-        return $collector->constants;
+        try {
+            $this->index->add($this->parse($code));
+        } catch (Error) {
+            // said when the file is scanned
+        }
     }
 
     /**
-     * What is found in one file: line, message and kind ("invalid", "redos" or the linter's rule).
+     * What is found in one file: line, message and kind: "invalid", "redos", "replacement", the linter's rule,
+     * or "unread", a call whose pattern is known only at run time.
      *
      * @return list<array{int, string, string}>
      *
@@ -149,11 +129,9 @@ final class Scanner
      */
     public function scan(string $code): array
     {
-        $statements = $this->parser->parse($code) ?? [];
-        $resolver = new NodeTraverser(new NameResolver());
-        $statements = $resolver->traverse($statements);
-
-        $values = new SourceValues(self::constants($statements));
+        $statements = $this->parse($code);
+        $this->index->add($statements);
+        $values = new SourceValues($this->index, $statements);
         $visitor = new class($values, $this) extends NodeVisitorAbstract {
             /**
              * @var array<string, array{int, string, string}>
@@ -166,9 +144,7 @@ final class Scanner
 
             public function enterNode(Node $node): null
             {
-                if ($node instanceof ClassLike && $node->namespacedName !== null) {
-                    $this->values->class = $node->namespacedName->toString();
-                }
+                $this->values->enter($node);
 
                 foreach ($this->scanner->check($node, $this->values) as [$message, $kind]) {
                     $this->found[$node->getStartLine() . "\x00" . $message] = [$node->getStartLine(), $message, $kind];
@@ -176,10 +152,18 @@ final class Scanner
 
                 return null;
             }
+
+            public function leaveNode(Node $node): null
+            {
+                $this->values->leave($node);
+
+                return null;
+            }
         };
         (new NodeTraverser($visitor))->traverse($statements);
+        $ignored = Ignored::of($code);
 
-        return array_values($visitor->found);
+        return array_values(array_filter($visitor->found, static fn (array $found): bool => !$ignored->covers($found[0], $found[2])));
     }
 
     /**
@@ -208,8 +192,14 @@ final class Scanner
             $found = $made === null ? [] : $this->checks($made);
         }
 
-        if ($node instanceof FuncCall) {
-            $found = [...$found, ...$this->checks->preg($node, $values)];
+        $call = $this->checks->call($node, $values);
+
+        if ($call !== null) {
+            $found = [...$found, ...$this->checks->patterns($call, $values)];
+
+            if ($call->kind !== PatternCall::MAYBE && PatternCalls::patterns($call, $values) === []) {
+                $found[] = [sprintf('the pattern given to %s() is known only at run time', $call->name), 'unread'];
+            }
         }
 
         foreach (FrameworkPatterns::of($node, $values) as $pattern) {
@@ -217,6 +207,16 @@ final class Scanner
         }
 
         return $found;
+    }
+
+    /**
+     * @return array<Node>
+     *
+     * @throws Error
+     */
+    private function parse(string $code): array
+    {
+        return (new NodeTraverser(new NameResolver()))->traverse($this->parser->parse($code) ?? []);
     }
 
     /**

@@ -217,7 +217,7 @@ final class Completer
         // letter stood there
         if (self::escaped($source, $offset)) {
             $backslash = true;
-            $document = new Document($document->uri, substr_replace($source, 'd', $offset - 1, 1), $document->version);
+            $document = new Document($document->uri, substr_replace($source, 'd', $offset - 1, 1), $document->version, $document->calls);
         }
 
         $pattern = $document->at($offset);

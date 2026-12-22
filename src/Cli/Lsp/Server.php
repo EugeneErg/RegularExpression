@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace EugeneErg\RegularExpression\Cli\Lsp;
 
+use EugeneErg\RegularExpression\Integration\PatternCalls;
 use JsonException;
 use Throwable;
 use ValueError;
@@ -54,6 +55,8 @@ final class Server
 
     private Adviser $adviser;
 
+    private PatternCalls $calls;
+
     private bool $initialized = false;
 
     private bool $shutDown = false;
@@ -67,6 +70,7 @@ final class Server
     public function __construct(private $input, private $output)
     {
         $this->adviser = new Adviser();
+        $this->calls = new PatternCalls();
         $this->completer = new Completer();
     }
 
@@ -209,6 +213,8 @@ final class Server
         $options = is_array($parameters['initializationOptions'] ?? null) ? $parameters['initializationOptions'] : [];
         $seconds = $options['reDoSSeconds'] ?? 0.3;
         $without = is_array($options['lintWithout'] ?? null) ? $options['lintWithout'] : [];
+        $calls = is_array($options['calls'] ?? null) ? $options['calls'] : [];
+        $this->calls = new PatternCalls(array_values(array_filter($calls, is_string(...))));
         $this->adviser = new Adviser(
             ($options['lintSimplifications'] ?? true) !== false,
             ($options['reDoS'] ?? true) === false || !is_int($seconds) && !is_float($seconds) ? 0.0 : (float) $seconds,
@@ -253,7 +259,7 @@ final class Server
 
     private function open(string $uri, string $text, mixed $version): void
     {
-        $this->documents[$uri] = new Document($uri, $text, is_int($version) ? $version : null);
+        $this->documents[$uri] = new Document($uri, $text, is_int($version) ? $version : null, $this->calls);
         $this->changed[$uri] = true;
     }
 

@@ -30,7 +30,7 @@ final class ReDoSRuleTest extends RuleTestCase
             [
                 '/^(\\w+\\s?)*$/ can backtrack without end (exponential ReDoS) at (\\w+\\s?)*: it repeats a part that repeats itself: '
                 . 'a run of text can be split between the two in very many ways. An input of 33 characters exhausts the backtrack '
-                . 'limit: "55555555555555555555555555555555!". (\\w+\\s?)*+ avoids it, if the repeat never has to give characters back.',
+                . 'limit: "55555555555555555555555555555555!". Write (\\w+\\s?)*+: it avoids that and matches the same.',
                 24,
             ],
         ]);

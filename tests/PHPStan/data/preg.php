@@ -1,6 +1,7 @@
 <?php
 
 declare(strict_types=1);
+use Composer\Pcre\Preg;
 
 const WORD = '/^[A-z]+$/D';
 
@@ -20,4 +21,8 @@ function preg(string $text, string $any): void
     preg_match($any, $text);
     $match = preg_match(...);
     preg_match('/^(?=.*\\d)[a-z]+$/D', $text);
+    Preg::isMatch('/(/', $text);
+    matches($text, '/[A-z]/');
+    new RegexIterator(new ArrayIterator([]), '/(/');
+    preg_match('/' . preg_quote($any) . '/', $text);
 }
