@@ -76,6 +76,7 @@ final class Application
         'pcre' => 'the PCRE2 release each piece of syntax needs',
         'transpile' => 'the pattern for another language: --to=javascript, python, go or rust; --code for the expression that compiles it',
         'lsp' => 'a language server for editors: findings as you write, a pattern in words, fixes',
+        'mcp' => 'a server for coding agents (Model Context Protocol): check, run, compare, explain and write patterns',
         'scan' => 'the patterns in PHP files and directories, checked by lint and redos; --all, --json, --github, --no-redos, --without=code,code, --seconds=1',
     ];
 
@@ -200,6 +201,13 @@ final class Application
 
         if ($command === 'lsp') {
             return $this->lsp();
+        }
+
+        if ($command === 'mcp') {
+            // a warning written to the output would break the protocol
+            ini_set('display_errors', 'stderr');
+
+            return (new Mcp\Server($this->input, $this->output))->run();
         }
 
         if ($command === 'compare') {
@@ -396,15 +404,7 @@ final class Application
             json_encode($same->subject, JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE|JSON_INVALID_UTF8_SUBSTITUTE|JSON_THROW_ON_ERROR),
             $same->offset === 0 ? '' : ' from offset ' . $same->offset,
         ));
-        $wider = $comparer->includes($first, $second)->holds;
-        $narrower = $comparer->includes($second, $first)->holds;
-        $relation = match (true) {
-            $wider === true && $narrower === true => 'both find a match in the same strings, but not the same match',
-            $wider === true => 'the first finds a match wherever the second does, and in more strings',
-            $narrower === true => 'the second finds a match wherever the first does, and in more strings',
-            $comparer->disjoint($first, $second)->holds === true => 'no string has a match of both',
-            default => null,
-        };
+        $relation = Relation::of($comparer, $first, $second);
 
         if ($relation !== null) {
             $this->write($relation);

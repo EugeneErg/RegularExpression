@@ -543,6 +543,7 @@ vendor/bin/regex optimize '/[0-9][0-9]+/'    # /\d\d+/ and what changed
 vendor/bin/regex compare '/^\d+$/' '/^\d+$/D'   # not the same: "0\n"; --no-groups
 vendor/bin/regex transpile '/^\d+$/D' --to=go  # javascript, python, go or rust; --code
 vendor/bin/regex lsp                         # the language server for editors
+vendor/bin/regex mcp                         # the server for coding agents
 vendor/bin/regex generate '/[A-Z]{2}\d{3}/' --count=5 --seed=1   # --not, --containing, --min, --max
 vendor/bin/regex redos '/^(a+)+$/'           # the input PCRE gives up on
 vendor/bin/regex pcre '/(*pla:a)b/'          # the PCRE2 release each piece needs
@@ -624,6 +625,37 @@ The settings go in the initialization options; these are the defaults:
 ```json
 {"lintSimplifications": true, "lintWithout": [], "reDoS": true, "reDoSSeconds": 0.3}
 ```
+
+## For coding agents
+
+`vendor/bin/regex mcp` is a server of the [Model Context Protocol](https://modelcontextprotocol.io): an agent that
+writes PHP asks it instead of guessing what a pattern does.
+
+| Tool | Answers |
+|---|---|
+| `regex_check` | does PHP compile it, likely mistakes with fixes, strings that make PCRE give up |
+| `regex_test` | what it matches in the strings given, with groups and offsets |
+| `regex_compare` | do two patterns match the same: [proven](#comparing-patterns), or the shortest string that tells them apart |
+| `regex_examples` | strings it matches and near misses, for understanding it or for a test |
+| `regex_explain` | the pattern in plain English |
+| `regex_simplify` | the same pattern shorter |
+| `regex_transpile` | the pattern [for JavaScript, Python, Go or Rust](#python-go-rust-and-javascript) |
+| `regex_from_javascript` | a pattern of JavaScript, JSON Schema or OpenAPI for PHP |
+
+The tools read no files, change nothing and use no network. **Claude Code**, in the project:
+
+```bash
+claude mcp add --scope project regex -- php vendor/bin/regex mcp
+```
+
+Other clients (Cursor, Claude Desktop) take the same command in their configuration; one that does not
+start it in the project needs the full path:
+
+```json
+{"mcpServers": {"regex": {"command": "php", "args": ["/path/to/project/vendor/bin/regex", "mcp"]}}}
+```
+
+It speaks revision 2026-07-28 of the protocol and those with a handshake before it, over stdio.
 
 ## PHPStan
 
