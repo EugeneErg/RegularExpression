@@ -315,6 +315,8 @@ final class LinterTest extends TestCase
 
         yield 'digits in a class' => ['/[02-9][1-35-7]/'];
 
+        yield 'a backspace among control characters' => ['/[^"\\f\\n\\r\\t\\v\\b]x/'];
+
         yield 'bytes from one to another' => ['/[^\\x{80}-\\x{F7}]/'];
 
         yield 'a lazy repeat that is needed' => ['/<b>(.*?)<\\/b>/'];

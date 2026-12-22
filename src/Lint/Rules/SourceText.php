@@ -54,9 +54,15 @@ final class SourceText implements PatternRule
             );
         }
 
-        // [\b]: a backspace, not the edge of a word; alone it is meant
-        if (preg_match('{(?<!\\\\)(?:\\\\\\\\)*\\[(?!\\^?\\\\b\\])(?:[^\\]\\\\]|\\\\.)*?(\\\\b)}s', $source) === 1) {
-            $check->report('class.backspace', Finding::WARNING, '\\b in a class is the backspace character, not the edge of a word', '\\b', '\\x08');
+        // [\b]: a backspace, not the edge of a word; alone, or among other control characters, it is meant
+        if (preg_match_all('{(?<!\\\\)(?:\\\\\\\\)*\\[(?!\\^?\\\\b\\])((?:[^\\]\\\\]|\\\\.)*+)\\]}s', $source, $classes) > 0) {
+            foreach ($classes[1] as $class) {
+                if (preg_match('{^(?:[^\\\\]|\\\\[^b])*+\\\\b}s', $class) === 1 && preg_match('{^(?:[^\\\\]|\\\\[^aefnrtv])*+$}Ds', $class) === 1) {
+                    $check->report('class.backspace', Finding::WARNING, '\\b in a class is the backspace character, not the edge of a word', '\\b', '\\x08');
+
+                    break;
+                }
+            }
         }
 
         // characters that cannot be seen
