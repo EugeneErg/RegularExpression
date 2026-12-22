@@ -254,6 +254,6 @@ final class ServerTest extends TestCase
         ]);
 
         $this->assertSame([-32700, -32600, -32600, -32601, -32602], array_column(array_column($answers, 'error'), 'code'));
-        $this->assertArrayHasKey('result', $answers[5]);
+        $this->assertSame(4, $answers[5]['id']);
     }
 }
