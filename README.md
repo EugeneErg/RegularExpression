@@ -329,6 +329,9 @@ $linter = $linter->with(new class implements NodeRule {
 $linter->lint($regex);
 ```
 
+A finding tells its place in the pattern too: `$finding->offset` and `$finding->length`, in characters, without the
+delimiters — null where a finding is of the pattern as a whole.
+
 `vendor/bin/regex lint` and `scan` take `--without=class.single,redos`; the PHPStan extension and the Psalm plugin
 `lintWithout`.
 
@@ -505,6 +508,7 @@ vendor/bin/regex lint '/^[A-z]+$/'           # errors and likely mistakes; --all
 vendor/bin/regex explain '/^(?<y>\d{4})$/'   # in plain English
 vendor/bin/regex optimize '/[0-9][0-9]+/'    # /\d\d+/ and what changed
 vendor/bin/regex compare '/^\d+$/' '/^\d+$/D'   # not the same: "0\n"; --no-groups
+vendor/bin/regex lsp                         # the language server for editors
 vendor/bin/regex generate '/[A-Z]{2}\d{3}/' --count=5 --seed=1   # --not, --containing, --min, --max
 vendor/bin/regex redos '/^(a+)+$/'           # the input PCRE gives up on
 vendor/bin/regex pcre '/(*pla:a)b/'          # the PCRE2 release each piece needs
@@ -527,6 +531,63 @@ vendor/bin/regex scan src --json          # --all adds the notes, --no-redos lea
 
 It exits with 1 when it finds something and 2 when a file does not parse. A pattern only known at run time, or
 built from a variable, is not read: PHPStan and Psalm, which know the types, find more.
+
+## In the editor
+
+`vendor/bin/regex lsp` is a language server: an editor that speaks the
+[Language Server Protocol](https://microsoft.github.io/language-server-protocol/) shows, as you write PHP,
+
+- the findings of the [linter](#linting-and-optimizing) and [ReDoS](#redos) under the very characters they are about,
+  patterns that do not compile, and replacements that name a group the pattern has not;
+- on hover, the pattern [in words](#explaining), with strings it matches and strings it does not;
+- as quick fixes, the fixes of the linter, and "Simplify" where the shorter pattern is
+  [proven](#comparing-patterns) to match the same.
+
+It looks where `regex scan` does: `preg_*`, `RegularExpression`, and the rules of Laravel, Symfony and Assert.
+Nothing leaves the machine. It needs `composer require --dev nikic/php-parser`.
+
+**PhpStorm**: install the free plugin [LSP4IJ](https://plugins.jetbrains.com/plugin/23257-lsp4ij), then
+add a language server with **+** in its settings: the command `php $PROJECT_DIR$/vendor/bin/regex lsp`, and in
+*Mappings*, *File name patterns*, `*.php` with the language id `php`.
+
+The configurations below start the server of the project the editor was opened in.
+
+**Neovim** 0.11 and later:
+
+```lua
+vim.lsp.config('regex', {
+  cmd = { 'vendor/bin/regex', 'lsp' },
+  filetypes = { 'php' },
+  root_markers = { 'composer.json' },
+})
+vim.lsp.enable('regex')
+```
+
+**Helix**, `.helix/languages.toml` — name the servers you have already as well:
+
+```toml
+[language-server.regex]
+command = "vendor/bin/regex"
+args = ["lsp"]
+
+[[language]]
+name = "php"
+language-servers = ["intelephense", "regex"]
+```
+
+**Sublime Text**, the settings of the package LSP:
+
+```json
+{"clients": {"regex": {"enabled": true, "command": ["vendor/bin/regex", "lsp"], "selector": "source.php"}}}
+```
+
+**VS Code** starts a language server only from an extension, and there is none for this one yet.
+
+The settings go in the initialization options; these are the defaults:
+
+```json
+{"lintSimplifications": true, "lintWithout": [], "reDoS": true, "reDoSSeconds": 0.3}
+```
 
 ## PHPStan
 

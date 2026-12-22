@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace EugeneErg\RegularExpression\Cli;
 
 use EugeneErg\RegularExpression\Automata\Comparer;
+use EugeneErg\RegularExpression\Cli\Lsp\Server;
 use EugeneErg\RegularExpression\Explain\Explainer;
 use EugeneErg\RegularExpression\Generation\StringGenerator;
 use EugeneErg\RegularExpression\Integration\Checks;
@@ -70,6 +71,7 @@ final class Application
         'generate' => 'strings it matches; --count=5 --min=3 --max=10, --not for near misses, --containing for search patterns, --seed=1',
         'redos' => 'inputs PCRE gives up on; --seconds=5',
         'pcre' => 'the PCRE2 release each piece of syntax needs',
+        'lsp' => 'a language server for editors: findings as you write, a pattern in words, fixes',
         'scan' => 'the patterns in PHP files and directories, checked by lint and redos; --all, --json, --github, --no-redos, --without=code,code, --seconds=1',
     ];
 
@@ -192,6 +194,10 @@ final class Application
             return $this->scan($patterns, $options);
         }
 
+        if ($command === 'lsp') {
+            return $this->lsp();
+        }
+
         if ($command === 'compare') {
             return $this->compare($patterns, !isset($options['no-groups']));
         }
@@ -257,6 +263,20 @@ final class Application
         }
 
         return $failed ? 1 : 0;
+    }
+
+    private function lsp(): int
+    {
+        if (!class_exists(ParserFactory::class)) {
+            fwrite($this->errors, 'regex lsp reads PHP with nikic/php-parser 5: composer require --dev nikic/php-parser' . PHP_EOL);
+
+            return 2;
+        }
+
+        // a warning written to the output would break the protocol
+        ini_set('display_errors', 'stderr');
+
+        return (new Server($this->input, $this->output))->run();
     }
 
     /**

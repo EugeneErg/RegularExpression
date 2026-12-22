@@ -210,7 +210,7 @@ final class Linter implements Visitor
             return;
         }
 
-        $check = new Check($context, $this->scope, $this->report(...));
+        $check = new Check($context, $this->scope, $this->report(...), $node);
 
         foreach ($this->running as $rule) {
             if ($rule instanceof NodeRule) {

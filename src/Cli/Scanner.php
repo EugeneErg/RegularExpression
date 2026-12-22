@@ -108,7 +108,7 @@ final class Scanner
      *
      * @return array<string, string>
      */
-    private static function constants(array $statements): array
+    public static function constants(array $statements): array
     {
         $collector = new class() extends NodeVisitorAbstract {
             /**
