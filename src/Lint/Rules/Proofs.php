@@ -12,21 +12,26 @@ use EugeneErg\RegularExpression\RegularExpression;
 use EugeneErg\RegularExpression\Syntax\Context;
 use EugeneErg\RegularExpression\Syntax\Facts;
 use EugeneErg\RegularExpression\Syntax\Nodes\Alternation;
+use EugeneErg\RegularExpression\Syntax\Nodes\CharacterClass;
+use EugeneErg\RegularExpression\Syntax\Nodes\CharacterType;
 use EugeneErg\RegularExpression\Syntax\Nodes\Conditional;
 use EugeneErg\RegularExpression\Syntax\Nodes\Group;
+use EugeneErg\RegularExpression\Syntax\Nodes\Literal;
 use EugeneErg\RegularExpression\Syntax\Nodes\OptionSetting;
 use EugeneErg\RegularExpression\Syntax\Nodes\Pattern;
+use EugeneErg\RegularExpression\Syntax\Nodes\Quantified;
 use EugeneErg\RegularExpression\Syntax\Nodes\Sequence;
 use EugeneErg\RegularExpression\Syntax\Nodes\SyntaxNode;
 use EugeneErg\RegularExpression\Syntax\Transformer;
 
 use function array_slice;
 use function count;
+use function in_array;
 
 /**
  * What a proof over every subject shows, however far apart in the pattern the reasons are: a pattern
  * that matches nothing, a branch or a lookaround that can go with nothing changed, a group that is
- * always empty. What is beyond proof is left alone.
+ * always empty, a lazy repeat that need not be. What is beyond proof is left alone.
  */
 final readonly class Proofs implements PatternRule
 {
@@ -53,7 +58,7 @@ final readonly class Proofs implements PatternRule
 
     public function codes(): array
     {
-        return ['pattern.impossible', 'alternation.redundant', 'lookaround.redundant', 'group.alwaysEmpty'];
+        return ['pattern.impossible', 'alternation.redundant', 'lookaround.redundant', 'group.alwaysEmpty', 'quantifier.lazyToClass', 'quantifier.uselessLazy', 'lookaround.repeat'];
     }
 
     public function checkPattern(Check $check): void
@@ -94,7 +99,9 @@ final readonly class Proofs implements PatternRule
             do {
                 $before = $tree;
 
-                foreach ($this->without($tree, $regex->modifiers, $place) as [$code, $severity, $message, $part, $shorter]) {
+                foreach ($this->without($tree, $regex->modifiers, $place) as $tryout) {
+                    [$code, $severity, $message, $part, $shorter] = $tryout;
+
                     if (++$tried > self::PARTS) {
                         return;
                     }
@@ -104,7 +111,12 @@ final readonly class Proofs implements PatternRule
                     }
 
                     if (!$check->scope->reported($part)) {
-                        $check->report($code, $severity, $message, $part);
+                        $check->report($code, $severity, $message, $part, $tryout[5] ?? null);
+                    }
+
+                    if ($code === 'quantifier.lazyToClass') {
+                        // one of the ways is enough
+                        break;
                     }
 
                     if ($code === 'alternation.redundant') {
@@ -119,9 +131,9 @@ final readonly class Proofs implements PatternRule
     }
 
     /**
-     * The pattern without what could be needless in one node: each with the finding if it is.
+     * The pattern without what could be needless in one node: each with the finding if it is, and the fix.
      *
-     * @return iterable<array{string, Finding::INFO|Finding::WARNING, string, string, Pattern}>
+     * @return iterable<array{0: string, 1: Finding::INFO|Finding::WARNING, 2: string, 3: string, 4: Pattern, 5?: string}>
      */
     private function without(Pattern $tree, string $modifiers, int $place): iterable
     {
@@ -168,6 +180,12 @@ final readonly class Proofs implements PatternRule
                 (string) $node,
                 self::replace($tree, $modifiers, $place, null),
             ];
+
+            if ($node->kind === Group::LOOKAHEAD || $node->kind === Group::NEGATIVE_LOOKAHEAD) {
+                yield from $this->shorterLookahead($tree, $modifiers, $place, $node);
+            }
+        } elseif ($node instanceof Quantified && $node->mode === Quantified::LAZY && !$context->has('U') && !$context->inLookaround && $node->min !== $node->max) {
+            yield from $this->notLazy($tree, $modifiers, $place, $node, $context);
         } elseif ($node instanceof Group && $node->kind === Group::CAPTURING && $node->body->getMaxLength() !== 0
             && $node->body->getMinLength() === 0 && !Facts::captures($node->body)) {
             yield [
@@ -178,5 +196,84 @@ final readonly class Proofs implements PatternRule
                 self::replace($tree, $modifiers, $place, new Group(Group::CAPTURING, new Alternation(new Sequence()), $node->number, $node->name)),
             ];
         }
+    }
+
+    /**
+     * ".*?" as "[^"\n]*", which does not try the rest at each character; or .*? as .*.
+     *
+     * @return iterable<array{0: string, 1: Finding::INFO, 2: string, 3: string, 4: Pattern, 5: string}>
+     */
+    private function notLazy(Pattern $tree, string $modifiers, int $place, Quantified $node, Context $context): iterable
+    {
+        $next = $context->next();
+        // "(.*?)": what follows the group
+        $group = $context->ancestors[count($context->ancestors) - 3] ?? null;
+        $outer = $context->positions[count($context->positions) - 2] ?? null;
+
+        if ($next === null && $group instanceof Group && in_array($group->kind, [Group::CAPTURING, Group::NON_CAPTURING], true)
+            && count($group->body->branches) === 1 && $outer !== null && ($outer[0]->items[$outer[1]] ?? null) === $group) {
+            $next = $outer[0]->items[$outer[1] + 1] ?? null;
+        }
+
+        if ($next instanceof Literal && $node->node instanceof CharacterType && $node->node->type === CharacterType::DOT) {
+            $items = [$next, ...$context->has('s') ? [] : [new Literal(10, $next->utf)]];
+            $class = new Quantified(new CharacterClass(true, ...$items), $node->min, $node->max);
+
+            yield [
+                'quantifier.lazyToClass',
+                Finding::INFO,
+                'the rest is tried after each character: a class that stops at the next one matches the same at once',
+                (string) $node,
+                self::replace($tree, $modifiers, $place, $class),
+                (string) $class,
+            ];
+        }
+
+        $greedy = new Quantified($node->node, $node->min, $node->max);
+
+        yield [
+            'quantifier.uselessLazy',
+            Finding::INFO,
+            'it matches the same when it is not lazy',
+            (string) $node,
+            self::replace($tree, $modifiers, $place, $greedy),
+            (string) $greedy,
+        ];
+    }
+
+    /**
+     * (?=.*a.*) as (?=.*a): what ends a lookahead need not be repeated past its minimum.
+     *
+     * @return iterable<array{0: string, 1: Finding::INFO, 2: string, 3: string, 4: Pattern, 5: string}>
+     */
+    private function shorterLookahead(Pattern $tree, string $modifiers, int $place, Group $node): iterable
+    {
+        $items = $node->body->branches[0]->items;
+        $last = $items[count($items) - 1] ?? null;
+
+        if (count($node->body->branches) !== 1 || !$last instanceof Quantified || $last->min === $last->max || $last->mode === Quantified::POSSESSIVE) {
+            return;
+        }
+
+        array_pop($items);
+
+        if ($last->min > 0) {
+            $items[] = $last->min === 1 ? $last->node : new Quantified($last->node, $last->min, $last->min);
+        }
+
+        if ($items === []) {
+            return;
+        }
+
+        $shorter = new Group($node->kind, new Alternation(new Sequence(...$items)));
+
+        yield [
+            'lookaround.repeat',
+            Finding::INFO,
+            'a lookahead only looks whether its end is there: how often it repeats changes nothing',
+            (string) $node,
+            self::replace($tree, $modifiers, $place, $shorter),
+            (string) $shorter,
+        ];
     }
 }

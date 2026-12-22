@@ -29,7 +29,7 @@ final class SourceText implements PatternRule
 {
     public function codes(): array
     {
-        return ['class.octalReference', 'literal.invisible', 'modifier.unused', 'unicode.propertyWithoutU'];
+        return ['class.backspace', 'class.octalReference', 'literal.invisible', 'modifier.unused', 'unicode.codePointWithoutU', 'unicode.propertyWithoutU'];
     }
 
     public function checkPattern(Check $check): void
@@ -54,6 +54,17 @@ final class SourceText implements PatternRule
             );
         }
 
+        // [\b]: a backspace, not the edge of a word; alone, or among other control characters, it is meant
+        if (preg_match_all('{(?<!\\\\)(?:\\\\\\\\)*\\[(?!\\^?\\\\b\\])((?:[^\\]\\\\]|\\\\.)*+)\\]}s', $source, $classes) > 0) {
+            foreach ($classes[1] as $class) {
+                if (preg_match('{^(?:[^\\\\]|\\\\[^b])*+\\\\b}s', $class) === 1 && preg_match('{^(?:[^\\\\]|\\\\[^aefnrtv])*+$}Ds', $class) === 1) {
+                    $check->report('class.backspace', Finding::WARNING, '\\b in a class is the backspace character, not the edge of a word', '\\b', '\\x08');
+
+                    break;
+                }
+            }
+        }
+
         // characters that cannot be seen
         if (preg_match_all('{(?![ \\t\\n\\r])[' . Facts::INVISIBLE . ']}u', $source, $found) > 0) {
             foreach (array_unique($found[0]) as $char) {
@@ -64,6 +75,16 @@ final class SourceText implements PatternRule
 
         if (str_contains($regex->modifiers, 'x') && preg_match('{[\\s#]}', $source) !== 1) {
             $check->report('modifier.unused', Finding::INFO, 'the x modifier changes nothing in this pattern', 'x', '');
+        }
+
+        // bytes from one to another are meant as bytes
+        if (!$check->scope->utf && preg_match('{(?<![\\\\-])(?:\\\\\\\\)*(\\\\x\\{0*([89a-f][0-9a-f])\\})(?!-\\\\x)}i', $source, $match) === 1) {
+            $check->report(
+                'unicode.codePointWithoutU',
+                Finding::WARNING,
+                sprintf('without the u modifier it is the byte %s, not the character U+00%s, which is two bytes in UTF-8', strtoupper($match[2]), strtoupper($match[2])),
+                $match[1],
+            );
         }
 
         if (!$check->scope->utf) {

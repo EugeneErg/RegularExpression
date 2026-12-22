@@ -258,6 +258,37 @@ final class PatternCallsTest extends TestCase
     }
 
     #[Test]
+    #[DataProvider('provideFindsTestsThatAreNoneCases')]
+    public function findsTestsThatAreNone(string $code, string $kinds): void
+    {
+        $this->assertSame($kinds, implode(' ', array_column(self::scan(self::HEAD . $code), 'kind')));
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function provideFindsTestsThatAreNoneCases(): iterable
+    {
+        yield 'digits, or none' => ['preg_match("/[0-9]*/", $x);', 'test.always'];
+
+        yield 'with the match taken' => ['preg_match("/[0-9]*/", $x, $match);', ''];
+
+        yield 'anchored at one end' => ['preg_match("/^\\\\s*(#.*)?/", $x);', 'test.always'];
+
+        yield 'anchored at both' => ['preg_match("/^\\\\d*$/", $x);', ''];
+
+        yield 'in x mode, with a comment' => ['Preg::isMatch("/a? # b/x", $x);', 'test.always'];
+
+        yield 'an assertion' => ['class T { function t() { $this->assertMatchesRegularExpression("/a?/", $x, "no"); } }', 'test.always'];
+
+        yield 'whether a text is UTF-8' => ['preg_match("//u", $x);', ''];
+
+        yield 'words bound at one end' => ['preg_match("/^admin|root$/", $x);', 'anchor.alternation'];
+
+        yield 'marks at the ends' => ['preg_match("/^\\\\s+|\\\\s+$/", $x); preg_match("/^a|a$/", $x);', ''];
+    }
+
+    #[Test]
     public function readsConstantsOfOtherFiles(): void
     {
         $found = self::scan('<?php preg_match(\\A\\Patterns::RE, $x);', '<?php const', '<?php namespace A; class Patterns { const RE = "/(1/"; }');

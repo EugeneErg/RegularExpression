@@ -42,6 +42,9 @@ final readonly class PatternGuard
      * @param bool $advanced take recursion, verbs, callouts, start options and \C too: they are seldom meant by
      *                       those who fill in a form, and make most of what surprises
      * @param float $reDoSSeconds how long to look for an input PCRE gives up on; 0 leaves it out
+     * @param bool $jit let PCRE compile the pattern to machine code. Errors in its JIT let a pattern made for them write
+     *                  past PCRE's memory, one of them in every release before PCRE2 10.49, and PHP brings 10.44 or older.
+     *                  Without the JIT the pattern gets (*NO_JIT), and long texts are matched slower
      */
     public function __construct(
         private bool $delimited = true,
@@ -49,6 +52,7 @@ final readonly class PatternGuard
         private int $maxLength = 500,
         private bool $advanced = false,
         private float $reDoSSeconds = 0.5,
+        private bool $jit = false,
     ) {
     }
 
@@ -76,6 +80,20 @@ final readonly class PatternGuard
 
     private function read(string $pattern): RegularExpression|Rejection
     {
+        // the checks run the pattern too
+        $jit = $this->jit ? false : ini_set('pcre.jit', '0');
+
+        try {
+            return $this->judge($pattern);
+        } finally {
+            if ($jit !== false) {
+                ini_set('pcre.jit', $jit);
+            }
+        }
+    }
+
+    private function judge(string $pattern): RegularExpression|Rejection
+    {
         if (trim($pattern) === '') {
             return new Rejection(Reason::Blank, 'The pattern is empty.');
         }
@@ -96,7 +114,8 @@ final readonly class PatternGuard
             return new Rejection(Reason::Invalid, 'The pattern is not valid: ' . preg_replace('{^preg_match\\(\\): (?:Compilation failed: )?}', '', $exception->getMessage()) . '.');
         }
 
-        return $rejection ?? $this->reDoS($regex) ?? $regex;
+        return $rejection ?? $this->reDoS($regex)
+            ?? ($this->jit ? $regex : new RegularExpression('(*NO_JIT)' . $regex->pattern, $regex->modifiers, $regex->openDelimiter));
     }
 
     private function modifier(RegularExpression $regex): Rejection|null

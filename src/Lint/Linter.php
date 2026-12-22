@@ -15,6 +15,7 @@ use EugeneErg\RegularExpression\Lint\Rules\DuplicateBranches;
 use EugeneErg\RegularExpression\Lint\Rules\EmptyBranch;
 use EugeneErg\RegularExpression\Lint\Rules\EmptyCapture;
 use EugeneErg\RegularExpression\Lint\Rules\Graphemes;
+use EugeneErg\RegularExpression\Lint\Rules\MisreadNumbers;
 use EugeneErg\RegularExpression\Lint\Rules\MultibyteWithoutU;
 use EugeneErg\RegularExpression\Lint\Rules\Neighbours;
 use EugeneErg\RegularExpression\Lint\Rules\PcreVersions;
@@ -26,7 +27,9 @@ use EugeneErg\RegularExpression\Lint\Rules\ReDoS;
 use EugeneErg\RegularExpression\Lint\Rules\RedundantOptions;
 use EugeneErg\RegularExpression\Lint\Rules\RepeatedRuns;
 use EugeneErg\RegularExpression\Lint\Rules\SourceText;
+use EugeneErg\RegularExpression\Lint\Rules\SpacesInARow;
 use EugeneErg\RegularExpression\Lint\Rules\SuspiciousRanges;
+use EugeneErg\RegularExpression\Lint\Rules\UnescapedDots;
 use EugeneErg\RegularExpression\Lint\Rules\UnreachableBranches;
 use EugeneErg\RegularExpression\Lint\Rules\UnusedModifiers;
 use EugeneErg\RegularExpression\Pcre\PhpRange;
@@ -114,6 +117,9 @@ final class Linter implements Visitor
             new EmptyCapture(),
             new Quantifiers(),
             new SuspiciousRanges(),
+            new MisreadNumbers(),
+            new SpacesInARow(),
+            new UnescapedDots(),
             new CharacterClasses(),
             new Anchors(),
             new Backreferences(),
