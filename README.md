@@ -539,6 +539,7 @@ groups. `vendor/bin/regex transpile '/^\d++$/D' --to=go --code` does it from the
 ```bash
 vendor/bin/regex lint '/^[A-z]+$/'           # errors and likely mistakes; --all adds the notes, --json
 vendor/bin/regex explain '/^(?<y>\d{4})$/'   # in plain English
+vendor/bin/regex diagram '/a|b+/' > pattern.svg   # a railroad diagram
 vendor/bin/regex optimize '/[0-9][0-9]+/'    # /\d\d+/ and what changed
 vendor/bin/regex compare '/^\d+$/' '/^\d+$/D'   # not the same: "0\n"; --no-groups
 vendor/bin/regex transpile '/^\d+$/D' --to=go  # javascript, python, go or rust; --code
@@ -804,6 +805,26 @@ callouts, start-of-pattern options, comments, and the `x`/`xx` modes — also sw
   `\K` and `(*ACCEPT)` are not taken into account.
 - `{,3}` and spaces inside braces are quantifiers since PCRE2 10.43 and text before: the installed version
   decides, or pass one: `syntaxTree('10.43')`.
+
+### As a diagram
+
+`Diagram\Diagram` draws a railroad diagram: a string matches when it goes from the left end to the right.
+
+```php
+use EugeneErg\RegularExpression\Diagram\Diagram;
+
+file_put_contents('date.svg', (new Diagram())->svg(RegularExpression::fromPattern('/^(?<year>\d{4})-(\d\d)?$/D')));
+```
+
+```bash
+vendor/bin/regex diagram '/^(?<year>\d{4})-(\d\d)?$/D' > date.svg
+```
+
+![start, group 1 "year" of four digits, a hyphen, group 2 of two digits that may be left out, end](https://eugeneerg.github.io/docs/regex/diagram.svg)
+
+One SVG file with no scripts, for a page, a README or a review; dark where the reader's system is. Every construct
+of PCRE2 has a shape; a box says in words what it takes when it is pointed at. A long pattern goes on in the
+next row, `new Diagram(width: 700)` sooner.
 
 ## Upgrading from 2.x
 

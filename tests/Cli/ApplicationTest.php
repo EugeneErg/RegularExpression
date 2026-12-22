@@ -82,6 +82,8 @@ final class ApplicationTest extends TestCase
 
         yield 'compare: one pattern' => [['compare', '/a/'], 2, ''];
 
+        yield 'diagram' => [['diagram', '/a/'], 0, null];
+
         yield 'transpile' => [['transpile', '/^\\d++$/D', '--to=go'], 0, "^\\d+\\z\n"];
 
         yield 'transpile: the code' => [['transpile', '/^\\d++$/D', '--to=python', '--code'], 0, "re.compile(r'^[0-9]++\\Z')\n"];
