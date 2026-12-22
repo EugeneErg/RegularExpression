@@ -581,7 +581,9 @@ language-servers = ["intelephense", "regex"]
 {"clients": {"regex": {"enabled": true, "command": ["vendor/bin/regex", "lsp"], "selector": "source.php"}}}
 ```
 
-**VS Code** starts a language server only from an extension, and there is none for this one yet.
+**VS Code** starts a language server only from an extension, and there is none for this one yet. An extension that
+starts any server, such as [Generic LSP Client](https://github.com/llllvvuu/vscode-glspc), takes the command
+`vendor/bin/regex lsp` for PHP files in its settings.
 
 The settings go in the initialization options; these are the defaults:
 
