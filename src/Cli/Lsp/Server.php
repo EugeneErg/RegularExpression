@@ -37,6 +37,12 @@ final class Server
     private const INVALID_REQUEST = -32600;
 
     /**
+     * microseconds given to the editor after a change: it asks for completions right away, which should not
+     * wait for the file to be checked.
+     */
+    private const PAUSE = 40_000;
+
+    /**
      * @var array<string, Document>
      */
     private array $documents = [];
@@ -52,6 +58,8 @@ final class Server
 
     private bool $shutDown = false;
 
+    private readonly Completer $completer;
+
     /**
      * @param resource $input
      * @param resource $output
@@ -59,6 +67,7 @@ final class Server
     public function __construct(private $input, private $output)
     {
         $this->adviser = new Adviser();
+        $this->completer = new Completer();
     }
 
     /**
@@ -143,7 +152,7 @@ final class Server
             $error = match (true) {
                 $this->shutDown => self::INVALID_REQUEST,
                 !$this->initialized && $method !== 'initialize' => self::NOT_INITIALIZED,
-                !in_array($method, ['initialize', 'shutdown', 'textDocument/hover', 'textDocument/codeAction'], true) => self::METHOD_NOT_FOUND,
+                !in_array($method, ['initialize', 'shutdown', 'textDocument/hover', 'textDocument/codeAction', 'textDocument/completion'], true) => self::METHOD_NOT_FOUND,
                 default => null,
             };
             $this->send(['id' => $id, ...$error === null
@@ -178,6 +187,10 @@ final class Server
             return $document === null ? null : $this->adviser->hover($document, self::offset($document, $parameters, 'position'));
         }
 
+        if ($method === 'textDocument/completion') {
+            return $document === null ? [] : $this->completer->complete($document, self::offset($document, $parameters, 'position'));
+        }
+
         return $document === null ? [] : $this->adviser->actions(
             $document,
             self::offset($document, $parameters, 'range', 'start'),
@@ -207,6 +220,7 @@ final class Server
                 // the whole text at each change
                 'textDocumentSync' => ['openClose' => true, 'change' => 1],
                 'hoverProvider' => true,
+                'completionProvider' => ['triggerCharacters' => ['\\', '{', ':', '?', '<', '&', '*', '/', '#', '~']],
                 'codeActionProvider' => ['codeActionKinds' => ['quickfix', 'refactor.rewrite']],
             ],
             'serverInfo' => ['name' => 'eugene-erg/regular-expression'],
@@ -271,7 +285,7 @@ final class Server
         $write = $except = null;
 
         try {
-            return @stream_select($read, $write, $except, 0) > 0 && !feof($this->input);
+            return @stream_select($read, $write, $except, 0, $this->changed === [] ? 0 : self::PAUSE) > 0 && !feof($this->input);
         } catch (ValueError) {
             // a stream in memory cannot be waited for
             return false;

@@ -577,7 +577,9 @@ built from a variable, is not read: PHPStan and Psalm, which know the types, fin
   patterns that do not compile, and replacements that name a group the pattern has not;
 - on hover, the pattern [in words](#explaining), with strings it matches and strings it does not;
 - as quick fixes, the fixes of the linter, and "Simplify" where the shorter pattern is
-  [proven](#comparing-patterns) to match the same.
+  [proven](#comparing-patterns) to match the same;
+- as you type, what may follow: escapes after `\`, properties in `\p{`, classes in `[:`, groups after `(?`, the names of the
+  pattern's own groups in `\k<` and `(?&`, modifiers after the closing delimiter, each with what it means.
 
 It looks where `regex scan` does: `preg_*`, `RegularExpression`, and the rules of Laravel, Symfony and Assert.
 Nothing leaves the machine. It needs `composer require --dev nikic/php-parser`.

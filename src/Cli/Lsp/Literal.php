@@ -89,6 +89,20 @@ final class Literal
     }
 
     /**
+     * The byte of the value written at a byte of the file; null outside the quotes.
+     */
+    public function offset(int $place): int|null
+    {
+        foreach ($this->places as $offset => $at) {
+            if ($at >= $place) {
+                return $place < $this->places[0] ? null : $offset;
+            }
+        }
+
+        return null;
+    }
+
+    /**
      * What to write in the file for a part of the value to become another: null when it would not read back so.
      */
     public function write(int $offset, int $length, string $new): string|null
