@@ -47,7 +47,7 @@ final class LintRulesTest extends TestCase
         $codes = array_unique(array_merge(...array_map(static fn ($rule): array => $rule->codes(), Linter::rules())));
         sort($codes);
 
-        $this->assertCount(41, $codes);
+        $this->assertCount(50, $codes);
         $this->assertContains('class.suspiciousRange', $codes);
         $this->assertContains('redos', $codes);
     }

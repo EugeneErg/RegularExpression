@@ -493,6 +493,17 @@ final class PatternCalls
     }
 
     /**
+     * Whether the call only asks if the pattern matches: an assertion, or isMatch() without a place for the match.
+     */
+    private static function tests(string $name, int $arguments): bool
+    {
+        $method = strtolower(ltrim((string) strrchr(':' . $name, ':'), ':'));
+
+        return preg_match('{^(?:is|to)match$|^test$}D', $method) === 1 && $arguments < 3
+            || preg_match('{^assert(?:not|matches|doesnotmatch)?reg|regex$}', $method) === 1 && $method !== 'expectoutputregex';
+    }
+
+    /**
      * The call the node is, when it is one that is given a pattern.
      */
     public function of(Node $node, Values $values): PatternCall|null
@@ -531,6 +542,7 @@ final class PatternCalls
                 $name === 'preg_replace_callback_array' ? PatternCall::KEYS : PatternCall::PATTERN,
                 in_array($name, ['preg_replace', 'preg_filter'], true) ? self::argument($args, 1, 'replacement') : null,
                 native: true,
+                test: $name === 'preg_match' && count($args) < 3,
             );
         }
 
@@ -698,6 +710,6 @@ final class PatternCalls
     {
         $pattern = self::argument($args, $place[0], $place[1]);
 
-        return $pattern === null ? null : new PatternCall($name, $pattern, $kind, $replacement, $modifiers);
+        return $pattern === null ? null : new PatternCall($name, $pattern, $kind, $replacement, $modifiers, test: self::tests($name, count($args)));
     }
 }

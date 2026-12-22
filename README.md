@@ -294,16 +294,20 @@ foreach (Linter::default()->lint(RegularExpression::fromPattern('/^(?:jpe?g|png|
   match — `a^b`, `a$b`, `a\bb`, `\1` before group 1, `a*+a`, `(?=a)b`, `(?:dog|dogs)` at the end; a lazy repeat
   ending the pattern, a repeat of what can match nothing, a repeated assertion, `(.|\n)`, a branch written
   twice, `{0}`, ReDoS; an emoji or an accented letter of several characters in a class (`[👨‍👩‍👧]`), `a{,3}` and
-  `a{ 1, 3 }`, which are text before PCRE2 10.43 and repeats since.
+  `a{ 1, 3 }`, which are text before PCRE2 10.43 and repeats since; the dot of a host or an extension
+  (`/www.example.com/`, `/.php$/`), numbers in a class (`[1-12]` is 1 or 2), `\d{1-3}`, `[\s\b]`, where `\b` is the
+  backspace, `\x{e9}` without `u`, a byte and not é.
 - **Likely mistakes, by [proof](#comparing-patterns)**, however far apart their reasons are: a pattern no string
   matches (`^(?=.*\d)[a-z]+$`), a branch that changes nothing (`(?:[\w%]|%[0-9A-F]{2})*`, where the class takes the `%` already),
   a group that is always empty (`^\w+(\d*)$`).
 - **Notes** (`info`): `[0-9]` → `\d`, `\d\d\d\d` → `\d{4}`, `(?:a|b)` → `[ab]`, `(?:ab)c` → `abc`, `(?:ab|)` →
   `(?:ab)?`, members a class has twice, `[a-a]`, `{1}`, a class of one member, modifiers that change nothing or
   are on already, a repeated group that keeps only its last repetition, a group that only captures nothing,
-  invisible characters written as they are, a lookaround that changes nothing (`(?!a)b`), and `^…$` letting a final line break through (`\z` does not).
+  invisible characters written as they are, a lookaround that changes nothing (`(?!a)b`), the end of a
+  lookahead that repeats (`(?=.*\d.*)`), `".*?"` → `"[^"\n]*"` and a lazy repeat that need not be, where proven, spaces in a
+  row, and `^…$` letting a final line break through (`\z` does not).
 
-41 rules in all. A rule says something only when it is sure. Tested on the PCRE2 test suite and on 671 patterns from real code:
+50 rules in all. A rule says something only when it is sure. Tested on the PCRE2 test suite and on 671 patterns from real code:
 each part said never to match changes nothing when made `(*FAIL)`, and each simplification matches the same.
 
 The rules are classes of `Lint\Rules`, each reporting the codes its `codes()` lists. Leave codes out, or add a
@@ -568,7 +572,9 @@ $guard->check($filter);                    // the Rejection, or null
 ```
 
 It refuses what PCRE does not compile, what is too long, modifiers not allowed, a pattern an input was found for that
-PCRE gives up on, and, unless `advanced: true`, recursion, verbs, callouts, start options and `\C`. No check finds
+PCRE gives up on, and, unless `advanced: true`, recursion, verbs, callouts, start options and `\C`. The pattern it
+gives is matched without PCRE's JIT, `(*NO_JIT)`: errors in it let a pattern made for them write past PCRE's memory, one of
+them in every release before PCRE2 10.49, and PHP brings 10.44 or older (`jit: true` keeps the JIT). No check finds
 every slow pattern: match with `$regex->matches()`, which throws where PCRE gives up, and texts of a bounded length.
 
 In a form, as a constraint of Symfony's validator or a rule of Laravel's:
@@ -628,7 +634,10 @@ It exits with 1 when it finds something and 2 when a file does not parse. A patt
 call, a constant of any file scanned, a private property never written, a variable written once, an array walked by
 `foreach`, and what is put together of these. The calls whose pattern is known only at run time are counted, and
 `--unread` lists them; in those `preg_quote($value)` without the delimiter, which a value with a `/` breaks, is still
-found (`quote.delimiter`). PHPStan and Psalm, which know the
+found (`quote.delimiter`).
+
+A call that asks only whether a pattern matches is asked too whether it can say no: `preg_match('/[0-9]*/', $code)`
+matches every string (`test.always`, by proof), `preg_match('/^admin|root$/', $name)` takes `administrator`. PHPStan and Psalm, which know the
 types, read more.
 
 A finding that is meant to be is left out by a comment on its line or the one above: `// @regex-ignore`, or

@@ -197,6 +197,40 @@ final class LinterTest extends TestCase
 
         yield '{0}' => ['/ab{0}c/', 'quantifier.zero', 'b{0}', ''];
 
+        yield 'the dot of a host' => ['/^https?:\\/\\/www.example.com\\//', 'dot.unescaped', '.com', '\\.com'];
+
+        yield 'the dot of an extension' => ['/^\\w+.php$/D', 'dot.unescaped', '.php', '\\.php'];
+
+        yield 'the dot of several extensions' => ['/\\w.(?:jpg|png)$/D', 'dot.unescaped', '.(?:jpg|png)', '\\.(?:jpg|png)'];
+
+        yield 'months in a class' => ['/^[1-12]$/D', 'class.numbers', '[1-12]', null];
+
+        yield 'minutes in a class' => ['/^[0-59]$/D', 'class.numbers', '[0-59]', null];
+
+        yield 'a byte in a class' => ['/^[0-255]$/D', 'class.numbers', '[0-255]', null];
+
+        yield 'a count with a hyphen' => ['/^\\d{1-3}$/D', 'quantifier.asText', '\\d', '\\d{1,3}'];
+
+        yield 'the edge of a word in a class' => ['/x[\\s\\b]/', 'class.backspace', '\\b', '\\x08'];
+
+        yield 'a code point without u' => ['/\\x{e9}/', 'unicode.codePointWithoutU', '\\x{e9}', null];
+
+        yield 'spaces in a row' => ['/a   b/', 'literal.spaces', '   ', ' {3}'];
+
+        yield 'a lazy dot before a mark' => ['/"(.*?)"/', 'quantifier.lazyToClass', '.*?', '[^"\\n]*'];
+
+        yield 'the same with s' => ['/".*?"/s', 'quantifier.lazyToClass', '.*?', '[^"]*'];
+
+        yield 'a lazy repeat for nothing' => ['/a+?b/', 'quantifier.uselessLazy', 'a+?', 'a+'];
+
+        yield 'a lazy part in a lookahead' => ['/a(?=b+?)/', 'lookaround.repeat', '(?=b+?)', '(?=b)'];
+
+        yield 'lazy and greedy' => ['/a+?a*/', 'quantifier.uselessLazy', 'a+?', 'a+'];
+
+        yield 'a lazy part in a repeat' => ['/(?:a+?)+/', 'quantifier.uselessLazy', 'a+?', 'a+'];
+
+        yield 'a lookahead that goes on' => ['/^(?=.*\\d.*)[a-z0-9]+z/', 'lookaround.repeat', '(?=.*\\d.*)', '(?=.*\\d)'];
+
         yield 'a repeat of nothing' => ['/(a*)*b/', 'quantifier.emptyRepeat', '(a*)*', null];
 
         yield 'a branch twice' => ['/(?:ab|cd|ab)/', 'alternation.duplicate', 'ab', null];
@@ -277,6 +311,14 @@ final class LinterTest extends TestCase
      */
     public static function provideKeepsQuietCases(): iterable
     {
+        yield 'dots that are escaped, or any character' => ['/x\\.com|a.comb|b.c/'];
+
+        yield 'digits in a class' => ['/[02-9][1-35-7]/'];
+
+        yield 'bytes from one to another' => ['/[^\\x{80}-\\x{F7}]/'];
+
+        yield 'a lazy repeat that is needed' => ['/<b>(.*?)<\\/b>/'];
+
         yield 'branches anchored as meant' => ['/^a_|_b_|_c$|^d$/'];
 
         yield 'the same at either end' => ['/^[_ ]|[\\r\\n]|[_ ]$/'];
@@ -319,10 +361,6 @@ final class LinterTest extends TestCase
 
         yield 'a lazy part followed by more' => ['/a.+?b/'];
 
-        yield 'a lazy part in a lookahead' => ['/a(?=b+?)/'];
-
-        yield 'a lazy part in a repeat' => ['/(?:a+?)+/'];
-
         yield 'a lazy part made greedy by U' => ['/a\\d+?/U'];
 
         yield 'a counted repeat in U mode' => ['/ab{2}/U'];
@@ -336,8 +374,6 @@ final class LinterTest extends TestCase
         yield 'a group for a definition' => ['/(?<n>a){0}(?&n)/'];
 
         yield 'three in a row' => ['/aaa/'];
-
-        yield 'lazy and greedy' => ['/a+?a*/'];
 
         yield 'a negative class' => ['/[^a]/'];
 

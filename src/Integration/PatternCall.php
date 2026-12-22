@@ -40,6 +40,7 @@ final readonly class PatternCall
      * @param Expr|null $replacement the replacement put in for the pattern
      * @param string $modifiers the modifiers the call adds
      * @param bool $native a preg_*() function, whose patterns the analysers compile themselves
+     * @param bool $test only whether the pattern matches is asked for, not what
      */
     public function __construct(
         public string $name,
@@ -48,6 +49,7 @@ final readonly class PatternCall
         public Expr|null $replacement = null,
         public string $modifiers = '',
         public bool $native = false,
+        public bool $test = false,
     ) {
     }
 }

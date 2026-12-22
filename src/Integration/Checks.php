@@ -51,6 +51,11 @@ final class Checks
      */
     private array $checked = [];
 
+    /**
+     * @var array<string, list<array{string, string}>> the reports for each pattern a test is made with
+     */
+    private array $tests = [];
+
     private readonly Linter $linter;
 
     private readonly PatternCalls $calls;
@@ -207,7 +212,7 @@ final class Checks
     /**
      * A call given patterns: whether they compile, the linter, ReDoS, the references in its replacements.
      *
-     * @return list<array{string, string}> message and kind: "invalid", "redos", "replacement", "quote.delimiter" or the linter's rule
+     * @return list<array{string, string}> message and kind: "invalid", "redos", "replacement", "quote.delimiter", "test.always" or the linter's rule
      */
     public function patterns(PatternCall $call, Values $values): array
     {
@@ -215,6 +220,16 @@ final class Checks
 
         foreach (PatternCalls::patterns($call, $values) as $pattern) {
             $found = [...$found, ...$this->checked["preg\0" . $pattern] ??= $this->checkPreg($pattern)];
+        }
+
+        if ($this->lint && $call->test) {
+            foreach (PatternCalls::patterns($call, $values) as $pattern) {
+                foreach ($this->tests["{$call->name}\0{$pattern}"] ??= Tests::of($call->name, $pattern) as [$message, $kind]) {
+                    if (!in_array($kind, $this->without, true)) {
+                        $found[] = [$message, $kind];
+                    }
+                }
+            }
         }
 
         if ($this->lint && !in_array('quote.delimiter', $this->without, true)) {

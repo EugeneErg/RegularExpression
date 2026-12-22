@@ -18,6 +18,8 @@ use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Validator\Validation;
 
+use function ini_get;
+
 /**
  * @internal
  */
@@ -71,7 +73,10 @@ final class PatternGuardTest extends TestCase
     #[Test]
     public function givesThePatternToUse(): void
     {
-        $this->assertSame('/a.b/i', (string) (new PatternGuard())->accept('/a.b/i'));
+        $jit = ini_get('pcre.jit');
+        $this->assertSame('/(*NO_JIT)a.b/i', (string) (new PatternGuard())->accept('/a.b/i'));
+        $this->assertSame($jit, ini_get('pcre.jit'));
+        $this->assertSame('/a.b/i', (string) (new PatternGuard(jit: true))->accept('/a.b/i'));
         $this->assertTrue((new PatternGuard(delimited: false, modifiers: 'iu'))->accept('^É$')->matches('é'));
         $this->assertNull((new PatternGuard(advanced: true))->check('/a(?R)?b/'));
         $this->assertNull((new PatternGuard(reDoSSeconds: 0))->check('/^(a+)+$/'));
