@@ -6,6 +6,7 @@ namespace EugeneErg\RegularExpression\Cli;
 
 use EugeneErg\RegularExpression\Automata\Comparer;
 use EugeneErg\RegularExpression\Cli\Lsp\Server;
+use EugeneErg\RegularExpression\Diagram\Diagram;
 use EugeneErg\RegularExpression\Ecma262\UntranslatableException;
 use EugeneErg\RegularExpression\Explain\Explainer;
 use EugeneErg\RegularExpression\Generation\StringGenerator;
@@ -69,6 +70,7 @@ final class Application
     private const COMMANDS = [
         'lint' => 'errors, likely mistakes and, with --all, notes; --without=code,code leaves codes out',
         'explain' => 'the pattern in plain English',
+        'diagram' => 'the pattern as a railroad diagram, SVG: regex diagram \'/a|b/\' > pattern.svg',
         'optimize' => 'the same pattern shorter, and what changed',
         'compare' => 'whether two patterns match the same, proven, or the shortest string that tells them apart; --no-groups compares the whole match only',
         'generate' => 'strings it matches; --count=5 --min=3 --max=10, --not for near misses, --containing for search patterns, --seed=1',
@@ -228,6 +230,7 @@ final class Application
             return match ($command) {
                 'lint' => $this->lint($regex, $options),
                 'explain' => $this->write((new Explainer())->explain($regex)),
+                'diagram' => $this->write(rtrim((new Diagram())->svg($regex))),
                 'optimize' => $this->optimize($regex),
                 'generate' => $this->generate($regex, $options),
                 'redos' => $this->redos($regex, $options),
