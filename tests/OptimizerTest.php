@@ -169,6 +169,13 @@ final class OptimizerTest extends TestCase
         $this->assertTrue(Optimizer::equivalent(RegularExpression::fromPattern('/a|b/'), RegularExpression::fromPattern('/[ab]/')));
     }
 
+    #[Test]
+    public function saysWhetherARewriteIsProven(): void
+    {
+        $this->assertTrue(Optimizer::default()->optimize(RegularExpression::fromPattern('/[0-9][0-9]+(?:a|b)/'))->proven);
+        $this->assertFalse(Optimizer::default()->optimize(RegularExpression::fromPattern('/(x)\\1[0-9]/'))->proven);
+    }
+
     /**
      * Every pattern of the PCRE2 test suite and the corpus, optimized, matches the suite's
      * subjects as before: strings the optimizer's own check did not make.

@@ -338,9 +338,9 @@ $o->optimized;   // /\d{4}-[ab]/i
 $o->changes;     // ['[0-9] becomes \d', '\d\d\d\d becomes \d{4}', …]
 ```
 
-Every rewrite keeps what the pattern matches, groups and offsets included; PCRE checks it on strings made
-from both patterns and their near misses, and rewrites it disagrees with are dropped. It is a check, not a
-proof.
+Every rewrite keeps what the pattern matches, groups and offsets included: it is [proven](#comparing-patterns) for
+every subject, and `$o->proven` says so. Where a pattern is beyond proof (a backreference, recursion), PCRE checks
+the rewrite on strings made from both patterns and their near misses. A rewrite that fails either is dropped.
 
 The rewrites are passes of `Optimize\Passes`: `branches`, `characters`, `groups`, `quantifiers`, `lazy end`,
 `classes`, `digits`, `modifiers`. Leave some out, or add your own — a `NodePass` rewrites nodes from the leaves
@@ -370,6 +370,41 @@ Optimizer::default()->with(new class implements NodePass {
 ``` The PHPStan extension reports the errors and likely mistakes of constant patterns; the
 notes with `parameters: regularExpression: {lintSimplifications: true}`, none with `lint: false`, all but some
 with `lintWithout: [class.single, …]`.
+
+## Comparing patterns
+
+`Automata\Comparer` answers for every subject there is, not for a sample, and gives the shortest one that refutes:
+
+```php
+use EugeneErg\RegularExpression\Automata\Comparer;
+
+$comparer = new Comparer();
+[$old, $new] = [RegularExpression::fromPattern('/^(?:[a-z]|[0-9])+$/'), RegularExpression::fromPattern('/^[a-z\d]+$/')];
+
+$comparer->same($old, $new)->holds;             // true: proven, a rewrite that changes nothing
+$comparer->same($old, $new, groups: false);     // the whole match only
+$comparer->matchSame($old, $new);               // a match in the same subjects, wherever it is
+$comparer->includes($wide, $narrow);            // $wide finds a match in every subject $narrow does
+$comparer->disjoint($a, $b);                    // no subject has a match of both: two routes that never clash
+
+$no = $comparer->same(RegularExpression::fromPattern('/^\d+$/'), RegularExpression::fromPattern('/^\d+$/D'));
+$no->holds;     // false
+$no->subject;   // "0\n"
+```
+
+`same()` is about `$matches`: with `true`, `preg_match()` from any offset, `preg_match_all()`, `preg_replace()` and
+`preg_split()` give the same with either pattern, groups included. Both are followed over all subjects at once, in
+the order PCRE tries things, so `a|ab` and `ab|a` differ; lookarounds, atomic groups, possessive and lazy repeats, `\b`,
+anchors and `$` before a last line break count.
+
+- `holds` is `true`, `false` or `null`, unknown, with the `reason`: backreferences, recursion, conditions on groups,
+  `\X`, `\K`, verbs such as `(*SKIP)`, groups captured in a lookaround, one pattern with `u` and one without, or
+  more `steps` than given (200 000).
+- A `false` is confirmed by PCRE on the subject before it is given.
+- The proof is of what the patterns mean for the characters of the PCRE in use; it does not say PCRE stays within `pcre.backtrack_limit`.
+
+The engine behind it is checked against PCRE itself: on the PCRE2 test suite and 671 patterns from real code, what it
+matches, with all groups, is what `preg_match()` does.
 
 ## PCRE versions
 
@@ -465,13 +500,15 @@ Unicode properties written as `\p{…}` use the engine's Unicode version, which 
 vendor/bin/regex lint '/^[A-z]+$/'           # errors and likely mistakes; --all adds the notes, --json
 vendor/bin/regex explain '/^(?<y>\d{4})$/'   # in plain English
 vendor/bin/regex optimize '/[0-9][0-9]+/'    # /\d\d+/ and what changed
+vendor/bin/regex compare '/^\d+$/' '/^\d+$/D'   # not the same: "0\n"; --no-groups
 vendor/bin/regex generate '/[A-Z]{2}\d{3}/' --count=5 --seed=1   # --not, --containing, --min, --max
 vendor/bin/regex redos '/^(a+)+$/'           # the input PCRE gives up on
 vendor/bin/regex pcre '/(*pla:a)b/'          # the PCRE2 release each piece needs
 ```
 
 `-` reads the pattern from the input. The exit code is 1 when `lint` finds an error or a likely mistake or `redos`
-a vulnerability, 2 for a pattern PCRE does not compile — for scripts and CI.
+a vulnerability or `compare` a difference, 2 for a pattern PCRE does not compile or a comparison that cannot be
+decided — for scripts and CI.
 
 `scan` checks the patterns of a whole codebase, still with no analyser: those of `preg_*` calls, of this library,
 of Laravel's routes and validation rules and of Symfony's `Regex` constraint and route requirements, written as string

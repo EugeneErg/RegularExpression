@@ -62,6 +62,26 @@ final class ApplicationTest extends TestCase
      */
     public static function provideRunsCases(): iterable
     {
+        yield 'compare: the same' => [['compare', '/a|b/', '/[ab]/'], 0, "the same for every string\n"];
+
+        yield 'compare: one wider' => [
+            ['compare', '/^\\d+$/', '/^\\d+$/D'], 1,
+            "not the same: \"0\\n\"\nthe first finds a match wherever the second does, and in more strings\n",
+        ];
+
+        yield 'compare: another match' => [
+            ['compare', '/.*a/s', '/a/'], 1,
+            "not the same: \"ba\"\nboth find a match in the same strings, but not the same match\n",
+        ];
+
+        yield 'compare: nothing in common' => [['compare', '/^a$/D', '/^b$/D'], 1, "not the same: \"a\"\nno string has a match of both\n"];
+
+        yield 'compare: groups aside' => [['compare', '--no-groups', '/(a)/', '/a/'], 0, "the same for every string\n"];
+
+        yield 'compare: unknown' => [['compare', '/(a)\\1/', '/aa/'], 2, "unknown: it cannot be proven with \\g{1}\n"];
+
+        yield 'compare: one pattern' => [['compare', '/a/'], 2, ''];
+
         yield 'lint' => [['lint', '/[A-z]+/'], 1, "warning class.suspiciousRange at A-z: the range A-z takes the punctuation between letters and digits too — write A-Za-z\n"];
 
         yield 'lint, nothing' => [['lint', '/^\\d+$/D'], 0, "nothing found\n"];

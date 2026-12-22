@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace EugeneErg\RegularExpression\Optimize;
 
+use EugeneErg\RegularExpression\Automata\Comparer;
 use EugeneErg\RegularExpression\Generation\StringGenerator;
 use EugeneErg\RegularExpression\Optimize\Passes\Branches;
 use EugeneErg\RegularExpression\Optimize\Passes\Characters;
@@ -59,6 +60,11 @@ use const PREG_OFFSET_CAPTURE;
  */
 final class Optimizer
 {
+    /**
+     * how far a proof goes before strings are tried instead.
+     */
+    private const STEPS = 50_000;
+
     /**
      * @var list<Pass>
      */
@@ -181,6 +187,14 @@ final class Optimizer
     }
 
     /**
+     * Whether both match the same, proven; null when the proof is out of reach.
+     */
+    private static function proven(RegularExpression $original, RegularExpression $optimized): bool|null
+    {
+        return (new Comparer(self::STEPS))->same($original, $optimized)->holds;
+    }
+
+    /**
      * The optimizer with these passes too, after its own.
      */
     public function with(Pass ...$passes): self
@@ -215,24 +229,38 @@ final class Optimizer
     {
         $all = $this->rewrite($regex, $this->passes);
 
-        if ((string) $all[0] === (string) $regex || self::equivalent($regex, $all[0])) {
-            return new Optimization($regex, $all[0], $all[1]);
+        if ((string) $all[0] === (string) $regex) {
+            return new Optimization($regex, $all[0], $all[1], true);
+        }
+
+        $proven = self::proven($regex, $all[0]);
+
+        if ($proven ?? self::equivalent($regex, $all[0])) {
+            return new Optimization($regex, $all[0], $all[1], $proven === true);
         }
 
         // some pass changes what the pattern matches: keep the passes that do not
         $kept = [];
         $result = [$regex, []];
+        $resultProven = true;
 
         foreach ($this->passes as $pass) {
             $try = $this->rewrite($regex, [...$kept, $pass]);
 
-            if ((string) $try[0] !== (string) $result[0] && self::equivalent($regex, $try[0])) {
+            if ((string) $try[0] === (string) $result[0]) {
+                continue;
+            }
+
+            $proven = self::proven($regex, $try[0]);
+
+            if ($proven ?? self::equivalent($regex, $try[0])) {
                 $kept[] = $pass;
                 $result = $try;
+                $resultProven = $proven === true;
             }
         }
 
-        return new Optimization($regex, $result[0], $result[1]);
+        return new Optimization($regex, $result[0], $result[1], $resultProven);
     }
 
     /**

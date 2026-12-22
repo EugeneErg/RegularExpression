@@ -52,3 +52,8 @@ parameters:
   reportMagicProperties: true
   reportStaticMethodSignatures: true
   reportWrongPhpDocTypeInVarTag: true
+
+  ignoreErrors:
+    # the engine is run against PCRE on its own, not only through Comparer
+    - identifiers: [method.internalClass, staticMethod.internalClass, new.internalClass, parameter.internalClass, catch.internalClass]
+      path: tests/Automata/*
