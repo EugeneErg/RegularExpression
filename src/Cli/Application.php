@@ -46,7 +46,6 @@ use function preg_split;
 use function rtrim;
 use function sprintf;
 use function stream_get_contents;
-use function strtr;
 
 use const JSON_INVALID_UTF8_SUBSTITUTE;
 use const JSON_PRETTY_PRINT;
@@ -82,7 +81,7 @@ final class Application
         'transpile' => 'the pattern for another language: --to=javascript, python, go or rust; --code for the expression that compiles it',
         'lsp' => 'a language server for editors: findings as you write, a pattern in words, fixes',
         'mcp' => 'a server for coding agents (Model Context Protocol): check, run, compare, explain and write patterns',
-        'scan' => 'the patterns in PHP files and directories, checked by lint and redos; --all, --json, --github, --no-redos, --without=code,code, --seconds=1, --php=">=8.1", --call="App\\Str::matches#1" for a call of your own given a pattern, --unread for those known only at run time',
+        'scan' => 'the patterns in PHP files and directories, checked by lint and redos; --all, --format=text, json, github, sarif, gitlab, checkstyle or junit, --baseline=file to report only what is not in it, --write-baseline=file, --no-redos, --without=code,code, --seconds=1, --php=">=8.1", --call="App\\Str::matches#1" for a call of your own given a pattern, --unread for those known only at run time',
     ];
 
     /**
@@ -162,7 +161,7 @@ final class Application
         $patterns = [];
 
         foreach ($arguments as $argument) {
-            if (preg_match('{^--(all|json|github|no-redos|no-groups|without|not|containing|count|min|max|seed|seconds|to|code|php|call|unread)(?:=(.*))?$}s', $argument, $match) === 1) {
+            if (preg_match('{^--(all|json|github|no-redos|no-groups|without|not|containing|count|min|max|seed|seconds|to|code|php|call|unread|format|baseline|write-baseline)(?:=(.*))?$}s', $argument, $match) === 1) {
                 $options[$match[1]] = $match[2] ?? true;
             } elseif ($argument === '--') {
                 continue;
@@ -197,13 +196,18 @@ final class Application
     }
 
     /**
-     * A GitHub Actions workflow command's value: %, line breaks and, in a property, : and , escaped.
+     * --format=sarif; --json and --github are short for two of them.
+     *
+     * @param array<string, string|true> $options
+     *
+     * @throws InvalidArgumentException there is no such format
      */
-    private static function annotation(string $value, bool $property): string
+    private static function format(array $options): ReportFormat
     {
-        $value = strtr($value, ['%' => '%25', "\r" => '%0D', "\n" => '%0A']);
+        $format = $options['format'] ?? (isset($options['json']) ? 'json' : (isset($options['github']) ? 'github' : 'text'));
 
-        return $property ? strtr($value, [':' => '%3A', ',' => '%2C']) : $value;
+        return ReportFormat::tryFrom((string) $format)
+            ?? throw new InvalidArgumentException('the formats are ' . implode(', ', array_column(ReportFormat::cases(), 'value')) . '.');
     }
 
     /**
@@ -356,6 +360,8 @@ final class Application
         }
 
         try {
+            $format = self::format($options);
+            $baseline = is_string($options['baseline'] ?? null) ? Baseline::read($options['baseline']) : null;
             $php = self::php($options);
 
             $scanner = new Scanner(new Checks(
@@ -383,14 +389,14 @@ final class Application
 
         foreach ($files as $file) {
             try {
-                foreach ($scanner->scan((string) file_get_contents($file)) as [$line, $message, $kind]) {
+                foreach ($scanner->scan((string) file_get_contents($file)) as [$line, $message, $kind, $severity]) {
                     if ($kind === 'unread' && !isset($options['unread'])) {
                         ++$dynamic;
 
                         continue;
                     }
 
-                    $reports[] = ['file' => $file, 'line' => $line, 'kind' => $kind, 'message' => $message];
+                    $reports[] = new Report($file, $line, $kind, $message, $severity);
                 }
             } catch (Error $error) {
                 fwrite($this->errors, sprintf('%s: not read: %s%s', $file, $error->getMessage(), PHP_EOL));
@@ -398,33 +404,29 @@ final class Application
             }
         }
 
-        if (isset($options['json'])) {
-            $this->write(json_encode($reports, JSON_PRETTY_PRINT|JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE|JSON_INVALID_UTF8_SUBSTITUTE|JSON_THROW_ON_ERROR));
-        } else {
-            foreach ($reports as $report) {
-                $this->write(isset($options['github'])
-                    ? sprintf(
-                        '::error file=%s,line=%d,title=%s::%s',
-                        self::annotation($report['file'], true),
-                        $report['line'],
-                        self::annotation('regex ' . $report['kind'], true),
-                        self::annotation($report['message'], false),
-                    )
-                    : sprintf('%s:%d: %s [%s]', $report['file'], $report['line'], $report['message'], $report['kind']));
+        if (is_string($options['write-baseline'] ?? null)) {
+            if (!Baseline::write($options['write-baseline'], $reports)) {
+                fwrite($this->errors, sprintf('regex scan: %s cannot be written.%s', $options['write-baseline'], PHP_EOL));
+
+                return 2;
             }
 
-            if ($reports === [] && !isset($options['github'])) {
-                $this->write('nothing found');
-            }
+            $this->write(sprintf('%d findings kept in %s', count($reports), $options['write-baseline']));
 
-            if ($dynamic > 0 && !isset($options['github'])) {
-                $this->write(sprintf('%d %s a pattern known only at run time, not checked; --unread lists them', $dynamic, $dynamic === 1 ? 'call is given' : 'calls are given'));
-            }
+            return $unread ? 2 : 0;
+        }
+
+        if ($baseline !== null) {
+            $reports = array_values(array_filter($reports, static fn (Report $report): bool => !$baseline->knows($report)));
+        }
+
+        foreach ($format->write($reports, $dynamic) as $line) {
+            $this->write($line);
         }
 
         return match (true) {
             $unread => 2,
-            $reports !== [] => 1,
+            array_filter($reports, static fn (Report $report): bool => $report->fails()) !== [] => 1,
             default => 0,
         };
     }
@@ -568,7 +570,7 @@ final class Application
 
         $lines[] = '';
         $lines[] = 'lint: --all for notes too, --json; - as the pattern reads it from the input.';
-        $lines[] = 'scan: regex scan <files or directories> [--all] [--json | --github] [--no-redos] [--seconds=1]; needs nikic/php-parser.';
+        $lines[] = 'scan: regex scan <files or directories> [--all] [--format=sarif] [--baseline=file] [--no-redos] [--seconds=1]; needs nikic/php-parser.';
         fwrite($lines[0] === 'Usage: regex <command> \'/pattern/modifiers\' [options]' ? $this->output : $this->errors, implode(PHP_EOL, $lines) . PHP_EOL);
     }
 

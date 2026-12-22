@@ -47,12 +47,12 @@ final class Checks
     private const STEPS = 20_000;
 
     /**
-     * @var array<string, list<array{string, string}>> the reports for each pattern checked
+     * @var array<string, list<array{string, string, Finding::ERROR|Finding::INFO|Finding::WARNING}>> the reports for each pattern checked
      */
     private array $checked = [];
 
     /**
-     * @var array<string, list<array{string, string}>> the reports for each pattern a test is made with
+     * @var array<string, list<array{string, string, Finding::ERROR|Finding::INFO|Finding::WARNING}>> the reports for each pattern a test is made with
      */
     private array $tests = [];
 
@@ -179,7 +179,7 @@ final class Checks
     /**
      * The errors and likely mistakes, and the notes when asked for; ReDoS is not among them.
      *
-     * @return list<array{string, string}> message and rule
+     * @return list<array{string, string, Finding::ERROR|Finding::INFO|Finding::WARNING}> message, rule and severity
      *
      * @throws RegularExpressionException
      */
@@ -194,7 +194,7 @@ final class Checks
 
         foreach ($this->linter->lint($regex, 0) as $finding) {
             if ($finding->severity !== Finding::INFO || $this->simplifications) {
-                $found[] = [sprintf('%s: %s', $source, self::finding($finding)), $finding->rule];
+                $found[] = [sprintf('%s: %s', $source, self::finding($finding)), $finding->rule, $finding->severity];
             }
         }
 
@@ -212,7 +212,7 @@ final class Checks
     /**
      * A call given patterns: whether they compile, the linter, ReDoS, the references in its replacements.
      *
-     * @return list<array{string, string}> message and kind: "invalid", "redos", "replacement", "quote.delimiter", "test.always" or the linter's rule
+     * @return list<array{string, string, Finding::ERROR|Finding::INFO|Finding::WARNING}> message, kind and severity; the kind: "invalid", "redos", "replacement", "quote.delimiter", "test.always" or the linter's rule
      */
     public function patterns(PatternCall $call, Values $values): array
     {
@@ -224,9 +224,9 @@ final class Checks
 
         if ($this->lint && $call->test) {
             foreach (PatternCalls::patterns($call, $values) as $pattern) {
-                foreach ($this->tests["{$call->name}\0{$pattern}"] ??= Tests::of($call->name, $pattern) as [$message, $kind]) {
+                foreach ($this->tests["{$call->name}\0{$pattern}"] ??= Tests::of($call->name, $pattern) as [$message, $kind, $severity]) {
                     if (!in_array($kind, $this->without, true)) {
-                        $found[] = [$message, $kind];
+                        $found[] = [$message, $kind, $severity];
                     }
                 }
             }
@@ -234,13 +234,13 @@ final class Checks
 
         if ($this->lint && !in_array('quote.delimiter', $this->without, true)) {
             foreach (PatternCalls::quoting($call, $values) as $message) {
-                $found[] = [$message, 'quote.delimiter'];
+                $found[] = [$message, 'quote.delimiter', Finding::WARNING];
             }
         }
 
         if ($this->lint && !in_array('replacement', $this->without, true)) {
             foreach (PatternCalls::replacements($call, $values) as $message) {
-                $found[] = [$message, 'replacement'];
+                $found[] = [$message, 'replacement', Finding::WARNING];
             }
         }
 
@@ -250,7 +250,7 @@ final class Checks
     /**
      * A pattern a framework keeps: whether it compiles, the linter, ReDoS.
      *
-     * @return list<array{string, string}> message, with where the pattern is, and kind
+     * @return list<array{string, string, Finding::ERROR|Finding::INFO|Finding::WARNING}> message, with where the pattern is, kind and severity
      */
     public function framework(FrameworkPattern $pattern): array
     {
@@ -260,21 +260,21 @@ final class Checks
     }
 
     /**
-     * @return list<array{string, string}>
+     * @return list<array{string, string, Finding::ERROR|Finding::INFO|Finding::WARNING}>
      */
     private function checkPreg(string $pattern): array
     {
         try {
             $regex = RegularExpression::fromPattern($pattern);
 
-            return [...$this->lint($regex), ...array_map(static fn (string $message): array => [$message, 'redos'], $this->reDoS($regex))];
+            return [...$this->lint($regex), ...array_map(static fn (string $message): array => [$message, 'redos', Finding::WARNING], $this->reDoS($regex))];
         } catch (RegularExpressionException $exception) {
-            return [[self::shown($pattern) . ': ' . self::invalid($exception), 'invalid']];
+            return [[self::shown($pattern) . ': ' . self::invalid($exception), 'invalid', Finding::ERROR]];
         }
     }
 
     /**
-     * @return list<array{string, string}>
+     * @return list<array{string, string, Finding::ERROR|Finding::INFO|Finding::WARNING}>
      */
     private function checkFramework(FrameworkPattern $pattern): array
     {
@@ -291,7 +291,7 @@ final class Checks
             // an offset in the route's pattern is not one in the part
             $message = $pattern->note ?? 'invalid regular expression: ' . preg_replace(['{^preg_match\\(\\): }', $pattern->fragment ? '{ at offset \\d+$}' : '{(?!)}'], '', $exception->getMessage());
 
-            return [[$prefix . $message . '.', 'invalid']];
+            return [[$prefix . $message . '.', 'invalid', Finding::ERROR]];
         }
 
         $found = [];
@@ -305,7 +305,7 @@ final class Checks
                 continue;
             }
 
-            $found[] = [$prefix . self::finding($finding), $finding->rule];
+            $found[] = [$prefix . self::finding($finding), $finding->rule, $finding->severity];
         }
 
         return $found;

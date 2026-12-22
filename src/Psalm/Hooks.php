@@ -106,7 +106,7 @@ final class Hooks implements AfterExpressionAnalysisInterface
     }
 
     /**
-     * @param list<array{string, string}> $found message and kind
+     * @param list<array{string, string, string}> $found message, kind and severity
      */
     private static function reportAll(array $found, Node $node, StatementsSource $source): void
     {

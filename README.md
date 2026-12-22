@@ -626,19 +626,34 @@ those given to
 
 ```bash
 vendor/bin/regex scan src config          # file:line: message [rule]; vendor/ and dot directories are skipped
-vendor/bin/regex scan src --github        # annotations on the lines of a pull request, in GitHub Actions
-vendor/bin/regex scan src --json          # --all adds the notes, --no-redos leaves out the ReDoS search
+vendor/bin/regex scan src --all           # the notes too; --no-redos leaves out the ReDoS search
+vendor/bin/regex scan src --format=github # annotations on the lines of a pull request, in GitHub Actions
 ```
 
-It exits with 1 when it finds something and 2 when a file does not parse. A pattern is read where it is written: in the
-call, a constant of any file scanned, a private property never written, a variable written once, an array walked by
+| `--format=` | for |
+|---|---|
+| `text`, `json` | people and scripts |
+| `github` | annotations of GitHub Actions |
+| `sarif` | GitHub's code scanning (`github/codeql-action/upload-sarif`) and other services that take SARIF 2.1.0 |
+| `gitlab` | Code Quality of GitLab: `artifacts: reports: codequality:` |
+| `checkstyle`, `junit` | Jenkins, reviewdog, IDEs, test reports |
+
+In a project that has findings already, keep them and be told of the new ones only:
+
+```bash
+vendor/bin/regex scan src --write-baseline=regex-baseline.json   # once; commit the file
+vendor/bin/regex scan src --baseline=regex-baseline.json         # lines may move, findings are still known
+```
+
+It exits with 1 when it finds an error or a likely mistake, not for notes, and with 2 when a file does not parse.
+
+A pattern is read where it is written: in the call, a constant of any file scanned, a private property never written, a variable written once, an array walked by
 `foreach`, and what is put together of these. The calls whose pattern is known only at run time are counted, and
 `--unread` lists them; in those `preg_quote($value)` without the delimiter, which a value with a `/` breaks, is still
-found (`quote.delimiter`).
+found (`quote.delimiter`). PHPStan and Psalm, which know the types, read more.
 
 A call that asks only whether a pattern matches is asked too whether it can say no: `preg_match('/[0-9]*/', $code)`
-matches every string (`test.always`, by proof), `preg_match('/^admin|root$/', $name)` takes `administrator`. PHPStan and Psalm, which know the
-types, read more.
+matches every string (`test.always`, by proof), `preg_match('/^admin|root$/', $name)` takes `administrator`.
 
 A finding that is meant to be is left out by a comment on its line or the one above: `// @regex-ignore`, or
 `// @regex-ignore class.single, redos` for these codes only.

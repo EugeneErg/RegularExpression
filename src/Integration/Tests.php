@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace EugeneErg\RegularExpression\Integration;
 
 use EugeneErg\RegularExpression\Automata\Comparer;
+use EugeneErg\RegularExpression\Lint\Finding;
 use EugeneErg\RegularExpression\RegularExpression;
 use EugeneErg\RegularExpression\RegularExpressionException;
 use EugeneErg\RegularExpression\Syntax\Nodes\Assertion;
@@ -42,7 +43,7 @@ final class Tests
     private const SUBJECTS = ['', 'a', "\n", '0 b', "!\n!"];
 
     /**
-     * @return list<array{string, string}> message and kind
+     * @return list<array{string, string, Finding::ERROR|Finding::INFO|Finding::WARNING}> message, kind and severity
      */
     public static function of(string $call, string $pattern): array
     {
@@ -51,11 +52,11 @@ final class Tests
 
             // preg_match('//u', $text): whether the text is UTF-8
             if (!($regex->isUtf() && in_array($regex->pattern, self::VALIDITY, true)) && self::always($regex)) {
-                return [[sprintf('%s: matches every string, so %s() tells nothing: it can match an empty part of any text.', Checks::shown($pattern), $call), 'test.always']];
+                return [[sprintf('%s: matches every string, so %s() tells nothing: it can match an empty part of any text.', Checks::shown($pattern), $call), 'test.always', Finding::WARNING]];
             }
 
             if (self::half($regex)) {
-                return [[sprintf('%s: ^ binds the first branch only and $ the last one only, so %s() takes a text that starts with one or ends with the other: group them, ^(?:…|…)$.', Checks::shown($pattern), $call), 'anchor.alternation']];
+                return [[sprintf('%s: ^ binds the first branch only and $ the last one only, so %s() takes a text that starts with one or ends with the other: group them, ^(?:…|…)$.', Checks::shown($pattern), $call), 'anchor.alternation', Finding::WARNING]];
             }
         } catch (RegularExpressionException) {
             // said as it is
