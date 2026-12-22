@@ -40,3 +40,9 @@ final class code
     {
     }
 }
+
+function preg(string $text): void
+{
+    preg_match('/^[A-z]$/D', $text);
+    preg_replace('/(a)/', '$2', $text);
+}

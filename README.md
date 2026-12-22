@@ -293,13 +293,17 @@ foreach (Linter::default()->lint(RegularExpression::fromPattern('/^(?:jpe?g|png|
   class (`[jpg|png]`), `\1` in a class (a character, not a reference), `\p{L}` without `u`; parts that never
   match — `a^b`, `a$b`, `a\bb`, `\1` before group 1, `a*+a`, `(?=a)b`, `(?:dog|dogs)` at the end; a lazy repeat
   ending the pattern, a repeat of what can match nothing, a repeated assertion, `(.|\n)`, a branch written
-  twice, `{0}`, ReDoS.
+  twice, `{0}`, ReDoS; an emoji or an accented letter of several characters in a class (`[👨‍👩‍👧]`), `a{,3}` and
+  `a{ 1, 3 }`, which are text before PCRE2 10.43 and repeats since.
+- **Likely mistakes, by [proof](#comparing-patterns)**, however far apart their reasons are: a pattern no string
+  matches (`^(?=.*\d)[a-z]+$`), a branch that changes nothing (`(?:[\w%]|%[0-9A-F]{2})*`, where the class takes the `%` already),
+  a group that is always empty (`^\w+(\d*)$`).
 - **Notes** (`info`): `[0-9]` → `\d`, `\d\d\d\d` → `\d{4}`, `(?:a|b)` → `[ab]`, `(?:ab)c` → `abc`, `(?:ab|)` →
   `(?:ab)?`, members a class has twice, `[a-a]`, `{1}`, a class of one member, modifiers that change nothing or
   are on already, a repeated group that keeps only its last repetition, a group that only captures nothing,
-  invisible characters written as they are, and `^…$` letting a final line break through (`\z` does not).
+  invisible characters written as they are, a lookaround that changes nothing (`(?!a)b`), and `^…$` letting a final line break through (`\z` does not).
 
-35 rules in all. A rule says something only when it is sure. Tested on the PCRE2 test suite and on 671 patterns from real code:
+41 rules in all. A rule says something only when it is sure. Tested on the PCRE2 test suite and on 671 patterns from real code:
 each part said never to match changes nothing when made `(*FAIL)`, and each simplification matches the same.
 
 The rules are classes of `Lint\Rules`, each reporting the codes its `codes()` lists. Leave codes out, or add a
@@ -541,6 +545,14 @@ RegularExpression::fromPattern('/^(a+)+$/');   // error: … can backtrack witho
 - `match()`, `matchAll()`, `group()`, `capture()`, `has()` and an untyped `replace()` callback parameter get
   types that know the groups: `string` for a group in every match, `string|null` for an optional one.
   A pattern built by `template()` of constants, its parts included, and `prefixed()` are known too.
+- The patterns of `preg_*()` calls are checked too: likely mistakes, ReDoS, and the references of a replacement.
+  Off with `parameters: regularExpression: {preg: false}`.
+
+  ```php
+  preg_match('/^[A-z]+$/', $name);              // the range A-z takes the punctuation between letters and digits too
+  preg_replace('/(\w+)/', '$10', $text);        // $10 is a group the pattern does not have … write ${1}0
+  preg_replace('/(?<y>\d+)/', '${y}', $text);   // put in as it is written: a replacement takes groups by number only
+  ```
 - The ReDoS check runs the patterns through PCRE at analysis (1 s each at most). Switch it off or give it
   more time: `parameters: regularExpression: {reDoS: false, reDoSSeconds: 1.0}`.
 
@@ -573,8 +585,8 @@ Assert::key('code')->regex('/^(a+)+$/');
 
 ## Psalm
 
-The same checks run in Psalm: patterns that do not compile, ReDoS, what the linter finds, and the patterns of
-Laravel and Symfony.
+The same checks run in Psalm: patterns that do not compile, ReDoS, what the linter finds, `preg_*()` calls and
+their replacements, and the patterns of Laravel and Symfony.
 
 ```bash
 vendor/bin/psalm-plugin enable eugene-erg/regular-expression
@@ -590,6 +602,7 @@ or in `psalm.xml`, with the settings of the PHPStan extension, all optional:
         <lint>true</lint>
         <lintSimplifications>false</lintSimplifications>
         <lintWithout>class.single, alternation.characters</lintWithout>
+        <preg>true</preg>
         <frameworks>true</frameworks>
     </pluginClass>
 </plugins>

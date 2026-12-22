@@ -30,7 +30,6 @@ use RecursiveIteratorIterator;
 use SplFileInfo;
 
 use function array_keys;
-use function array_map;
 use function array_values;
 use function in_array;
 use function is_dir;
@@ -51,8 +50,6 @@ final class Scanner
     /**
      * the functions whose first argument is a pattern or an array of them.
      */
-    private const PREG = ['preg_match', 'preg_match_all', 'preg_replace', 'preg_replace_callback', 'preg_split', 'preg_grep', 'preg_filter'];
-
     /**
      * directories not walked into, unless named.
      */
@@ -212,13 +209,7 @@ final class Scanner
         }
 
         if ($node instanceof FuncCall) {
-            foreach ($this->pregPatterns($node, $values) as $pattern) {
-                try {
-                    $found = [...$found, ...$this->checks(RegularExpression::fromPattern($pattern))];
-                } catch (RegularExpressionException $exception) {
-                    $found[] = [$pattern . ': ' . Checks::invalid($exception), 'invalid'];
-                }
-            }
+            $found = [...$found, ...$this->checks->preg($node, $values)];
         }
 
         foreach (FrameworkPatterns::of($node, $values) as $pattern) {
@@ -248,45 +239,5 @@ final class Scanner
         } catch (RegularExpressionException $exception) {
             return [[Checks::invalid($exception), 'invalid']];
         }
-    }
-
-    /**
-     * @return list<string>
-     */
-    private function pregPatterns(FuncCall $call, SourceValues $values): array
-    {
-        // preg_match(...): a callable made of the function, with no pattern yet
-        $function = $call->name;
-
-        if (!$function instanceof Name || $call->isFirstClassCallable()) {
-            return [];
-        }
-
-        $name = strtolower($function->getLast());
-        $first = $call->getArgs()[0] ?? null;
-
-        if ($first === null || $first->unpack || $first->name !== null && $first->name->toString() !== 'pattern') {
-            return [];
-        }
-
-        if ($name === 'preg_replace_callback_array') {
-            $arrays = $values->arrays($first->value);
-
-            return $arrays === [] ? [] : array_map('strval', array_keys($arrays[0]));
-        }
-
-        if (!in_array($name, self::PREG, true)) {
-            return [];
-        }
-
-        $strings = $values->strings($first->value);
-
-        if ($strings !== []) {
-            return $strings;
-        }
-
-        $arrays = in_array($name, ['preg_replace', 'preg_replace_callback', 'preg_filter'], true) ? $values->arrays($first->value) : [];
-
-        return $arrays === [] ? [] : array_values($arrays[0]);
     }
 }

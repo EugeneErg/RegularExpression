@@ -10,10 +10,12 @@ use EugeneErg\RegularExpression\Integration\LibraryPatterns;
 use EugeneErg\RegularExpression\Psalm\Issue\InvalidRegularExpression;
 use EugeneErg\RegularExpression\Psalm\Issue\RegularExpressionLint;
 use EugeneErg\RegularExpression\Psalm\Issue\RegularExpressionReDoS;
+use EugeneErg\RegularExpression\Psalm\Issue\UnknownRegularExpressionGroup;
 use EugeneErg\RegularExpression\RegularExpression;
 use EugeneErg\RegularExpression\RegularExpressionException;
 use PhpParser\Node;
 use PhpParser\Node\AttributeGroup;
+use PhpParser\Node\Expr\FuncCall;
 use PhpParser\Node\Expr\New_;
 use Psalm\CodeLocation;
 use Psalm\Issue\PluginIssue;
@@ -32,6 +34,8 @@ final class Hooks implements AfterExpressionAnalysisInterface
     public static Checks|null $checks = null;
 
     public static bool $frameworks = true;
+
+    public static bool $preg = true;
 
     public static function afterExpressionAnalysis(AfterExpressionAnalysisEvent $event): bool|null
     {
@@ -66,6 +70,10 @@ final class Hooks implements AfterExpressionAnalysisInterface
             }
         }
 
+        if (self::$preg && $expr instanceof FuncCall) {
+            self::reportAll($checks->preg($expr, $values), $expr, $source);
+        }
+
         self::frameworks($expr, $source);
 
         return null;
@@ -92,14 +100,23 @@ final class Hooks implements AfterExpressionAnalysisInterface
         $checks = self::$checks ??= new Checks();
 
         foreach (FrameworkPatterns::of($node, new NodeValues($source)) as $pattern) {
-            foreach ($checks->framework($pattern) as [$message, $kind]) {
-                $location = new CodeLocation($source, $node);
-                self::report(match ($kind) {
-                    'invalid' => new InvalidRegularExpression($message, $location),
-                    'redos' => new RegularExpressionReDoS($message, $location),
-                    default => new RegularExpressionLint($message, $location),
-                }, $source);
-            }
+            self::reportAll($checks->framework($pattern), $node, $source);
+        }
+    }
+
+    /**
+     * @param list<array{string, string}> $found message and kind
+     */
+    private static function reportAll(array $found, Node $node, StatementsSource $source): void
+    {
+        foreach ($found as [$message, $kind]) {
+            $location = new CodeLocation($source, $node);
+            self::report(match ($kind) {
+                'invalid' => new InvalidRegularExpression($message, $location),
+                'redos' => new RegularExpressionReDoS($message, $location),
+                'replacement' => new UnknownRegularExpressionGroup($message, $location),
+                default => new RegularExpressionLint($message, $location),
+            }, $source);
         }
     }
 

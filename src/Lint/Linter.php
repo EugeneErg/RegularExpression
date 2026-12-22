@@ -14,9 +14,12 @@ use EugeneErg\RegularExpression\Lint\Rules\DotOrNewline;
 use EugeneErg\RegularExpression\Lint\Rules\DuplicateBranches;
 use EugeneErg\RegularExpression\Lint\Rules\EmptyBranch;
 use EugeneErg\RegularExpression\Lint\Rules\EmptyCapture;
+use EugeneErg\RegularExpression\Lint\Rules\Graphemes;
 use EugeneErg\RegularExpression\Lint\Rules\MultibyteWithoutU;
 use EugeneErg\RegularExpression\Lint\Rules\Neighbours;
+use EugeneErg\RegularExpression\Lint\Rules\PcreVersions;
 use EugeneErg\RegularExpression\Lint\Rules\PlainGroup;
+use EugeneErg\RegularExpression\Lint\Rules\Proofs;
 use EugeneErg\RegularExpression\Lint\Rules\Quantifiers;
 use EugeneErg\RegularExpression\Lint\Rules\ReDoS;
 use EugeneErg\RegularExpression\Lint\Rules\RedundantOptions;
@@ -115,6 +118,9 @@ final class Linter implements Visitor
             new UnusedModifiers(),
             new SourceText(),
             new DollarNewline(),
+            new Graphemes(),
+            new PcreVersions(),
+            new Proofs(),
             new ReDoS(),
         ];
     }
@@ -241,6 +247,10 @@ final class Linter implements Visitor
 
     private function report(Finding $finding): void
     {
+        if ($this->scope !== null) {
+            $this->scope->found[] = $finding;
+        }
+
         if (!in_array($finding->rule, $this->without, true)) {
             $this->findings[] = $finding;
         }
