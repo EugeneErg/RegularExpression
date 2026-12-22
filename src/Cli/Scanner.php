@@ -9,6 +9,7 @@ use EugeneErg\RegularExpression\Integration\FrameworkPatterns;
 use EugeneErg\RegularExpression\Integration\LibraryPatterns;
 use EugeneErg\RegularExpression\Integration\PatternCall;
 use EugeneErg\RegularExpression\Integration\PatternCalls;
+use EugeneErg\RegularExpression\Lint\Finding;
 use EugeneErg\RegularExpression\RegularExpression;
 use EugeneErg\RegularExpression\RegularExpressionException;
 use FilesystemIterator;
@@ -120,10 +121,10 @@ final class Scanner
     }
 
     /**
-     * What is found in one file: line, message and kind: "invalid", "redos", "replacement", the linter's rule,
+     * What is found in one file: line, message, kind and severity; the kind: "invalid", "redos", "replacement", the linter's rule,
      * or "unread", a call whose pattern is known only at run time.
      *
-     * @return list<array{int, string, string}>
+     * @return list<array{int, string, string, Finding::ERROR|Finding::INFO|Finding::WARNING}>
      *
      * @throws Error when the file is not PHP the parser reads
      */
@@ -134,7 +135,7 @@ final class Scanner
         $values = new SourceValues($this->index, $statements);
         $visitor = new class($values, $this) extends NodeVisitorAbstract {
             /**
-             * @var array<string, array{int, string, string}>
+             * @var array<string, array{int, string, string, Finding::ERROR|Finding::INFO|Finding::WARNING}>
              */
             public array $found = [];
 
@@ -146,8 +147,8 @@ final class Scanner
             {
                 $this->values->enter($node);
 
-                foreach ($this->scanner->check($node, $this->values) as [$message, $kind]) {
-                    $this->found[$node->getStartLine() . "\x00" . $message] = [$node->getStartLine(), $message, $kind];
+                foreach ($this->scanner->check($node, $this->values) as [$message, $kind, $severity]) {
+                    $this->found[$node->getStartLine() . "\x00" . $message] = [$node->getStartLine(), $message, $kind, $severity];
                 }
 
                 return null;
@@ -167,9 +168,9 @@ final class Scanner
     }
 
     /**
-     * What is reported of one node: message and kind.
+     * What is reported of one node: message, kind and severity.
      *
-     * @return list<array{string, string}>
+     * @return list<array{string, string, Finding::ERROR|Finding::INFO|Finding::WARNING}>
      *
      * @internal
      */
@@ -198,7 +199,7 @@ final class Scanner
             $found = [...$found, ...$this->checks->patterns($call, $values)];
 
             if ($call->kind !== PatternCall::MAYBE && PatternCalls::patterns($call, $values) === []) {
-                $found[] = [sprintf('the pattern given to %s() is known only at run time', $call->name), 'unread'];
+                $found[] = [sprintf('the pattern given to %s() is known only at run time', $call->name), 'unread', Finding::INFO];
             }
         }
 
@@ -220,24 +221,24 @@ final class Scanner
     }
 
     /**
-     * @return list<array{string, string}>
+     * @return list<array{string, string, Finding::ERROR|Finding::INFO|Finding::WARNING}>
      */
     private function checks(RegularExpression|RegularExpressionException $regex): array
     {
         if ($regex instanceof RegularExpressionException) {
-            return [[Checks::invalid($regex), 'invalid']];
+            return [[Checks::invalid($regex), 'invalid', Finding::ERROR]];
         }
 
         try {
             $found = $this->checks->lint($regex);
 
             foreach ($this->checks->reDoS($regex) as $message) {
-                $found[] = [$message, 'redos'];
+                $found[] = [$message, 'redos', Finding::WARNING];
             }
 
             return $found;
         } catch (RegularExpressionException $exception) {
-            return [[Checks::invalid($exception), 'invalid']];
+            return [[Checks::invalid($exception), 'invalid', Finding::ERROR]];
         }
     }
 }

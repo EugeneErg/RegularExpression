@@ -7,6 +7,7 @@ namespace Tests\Cli;
 use EugeneErg\RegularExpression\Cli\Application;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use SimpleXMLElement;
 
 use function array_column;
 use function array_unique;
@@ -73,6 +74,26 @@ final class ScannerTest extends TestCase
         return $reports;
     }
 
+    /**
+     * @param array<SimpleXMLElement>|false|null $nodes
+     *
+     * @return array<SimpleXMLElement>
+     */
+    private static function nodes(array|false|null $nodes): array
+    {
+        self::assertIsArray($nodes);
+
+        return $nodes;
+    }
+
+    private static function format(string $format): string
+    {
+        [$exit, $output] = self::execute([self::DIRECTORY . '/Patterns.php', '--no-redos', '--format=' . $format]);
+        self::assertSame(1, $exit);
+
+        return $output;
+    }
+
     #[Test]
     public function findsPatternsWhereverTheCodeKeepsThem(): void
     {
@@ -134,7 +155,7 @@ final class ScannerTest extends TestCase
     {
         [, $output] = self::execute([self::DIRECTORY . '/Patterns.php', '--github', '--no-redos']);
 
-        $this->assertStringContainsString('::error file=' . self::DIRECTORY . '/Patterns.php,line=25,title=regex class.suspiciousRange::/^[A-z]+$/', $output);
+        $this->assertStringContainsString('::warning file=tests/Cli/data/scan/Patterns.php,line=25,title=regex class.suspiciousRange::/^[A-z]+$/', $output);
     }
 
     #[Test]
@@ -145,5 +166,109 @@ final class ScannerTest extends TestCase
         $this->assertSame(2, $exit);
         $this->assertStringContainsString('does not exist', $errors);
         $this->assertSame(2, self::execute([])[0]);
+    }
+
+    #[Test]
+    public function writesSarif(): void
+    {
+        /** @var array{version: string, runs: array{array{tool: array{driver: array{rules: list<array{id: string}>}}, results: non-empty-list<array{level: string, ruleIndex: int, locations: array{array{physicalLocation: array<mixed>}}, partialFingerprints: array<string, string>}>}}} $sarif */
+        $sarif = json_decode(self::format('sarif'), true, flags: JSON_THROW_ON_ERROR);
+        $run = $sarif['runs'][0];
+
+        $this->assertSame('2.1.0', $sarif['version']);
+        $this->assertSame(['class.suspiciousRange', 'invalid'], array_column($run['tool']['driver']['rules'], 'id'));
+        $this->assertSame(['warning', 'error', 'error', 'warning'], array_column($run['results'], 'level'));
+        $this->assertSame([0, 1, 1, 0], array_column($run['results'], 'ruleIndex'));
+        $this->assertSame(
+            ['artifactLocation' => ['uri' => 'tests/Cli/data/scan/Patterns.php'], 'region' => ['startLine' => 25]],
+            $run['results'][0]['locations'][0]['physicalLocation'],
+        );
+        $this->assertCount(4, array_unique(array_map(static fn (array $result): string => $result['partialFingerprints']['regularExpression/v1'], $run['results'])));
+    }
+
+    #[Test]
+    public function writesCodeQualityOfGitLab(): void
+    {
+        /** @var list<array{location: array<mixed>, severity: string, fingerprint: string}> $found */
+        $found = json_decode(self::format('gitlab'), true, flags: JSON_THROW_ON_ERROR);
+
+        $this->assertSame(['minor', 'major', 'major', 'minor'], array_column($found, 'severity'));
+        $this->assertSame(['path' => 'tests/Cli/data/scan/Patterns.php', 'lines' => ['begin' => 26]], ($found[1] ?? [])['location'] ?? null);
+        $this->assertCount(4, array_unique(array_column($found, 'fingerprint')));
+    }
+
+    #[Test]
+    public function writesCheckstyleAndJUnit(): void
+    {
+        $checkstyle = simplexml_load_string(self::format('checkstyle'));
+        $this->assertNotFalse($checkstyle);
+        $this->assertSame(['25', '26', '27', '30'], array_map(strval(...), self::nodes($checkstyle->xpath('file[@name="tests/Cli/data/scan/Patterns.php"]/error/@line'))));
+        $this->assertCount(2, self::nodes($checkstyle->xpath('file/error[@severity="error" and @source="regex.invalid"]')));
+
+        $junit = simplexml_load_string(self::format('junit'));
+        $this->assertNotFalse($junit);
+        $this->assertSame('4', (string) $junit['failures']);
+        $this->assertCount(4, self::nodes($junit->xpath('testsuite/testcase/failure')));
+        $this->assertStringContainsString('failures="0"', self::execute([self::DIRECTORY . '/sub', '--format=junit'])[1]);
+    }
+
+    #[Test]
+    public function escapesWhatXmlCannotHold(): void
+    {
+        $file = tempnam(sys_get_temp_dir(), 'regex') . '.php';
+        file_put_contents($file, "<?php preg_match('/(\x01<&\"/', \$x);");
+
+        try {
+            foreach (['checkstyle', 'junit'] as $format) {
+                $xml = simplexml_load_string(self::execute([$file, '--format=' . $format])[1]);
+                $this->assertNotFalse($xml);
+                $this->assertStringContainsString('/(\\x01<&"/: Invalid', implode('', array_map(strval(...), self::nodes($xml->xpath('//@message')))));
+            }
+        } finally {
+            unlink($file);
+        }
+    }
+
+    #[Test]
+    public function doesNotFailOnNotes(): void
+    {
+        [$exit, $output] = self::execute([self::DIRECTORY . '/Patterns.php', '--all', '--no-redos', '--format=github', '--call=x']);
+
+        $this->assertSame(1, $exit);
+        $this->assertStringContainsString('::notice', $output);
+
+        $file = tempnam(sys_get_temp_dir(), 'regex') . '.php';
+        file_put_contents($file, '<?php preg_match("/[0-9]/", $x);');
+        [$exit, $output] = self::execute([$file, '--all', '--format=github']);
+        unlink($file);
+        $this->assertSame(0, $exit);
+        $this->assertStringStartsWith('::notice', $output);
+    }
+
+    #[Test]
+    public function keepsWhatIsKnownInABaseline(): void
+    {
+        $baseline = (string) tempnam(sys_get_temp_dir(), 'regex');
+        $file = $baseline . '.php';
+        $code = "<?php\npreg_match('/(/', \$x);\npreg_match('/^(a+)+\$/', \$x);\n";
+
+        try {
+            file_put_contents($file, $code);
+            $this->assertSame([0, "2 findings kept in {$baseline}\n", ''], self::execute([$file, '--write-baseline=' . $baseline]));
+
+            // the lines move; a second one of a kind known once is new
+            file_put_contents($file, "<?php\n\n\n" . substr($code, 6) . "preg_match('/(/', \$x);\n");
+            [$exit, $output] = self::execute([$file, '--baseline=' . $baseline]);
+            $this->assertSame(1, $exit);
+            $this->assertStringStartsWith($file . ':6: /(/', $output);
+            $this->assertSame(1, substr_count($output, "\n"));
+        } finally {
+            unlink($file);
+            unlink($baseline);
+        }
+
+        $this->assertSame(2, self::execute([self::DIRECTORY, '--baseline=/no/such.json'])[0]);
+        $this->assertSame(2, self::execute([self::DIRECTORY, '--baseline=' . __FILE__])[0]);
+        $this->assertSame(2, self::execute([self::DIRECTORY, '--format=xml'])[0]);
     }
 }
