@@ -30,7 +30,8 @@ use const PREG_SPLIT_NO_EMPTY;
  * or vendor/bin/psalm-plugin enable eugene-erg/regular-expression. The settings, all optional, are
  * those of the PHPStan extension: reDoS, reDoSSeconds, lint, lintSimplifications, preg, frameworks, and
  * lintWithout, the codes to leave out, separated by commas or spaces:
- * <lintWithout>class.single, alternation.characters</lintWithout>.
+ * <lintWithout>class.single, alternation.characters</lintWithout>; and php, the versions the project runs on,
+ * to be told what of a pattern some of them refuse: <php>^8.1</php>.
  */
 final class Plugin implements PluginEntryPointInterface
 {
@@ -42,6 +43,7 @@ final class Plugin implements PluginEntryPointInterface
             self::flag($config, 'reDoS', true),
             self::number($config, 'reDoSSeconds', 1.0),
             self::codes($config, 'lintWithout'),
+            self::setting($config, 'php'),
         );
         Hooks::$preg = self::flag($config, 'preg', true);
         Hooks::$frameworks = self::flag($config, 'frameworks', true);

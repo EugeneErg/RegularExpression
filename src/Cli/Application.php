@@ -14,12 +14,14 @@ use EugeneErg\RegularExpression\Integration\Checks;
 use EugeneErg\RegularExpression\Lint\Finding;
 use EugeneErg\RegularExpression\Lint\Linter;
 use EugeneErg\RegularExpression\Optimize\Optimizer;
+use EugeneErg\RegularExpression\Pcre\PhpRange;
 use EugeneErg\RegularExpression\Pcre\Requirements;
 use EugeneErg\RegularExpression\ReDoS\Detector;
 use EugeneErg\RegularExpression\RegularExpression;
 use EugeneErg\RegularExpression\RegularExpressionException;
 use EugeneErg\RegularExpression\Transpile\Dialect;
 use EugeneErg\RegularExpression\Transpile\Transpiler;
+use InvalidArgumentException;
 use PhpParser\Error;
 use PhpParser\ParserFactory;
 use Random\Engine\Mt19937;
@@ -34,6 +36,7 @@ use function file_get_contents;
 use function fwrite;
 use function implode;
 use function in_array;
+use function is_array;
 use function is_numeric;
 use function is_string;
 use function json_encode;
@@ -68,7 +71,7 @@ use const STDIN;
 final class Application
 {
     private const COMMANDS = [
-        'lint' => 'errors, likely mistakes and, with --all, notes; --without=code,code leaves codes out',
+        'lint' => 'errors, likely mistakes and, with --all, notes; --without=code,code leaves codes out, --php=">=8.1" judges for these versions, --php alone for those of composer.json',
         'explain' => 'the pattern in plain English',
         'diagram' => 'the pattern as a railroad diagram, SVG: regex diagram \'/a|b/\' > pattern.svg',
         'optimize' => 'the same pattern shorter, and what changed',
@@ -79,7 +82,7 @@ final class Application
         'transpile' => 'the pattern for another language: --to=javascript, python, go or rust; --code for the expression that compiles it',
         'lsp' => 'a language server for editors: findings as you write, a pattern in words, fixes',
         'mcp' => 'a server for coding agents (Model Context Protocol): check, run, compare, explain and write patterns',
-        'scan' => 'the patterns in PHP files and directories, checked by lint and redos; --all, --json, --github, --no-redos, --without=code,code, --seconds=1',
+        'scan' => 'the patterns in PHP files and directories, checked by lint and redos; --all, --json, --github, --no-redos, --without=code,code, --seconds=1, --php=">=8.1"',
     ];
 
     /**
@@ -126,6 +129,27 @@ final class Application
     }
 
     /**
+     * The versions --php=">=8.1" names; --php alone: those composer.json here requires.
+     *
+     * @param array<string, string|true> $options
+     *
+     * @throws InvalidArgumentException composer.json does not say
+     */
+    private static function php(array $options): string|null
+    {
+        $php = $options['php'] ?? null;
+
+        if ($php !== true) {
+            return $php;
+        }
+
+        $composer = is_file('composer.json') ? json_decode((string) file_get_contents('composer.json'), true) : null;
+        $php = is_array($composer) && is_array($composer['require'] ?? null) ? $composer['require']['php'] ?? null : null;
+
+        return is_string($php) ? $php : throw new InvalidArgumentException('composer.json here does not require a version of PHP: write it, as --php=">=8.1".');
+    }
+
+    /**
      * --name=value and --flag apart from the patterns; a pattern may start with -, so only known options are options.
      *
      * @param list<string> $arguments
@@ -138,7 +162,7 @@ final class Application
         $patterns = [];
 
         foreach ($arguments as $argument) {
-            if (preg_match('{^--(all|json|github|no-redos|no-groups|without|not|containing|count|min|max|seed|seconds|to|code)(?:=(.*))?$}s', $argument, $match) === 1) {
+            if (preg_match('{^--(all|json|github|no-redos|no-groups|without|not|containing|count|min|max|seed|seconds|to|code|php)(?:=(.*))?$}s', $argument, $match) === 1) {
                 $options[$match[1]] = $match[2] ?? true;
             } elseif ($argument === '--') {
                 continue;
@@ -252,7 +276,17 @@ final class Application
         $findings = [];
         $failed = false;
 
-        foreach (Linter::default()->without(...self::without($options))->lint($regex, (float) ($options['seconds'] ?? 1.0)) as $finding) {
+        try {
+            $php = self::php($options);
+            $linter = Linter::default()->without(...self::without($options));
+            $linter = $php === null ? $linter : $linter->forPhp(PhpRange::of($php));
+        } catch (InvalidArgumentException $exception) {
+            fwrite($this->errors, 'regex lint: ' . $exception->getMessage() . PHP_EOL);
+
+            return 2;
+        }
+
+        foreach ($linter->lint($regex, (float) ($options['seconds'] ?? 1.0)) as $finding) {
             if ($finding->severity !== Finding::INFO || isset($options['all'])) {
                 $findings[] = $finding;
                 $failed = $failed || $finding->severity !== Finding::INFO;
@@ -321,11 +355,24 @@ final class Application
             }
         }
 
+        try {
+            $php = self::php($options);
+
+            if ($php !== null) {
+                PhpRange::of($php);
+            }
+        } catch (InvalidArgumentException $exception) {
+            fwrite($this->errors, 'regex scan: ' . $exception->getMessage() . PHP_EOL);
+
+            return 2;
+        }
+
         $scanner = new Scanner(new Checks(
             simplifications: isset($options['all']),
             reDoS: !isset($options['no-redos']),
             reDoSSeconds: (float) ($options['seconds'] ?? 1.0),
             without: self::without($options),
+            php: $php,
         ));
         $reports = [];
         $unread = false;

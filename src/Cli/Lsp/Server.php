@@ -213,6 +213,7 @@ final class Server
             ($options['lintSimplifications'] ?? true) !== false,
             ($options['reDoS'] ?? true) === false || !is_int($seconds) && !is_float($seconds) ? 0.0 : (float) $seconds,
             array_values(array_filter($without, is_string(...))),
+            \is_string($options['php'] ?? null) ? $options['php'] : null,
         );
 
         return [

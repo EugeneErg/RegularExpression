@@ -23,6 +23,7 @@ final class FrameworkPatternRule implements Rule
 
     /**
      * @param list<string> $without the codes of the findings not reported
+     * @param string|null $php the PHP versions the project runs on: ">=8.1"
      */
     public function __construct(
         private readonly bool $enabled = true,
@@ -31,8 +32,9 @@ final class FrameworkPatternRule implements Rule
         bool $reDoS = true,
         float $reDoSSeconds = 1.0,
         array $without = [],
+        string|null $php = null,
     ) {
-        $this->checks = new Checks($lint, $simplifications, $reDoS, $reDoSSeconds, $without);
+        $this->checks = new Checks($lint, $simplifications, $reDoS, $reDoSSeconds, $without, $php);
     }
 
     public function getNodeType(): string

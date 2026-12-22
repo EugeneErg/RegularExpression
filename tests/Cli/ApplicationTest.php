@@ -92,6 +92,14 @@ final class ApplicationTest extends TestCase
 
         yield 'transpile: no language' => [['transpile', '/a/'], 2, ''];
 
+        yield 'lint for versions of PHP' => [['lint', '/(a)/n', '--php=^8.1'], 1, "error php.refused at n: PHP 8.1 refuses it: the modifier n came with PHP 8.2\n"];
+
+        yield 'lint for the versions of composer.json' => [['lint', '/(a)/n', '--php'], 0, "nothing found\n"];
+
+        yield 'lint for no version' => [['lint', '/a/', '--php=abc'], 2, ''];
+
+        yield 'scan for no version' => [['scan', 'src/Text', '--php=abc'], 2, ''];
+
         yield 'lint' => [['lint', '/[A-z]+/'], 1, "warning class.suspiciousRange at A-z: the range A-z takes the punctuation between letters and digits too — write A-Za-z\n"];
 
         yield 'lint, nothing' => [['lint', '/^\\d+$/D'], 0, "nothing found\n"];
