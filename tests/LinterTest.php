@@ -107,6 +107,34 @@ final class LinterTest extends TestCase
      */
     public static function provideFindsCases(): iterable
     {
+        yield 'a lookahead that agrees, with i' => ['/(?=a)A/i', 'lookaround.redundant', '(?=a)', null];
+
+        yield 'a negative lookahead that agrees' => ['/(?!a)b/', 'lookaround.redundant', '(?!a)', null];
+
+        yield 'a call that never matches' => ['/(?1)(a^b)?/', 'pattern.impossible', '(?1)(a^b)?', null];
+
+        yield 'parts far apart that contradict' => ['/^(?=.*\\d)[a-z]+$/D', 'pattern.impossible', '^(?=.*\\d)[a-z]+$', null];
+
+        yield 'a lookbehind against what it follows' => ['/(?<=x)y(?<!xy)/', 'pattern.impossible', '(?<=x)y(?<!xy)', null];
+
+        yield 'a branch within another' => ['/(?:\\w|\\d)-/', 'alternation.redundant', '\\d', null];
+
+        yield 'a branch the class takes already' => ['/^(?:[\\w%]|%[0-9A-F]{2})*$/D', 'alternation.redundant', '%[0-9A-F]{2}', null];
+
+        yield 'a branch tried too late' => ['/(?:cat|category)s?/', 'alternation.redundant', 'category', null];
+
+        yield 'a lookahead already true' => ['/foo(?!bar)baz/', 'lookaround.redundant', '(?!bar)', null];
+
+        yield 'a group left with nothing' => ['/^\\w+(\\d*)$/D', 'group.alwaysEmpty', '(\\d*)', null];
+
+        yield 'a family in a class' => ["/[\u{1F468}\u{200D}\u{1F469}]/u", 'class.grapheme', "\u{1F468}\u{200D}\u{1F469}", null];
+
+        yield 'a letter and its accent in a class' => ["/[ae\u{301}]/u", 'class.grapheme', "e\u{301}", null];
+
+        yield 'no least number' => ['/a{,3}/', 'pcre.meaningChanges', '{,3}', '{0,3}'];
+
+        yield 'spaces in braces' => ['/a{ 1, 3 }b/', 'pcre.meaningChanges', '{ 1, 3 }', '{1,3}'];
+
         yield 'anchors of the outer branches' => ['/^a|b|c$/', 'anchor.alternation', '^a|b|c$', '^(?:a|b|c)$'];
 
         yield 'a range across punctuation' => ['/[A-z]+/', 'class.suspiciousRange', 'A-z', 'A-Za-z'];
@@ -249,6 +277,20 @@ final class LinterTest extends TestCase
      */
     public static function provideKeepsQuietCases(): iterable
     {
+        yield 'never, on purpose' => ['/(?!)/'];
+
+        yield 'an invisible class' => ['/[\\x{200B}\\x{200D}]/u'];
+
+        yield 'letters with accents of their own' => ["/[\u{E1}\u{E9}]/u"];
+
+        yield 'branches that overlap and both count' => ['/(?:ab|a)b/'];
+
+        yield 'a lookahead that decides' => ['/\\w+(?!x)\\w/'];
+
+        yield 'braces as text' => ['/\\{,3\\}/'];
+
+        yield 'braces in a class' => ['/[{,3}]/'];
+
         yield 'trimming both ends' => ['/^\\s+|\\s+$/'];
 
         yield 'anchored branches' => ['/^a|^b|c$/'];
@@ -267,7 +309,7 @@ final class LinterTest extends TestCase
 
         yield 'a reference after its group' => ['/(a)\\1/'];
 
-        yield 'a called group' => ['/(?1)(a^b)?/'];
+        yield 'a called group' => ['/(?1)?(a^b)?/'];
 
         yield 'a lazy part followed by more' => ['/a.+?b/'];
 
@@ -319,12 +361,6 @@ final class LinterTest extends TestCase
 
         yield 'a possessive dot before a line break' => ['/.*+\\n/'];
 
-        yield 'a lookahead that agrees' => ['/(?=a)a/'];
-
-        yield 'a lookahead with i' => ['/(?=a)A/i'];
-
-        yield 'a negative lookahead that agrees' => ['/(?!a)b/'];
-
         yield '\\b between a letter and a space' => ['/a\\b /'];
 
         yield '$ before a line break in m mode' => ['/a$\\n/m'];
@@ -344,6 +380,14 @@ final class LinterTest extends TestCase
         yield '$ with D' => ['/^\\d+$/D'];
 
         yield 'an empty capture for a condition' => ['/()?(?(1)a|b)/'];
+    }
+
+    #[Test]
+    public function ofTwoBranchesThatMakeEachOtherNeedlessOneIsReported(): void
+    {
+        $findings = Linter::default()->without('alternation.characters')->lint(RegularExpression::fromPattern('/^(?:[a-f]|[f-m]|[fa-e])x/'), 0);
+
+        $this->assertSame(['[fa-e]'], array_map(static fn (Finding $finding): string => $finding->part, $findings));
     }
 
     #[Test]

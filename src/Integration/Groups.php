@@ -57,6 +57,33 @@ final class Groups
     }
 
     /**
+     * The numbers of the groups with their names, or null for a pattern that does not compile; each
+     * name is a key too.
+     *
+     * @return array<int|string, string>|null
+     */
+    public static function known(string $source): array|null
+    {
+        $regex = LibraryPatterns::make('frompattern', [$source]);
+
+        if (!$regex instanceof RegularExpression) {
+            return null;
+        }
+
+        $known = [0 => ''];
+
+        foreach ($regex->groups() as $number => $name) {
+            $known[$number] = $name ?? '';
+
+            if ($name !== null) {
+                $known[$name] = '';
+            }
+        }
+
+        return $known;
+    }
+
+    /**
      * What an analyser says when a group is not in the pattern, or null when it is.
      */
     public static function unknown(string $source, int|string $group): string|null

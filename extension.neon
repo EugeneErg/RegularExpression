@@ -10,6 +10,9 @@
 # plainer; lintWithout: [class.single, …] leaves out the codes listed), and ReDoS with the input that proves it; and match(), matchAll(), group() and the
 # callback of replace() get types that know the groups.
 #
+# The likely mistakes and ReDoS are looked for in the patterns of preg_*() calls too, and $2 in a replacement
+# for a pattern without a second group (preg: false to switch it off).
+#
 # The same checks run on the patterns Laravel and Symfony keep in strings (frameworks: false to switch
 # them off): route where() and pattern(), the regex: and not_regex: validation rules, the Regex
 # constraint, route requirements. The frameworks need not be installed for that.
@@ -21,6 +24,7 @@ parameters:
         lint: true
         lintSimplifications: false
         lintWithout: []
+        preg: true
         frameworks: true
 
 parametersSchema:
@@ -30,6 +34,7 @@ parametersSchema:
         lint: bool()
         lintSimplifications: bool()
         lintWithout: listOf(string())
+        preg: bool()
         frameworks: bool()
     ])
 
@@ -64,6 +69,16 @@ services:
         class: EugeneErg\RegularExpression\PHPStan\FrameworkPatternRule
         arguments:
             enabled: %regularExpression.frameworks%
+            lint: %regularExpression.lint%
+            simplifications: %regularExpression.lintSimplifications%
+            reDoS: %regularExpression.reDoS%
+            reDoSSeconds: %regularExpression.reDoSSeconds%
+            without: %regularExpression.lintWithout%
+        tags: [phpstan.rules.rule]
+    -
+        class: EugeneErg\RegularExpression\PHPStan\PregRule
+        arguments:
+            enabled: %regularExpression.preg%
             lint: %regularExpression.lint%
             simplifications: %regularExpression.lintSimplifications%
             reDoS: %regularExpression.reDoS%

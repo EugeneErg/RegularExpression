@@ -11,6 +11,7 @@ use EugeneErg\RegularExpression\ReDoS\Vulnerability;
 use EugeneErg\RegularExpression\RegularExpression;
 use EugeneErg\RegularExpression\RegularExpressionException;
 use EugeneErg\RegularExpression\Text\Utf8;
+use PhpParser\Node\Expr\FuncCall;
 
 use function in_array;
 use function json_encode;
@@ -134,6 +135,28 @@ final class Checks
     }
 
     /**
+     * A preg_*() call: whether its patterns compile, the linter, ReDoS, the references in its replacements.
+     *
+     * @return list<array{string, string}> message and kind: "invalid", "redos", "replacement" or the linter's rule
+     */
+    public function preg(FuncCall $call, Values $values): array
+    {
+        $found = [];
+
+        foreach (PregCalls::patterns($call, $values) as $pattern) {
+            $found = [...$found, ...$this->checked["preg\0" . $pattern] ??= $this->checkPreg($pattern)];
+        }
+
+        if ($this->lint && !in_array('replacement', $this->without, true)) {
+            foreach (PregCalls::replacements($call, $values) as $message) {
+                $found[] = [$message, 'replacement'];
+            }
+        }
+
+        return $found;
+    }
+
+    /**
      * A pattern a framework keeps: whether it compiles, the linter, ReDoS.
      *
      * @return list<array{string, string}> message, with where the pattern is, and kind
@@ -143,6 +166,20 @@ final class Checks
         $key = ($pattern->fragment ? 'f' : 'p') . ($pattern->note === null ? '' : 'n') . $pattern->where . "\0" . $pattern->source;
 
         return $this->checked[$key] ??= $this->checkFramework($pattern);
+    }
+
+    /**
+     * @return list<array{string, string}>
+     */
+    private function checkPreg(string $pattern): array
+    {
+        try {
+            $regex = RegularExpression::fromPattern($pattern);
+
+            return [...$this->lint($regex), ...array_map(static fn (string $message): array => [$message, 'redos'], $this->reDoS($regex))];
+        } catch (RegularExpressionException $exception) {
+            return [[$pattern . ': ' . self::invalid($exception), 'invalid']];
+        }
     }
 
     /**

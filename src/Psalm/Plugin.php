@@ -28,7 +28,7 @@ use const PREG_SPLIT_NO_EMPTY;
  *     </plugins>
  *
  * or vendor/bin/psalm-plugin enable eugene-erg/regular-expression. The settings, all optional, are
- * those of the PHPStan extension: reDoS, reDoSSeconds, lint, lintSimplifications, frameworks, and
+ * those of the PHPStan extension: reDoS, reDoSSeconds, lint, lintSimplifications, preg, frameworks, and
  * lintWithout, the codes to leave out, separated by commas or spaces:
  * <lintWithout>class.single, alternation.characters</lintWithout>.
  */
@@ -43,6 +43,7 @@ final class Plugin implements PluginEntryPointInterface
             self::number($config, 'reDoSSeconds', 1.0),
             self::codes($config, 'lintWithout'),
         );
+        Hooks::$preg = self::flag($config, 'preg', true);
         Hooks::$frameworks = self::flag($config, 'frameworks', true);
 
         // Psalm takes only classes already loaded

@@ -72,6 +72,8 @@ final class PluginTest extends TestCase
             [35, 'RegularExpressionLint', 'Symfony Regex constraint /^[A-z]+$/D: the range A-z takes the punctuation between letters and digits too, at A-z. Write A-Za-z instead.'],
             [38, 'RegularExpressionLint', 'Symfony route requirement for {x} a\\bb: \\b between a and b is never true: this never matches, at \\b.'],
             [39, 'InvalidRegularExpression', 'Symfony Regex constraint /^(/: invalid regular expression: Compilation failed: missing closing parenthesis at offset 2.'],
+            [46, 'RegularExpressionLint', '/^[A-z]$/D: the range A-z takes the punctuation between letters and digits too, at A-z. Write A-Za-z instead.'],
+            [47, 'UnknownRegularExpressionGroup', '$2 in the replacement for /(a)/ is a group the pattern does not have: it is replaced by nothing.'],
         ], self::issues('code.php'));
     }
 
