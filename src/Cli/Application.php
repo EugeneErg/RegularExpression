@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace EugeneErg\RegularExpression\Cli;
 
+use EugeneErg\RegularExpression\Automata\Comparer;
 use EugeneErg\RegularExpression\Explain\Explainer;
 use EugeneErg\RegularExpression\Generation\StringGenerator;
 use EugeneErg\RegularExpression\Integration\Checks;
@@ -56,7 +57,8 @@ use const STDIN;
  *     vendor/bin/regex scan src --github
  *
  * Exit codes: 0 when all is well, 1 when lint or scan finds an error or a likely mistake or redos finds
- * a vulnerability, 2 for a pattern PCRE does not compile, a file the parser cannot read or a wrong command.
+ * a vulnerability or compare finds a difference, 2 for a pattern PCRE does not compile, a file the parser
+ * cannot read, a comparison that cannot be decided or a wrong command.
  */
 final class Application
 {
@@ -64,6 +66,7 @@ final class Application
         'lint' => 'errors, likely mistakes and, with --all, notes; --without=code,code leaves codes out',
         'explain' => 'the pattern in plain English',
         'optimize' => 'the same pattern shorter, and what changed',
+        'compare' => 'whether two patterns match the same, proven, or the shortest string that tells them apart; --no-groups compares the whole match only',
         'generate' => 'strings it matches; --count=5 --min=3 --max=10, --not for near misses, --containing for search patterns, --seed=1',
         'redos' => 'inputs PCRE gives up on; --seconds=5',
         'pcre' => 'the PCRE2 release each piece of syntax needs',
@@ -126,7 +129,7 @@ final class Application
         $patterns = [];
 
         foreach ($arguments as $argument) {
-            if (preg_match('{^--(all|json|github|no-redos|without|not|containing|count|min|max|seed|seconds)(?:=(.*))?$}s', $argument, $match) === 1) {
+            if (preg_match('{^--(all|json|github|no-redos|no-groups|without|not|containing|count|min|max|seed|seconds)(?:=(.*))?$}s', $argument, $match) === 1) {
                 $options[$match[1]] = $match[2] ?? true;
             } elseif ($argument === '--') {
                 continue;
@@ -187,6 +190,10 @@ final class Application
 
         if ($command === 'scan') {
             return $this->scan($patterns, $options);
+        }
+
+        if ($command === 'compare') {
+            return $this->compare($patterns, !isset($options['no-groups']));
         }
 
         if (count($patterns) !== 1) {
@@ -323,6 +330,62 @@ final class Application
             $reports !== [] => 1,
             default => 0,
         };
+    }
+
+    /**
+     * @param list<string> $patterns
+     */
+    private function compare(array $patterns, bool $groups): int
+    {
+        if (count($patterns) !== 2) {
+            fwrite($this->errors, 'regex compare: give two patterns with their delimiters.' . PHP_EOL);
+
+            return 2;
+        }
+
+        try {
+            [$first, $second] = [RegularExpression::fromPattern($patterns[0]), RegularExpression::fromPattern($patterns[1])];
+        } catch (RegularExpressionException $exception) {
+            fwrite($this->errors, $exception->getMessage() . PHP_EOL);
+
+            return 2;
+        }
+
+        $comparer = new Comparer();
+        $same = $comparer->same($first, $second, $groups);
+
+        if ($same->holds === true) {
+            $this->write('the same for every string');
+
+            return 0;
+        }
+
+        if ($same->holds === null) {
+            $this->write('unknown: ' . $same->reason);
+
+            return 2;
+        }
+
+        $this->write(sprintf(
+            'not the same: %s%s',
+            json_encode($same->subject, JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE|JSON_INVALID_UTF8_SUBSTITUTE|JSON_THROW_ON_ERROR),
+            $same->offset === 0 ? '' : ' from offset ' . $same->offset,
+        ));
+        $wider = $comparer->includes($first, $second)->holds;
+        $narrower = $comparer->includes($second, $first)->holds;
+        $relation = match (true) {
+            $wider === true && $narrower === true => 'both find a match in the same strings, but not the same match',
+            $wider === true => 'the first finds a match wherever the second does, and in more strings',
+            $narrower === true => 'the second finds a match wherever the first does, and in more strings',
+            $comparer->disjoint($first, $second)->holds === true => 'no string has a match of both',
+            default => null,
+        };
+
+        if ($relation !== null) {
+            $this->write($relation);
+        }
+
+        return 1;
     }
 
     private function optimize(RegularExpression $regex): int

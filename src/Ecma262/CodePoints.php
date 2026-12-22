@@ -102,10 +102,17 @@ final class CodePoints
                 throw new RegularExpressionException('Cannot list the characters of ' . $construct . ': ' . preg_last_error_msg(), 0);
             }
 
+            // the code point at a byte of the subject, counted on from the run before
+            $code = $start;
+            $byte = 0;
+
             foreach ($runs as $run) {
                 [$text, $offset] = $run[0];
-                $first = $start + ($utf ? mb_strlen(substr($subject, 0, $offset), 'UTF-8') : $offset);
-                $set[] = [$first, $first + ($utf ? mb_strlen($text, 'UTF-8') : strlen($text)) - 1];
+                $code += $utf ? mb_strlen(substr($subject, $byte, $offset - $byte), 'UTF-8') : $offset - $byte;
+                $length = $utf ? mb_strlen($text, 'UTF-8') : strlen($text);
+                $set[] = [$code, $code + $length - 1];
+                $code += $length;
+                $byte = $offset + strlen($text);
             }
         }
 
