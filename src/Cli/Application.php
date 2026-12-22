@@ -6,6 +6,7 @@ namespace EugeneErg\RegularExpression\Cli;
 
 use EugeneErg\RegularExpression\Automata\Comparer;
 use EugeneErg\RegularExpression\Cli\Lsp\Server;
+use EugeneErg\RegularExpression\Ecma262\UntranslatableException;
 use EugeneErg\RegularExpression\Explain\Explainer;
 use EugeneErg\RegularExpression\Generation\StringGenerator;
 use EugeneErg\RegularExpression\Integration\Checks;
@@ -16,6 +17,8 @@ use EugeneErg\RegularExpression\Pcre\Requirements;
 use EugeneErg\RegularExpression\ReDoS\Detector;
 use EugeneErg\RegularExpression\RegularExpression;
 use EugeneErg\RegularExpression\RegularExpressionException;
+use EugeneErg\RegularExpression\Transpile\Dialect;
+use EugeneErg\RegularExpression\Transpile\Transpiler;
 use PhpParser\Error;
 use PhpParser\ParserFactory;
 use Random\Engine\Mt19937;
@@ -71,6 +74,7 @@ final class Application
         'generate' => 'strings it matches; --count=5 --min=3 --max=10, --not for near misses, --containing for search patterns, --seed=1',
         'redos' => 'inputs PCRE gives up on; --seconds=5',
         'pcre' => 'the PCRE2 release each piece of syntax needs',
+        'transpile' => 'the pattern for another language: --to=javascript, python, go or rust; --code for the expression that compiles it',
         'lsp' => 'a language server for editors: findings as you write, a pattern in words, fixes',
         'scan' => 'the patterns in PHP files and directories, checked by lint and redos; --all, --json, --github, --no-redos, --without=code,code, --seconds=1',
     ];
@@ -131,7 +135,7 @@ final class Application
         $patterns = [];
 
         foreach ($arguments as $argument) {
-            if (preg_match('{^--(all|json|github|no-redos|no-groups|without|not|containing|count|min|max|seed|seconds)(?:=(.*))?$}s', $argument, $match) === 1) {
+            if (preg_match('{^--(all|json|github|no-redos|no-groups|without|not|containing|count|min|max|seed|seconds|to|code)(?:=(.*))?$}s', $argument, $match) === 1) {
                 $options[$match[1]] = $match[2] ?? true;
             } elseif ($argument === '--') {
                 continue;
@@ -219,6 +223,7 @@ final class Application
                 'optimize' => $this->optimize($regex),
                 'generate' => $this->generate($regex, $options),
                 'redos' => $this->redos($regex, $options),
+                'transpile' => $this->transpile($regex, $options),
                 default => $this->pcre($regex),
             };
         } catch (RegularExpressionException $exception) {
@@ -494,13 +499,41 @@ final class Application
         $lines[] = '';
 
         foreach (self::COMMANDS as $name => $description) {
-            $lines[] = sprintf('  %-9s %s', $name, $description);
+            $lines[] = sprintf('  %-10s %s', $name, $description);
         }
 
         $lines[] = '';
         $lines[] = 'lint: --all for notes too, --json; - as the pattern reads it from the input.';
         $lines[] = 'scan: regex scan <files or directories> [--all] [--json | --github] [--no-redos] [--seconds=1]; needs nikic/php-parser.';
         fwrite($lines[0] === 'Usage: regex <command> \'/pattern/modifiers\' [options]' ? $this->output : $this->errors, implode(PHP_EOL, $lines) . PHP_EOL);
+    }
+
+    /**
+     * @param array<string, string|true> $options
+     */
+    private function transpile(RegularExpression $regex, array $options): int
+    {
+        $dialect = Dialect::tryFrom((string) ($options['to'] ?? ''));
+
+        if ($dialect === null) {
+            fwrite($this->errors, 'regex transpile: say the language with --to=' . implode(', ', array_column(Dialect::cases(), 'value')) . '.' . PHP_EOL);
+
+            return 2;
+        }
+
+        try {
+            $transpilation = (new Transpiler())->transpile($regex, $dialect);
+        } catch (UntranslatableException $exception) {
+            fwrite($this->errors, $exception->getMessage() . PHP_EOL);
+
+            return 1;
+        }
+
+        foreach ($transpilation->notes as $note) {
+            fwrite($this->errors, $note . PHP_EOL);
+        }
+
+        return $this->write(isset($options['code']) ? $transpilation->code : $transpilation->pattern);
     }
 
     private function write(string $line): int

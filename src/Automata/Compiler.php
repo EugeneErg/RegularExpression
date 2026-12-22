@@ -76,12 +76,15 @@ final class Compiler
     {
         $tree = $regex->syntaxTree();
 
-        if ($tree->options !== []) {
-            throw new Unsupported('start options such as (*UTF)');
+        foreach ($tree->options as $option) {
+            if (!in_array($option->name, ['UTF', 'UTF8'], true)) {
+                throw new Unsupported('start options such as (*' . $option->name . ')');
+            }
         }
 
         $compiler = new self($regex->isUtf(), str_contains($regex->modifiers, 'D'), $groups);
         $program = $compiler->program;
+        $program->ucp = str_contains($regex->modifiers, 'u');
         Walker::walk($tree, static function (SyntaxNode $node, Context $context) use ($compiler): void {
             if ($node instanceof Group && $node->number !== null) {
                 $compiler->defined[$node->number] ??= [$node, $context->options];
@@ -104,6 +107,18 @@ final class Compiler
         }
 
         return $program;
+    }
+
+    /**
+     * (?a) and (?r), since PCRE2 10.43, change which characters \d, \w and letters under i take.
+     *
+     * @throws Unsupported
+     */
+    private static function checkOptions(string $on): void
+    {
+        if (strpbrk($on, 'ar') !== false) {
+            throw new Unsupported('(?' . $on . ')');
+        }
     }
 
     /**
@@ -164,6 +179,7 @@ final class Compiler
 
         foreach ($sequence->items as $item) {
             if ($item instanceof OptionSetting) {
+                self::checkOptions($item->on);
                 $current->change($item->on, $item->off, $item->reset);
             } else {
                 $items[] = [$item, $current->current];
@@ -211,7 +227,7 @@ final class Compiler
 
         $flags = (str_contains($options, 'i') ? 'i' : '') . (str_contains($options, 's') ? 's' : '');
 
-        return $this->add(Program::CHAR, $next, $this->set(CodePoints::of((string) $node, $this->utf, $flags)));
+        return $this->add(Program::CHAR, $next, $this->set(CodePoints::of((string) $node, $this->utf, $flags, $this->program->ucp)));
     }
 
     /**
@@ -319,6 +335,9 @@ final class Compiler
 
         switch ($node->kind) {
             case Group::NON_CAPTURING:
+                self::checkOptions($node->on);
+
+                // no break
             case Group::BRANCH_RESET:
                 return $this->alternation($node->body, $next, $inside->current);
 

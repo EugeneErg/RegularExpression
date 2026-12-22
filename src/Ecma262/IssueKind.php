@@ -124,4 +124,39 @@ enum IssueKind: string
      * to PCRE: past a limit of PCRE, such as a repeat of more than 65 535 or a pattern too large to compile.
      */
     case Limit = 'limit';
+
+    /**
+     * (?a), (?aD), (?r) of PCRE2 10.43: \d, \w or letters under i held to ASCII in a part of the pattern.
+     */
+    case AsciiOption = 'ascii-option';
+
+    /**
+     * to Go and Rust: (?=…), (?!…), (?<=…), (?<!…).
+     */
+    case Lookaround = 'lookaround';
+
+    /**
+     * to Go and Rust: \1; to Python: one that is not to a group closed before it.
+     */
+    case Backreference = 'backreference';
+
+    /**
+     * to Go and Rust: an atomic group, a possessive repeat or \R that changes what matches.
+     */
+    case Atomic = 'atomic';
+
+    /**
+     * to Go and Rust: \b of Unicode words.
+     */
+    case WordBoundary = 'word-boundary';
+
+    /**
+     * to Go and Rust: ^ under m, or $ before a final line break, where only a lookaround says it.
+     */
+    case LineBoundary = 'line-boundary';
+
+    /**
+     * to Go and Rust: a repeat of what may match nothing, which they end elsewhere.
+     */
+    case EmptyRepeat = 'empty-repeat';
 }

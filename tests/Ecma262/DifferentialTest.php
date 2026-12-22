@@ -8,7 +8,6 @@ use EugeneErg\RegularExpression\Ecma262\Translator;
 use EugeneErg\RegularExpression\Ecma262\UntranslatableException;
 use EugeneErg\RegularExpression\Generation\StringGenerator;
 use EugeneErg\RegularExpression\InvalidPatternException;
-use EugeneErg\RegularExpression\RegularExpression;
 use EugeneErg\RegularExpression\RegularExpressionException;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
@@ -21,8 +20,6 @@ use function count;
 use function sprintf;
 use function strlen;
 
-use const FILE_IGNORE_NEW_LINES;
-use const FILE_SKIP_EMPTY_LINES;
 use const JSON_THROW_ON_ERROR;
 use const JSON_UNESCAPED_SLASHES;
 use const JSON_UNESCAPED_UNICODE;
@@ -37,53 +34,6 @@ use const JSON_UNESCAPED_UNICODE;
  */
 final class DifferentialTest extends TestCase
 {
-    private const CORPUS = __DIR__ . '/../../benchmarks/generators/corpus/corpus.jsonl';
-
-    private const TESTDATA = __DIR__ . '/../Fixtures/pcre2-testdata.jsonl';
-
-    /**
-     * @return iterable<array{RegularExpression, list<string>}>
-     */
-    private static function patterns(): iterable
-    {
-        foreach ((array) file(self::CORPUS, FILE_IGNORE_NEW_LINES|FILE_SKIP_EMPTY_LINES) as $line) {
-            /** @var array{pattern: string} $case */
-            $case = json_decode((string) $line, true, flags: JSON_THROW_ON_ERROR);
-
-            try {
-                yield [RegularExpression::fromPattern($case['pattern']), []];
-            } catch (Throwable) {
-                // a pattern this PCRE does not compile
-            }
-        }
-
-        foreach ((array) file(self::TESTDATA, FILE_IGNORE_NEW_LINES|FILE_SKIP_EMPTY_LINES) as $line) {
-            /** @var array{pattern: array{t?: string}, flags: string, subjects: list<array{t?: string}>} $case */
-            $case = json_decode((string) $line, true, flags: JSON_THROW_ON_ERROR);
-            $pattern = $case['pattern']['t'] ?? null;
-
-            if ($pattern === null) {
-                continue;
-            }
-
-            try {
-                $regex = new RegularExpression($pattern, (string) preg_replace('/[^imsxUnDAJu]/', '', $case['flags']));
-            } catch (Throwable) {
-                continue;
-            }
-
-            $subjects = [];
-
-            foreach ($case['subjects'] as $subject) {
-                if (isset($subject['t'])) {
-                    $subjects[] = $subject['t'];
-                }
-            }
-
-            yield [$regex, $subjects];
-        }
-    }
-
     #[Test]
     public function toPcreMatchesWhatRegExpMatches(): void
     {
@@ -105,7 +55,7 @@ final class DifferentialTest extends TestCase
         $translator = new Translator();
         $generator = new StringGenerator(maxRepetition: 4, attempts: 20, randomizer: new Randomizer(new Mt19937(11)));
 
-        foreach (self::patterns() as [$regex, $subjects]) {
+        foreach (Corpora::patterns() as [$regex, $subjects]) {
             if (str_contains($regex->modifiers, 'x') || preg_match('{\\\\[pP]}', $regex->pattern) === 1
                 || $recent !== 0 && preg_match('{\\(\\?[imsx-]+:|\\(\\?<(\\w+)>.*\\(\\?<\\1>}', $regex->pattern) === 1) {
                 continue;
@@ -214,7 +164,7 @@ final class DifferentialTest extends TestCase
         $translator = new Translator();
         $generator = new StringGenerator(maxRepetition: 4, attempts: 20, randomizer: new Randomizer(new Mt19937(7)));
 
-        foreach (self::patterns() as [$regex, $subjects]) {
+        foreach (Corpora::patterns() as [$regex, $subjects]) {
             try {
                 $translation = $translator->fromPcre($regex);
             } catch (UntranslatableException) {

@@ -82,6 +82,14 @@ final class ApplicationTest extends TestCase
 
         yield 'compare: one pattern' => [['compare', '/a/'], 2, ''];
 
+        yield 'transpile' => [['transpile', '/^\\d++$/D', '--to=go'], 0, "^\\d+\\z\n"];
+
+        yield 'transpile: the code' => [['transpile', '/^\\d++$/D', '--to=python', '--code'], 0, "re.compile(r'^[0-9]++\\Z')\n"];
+
+        yield 'transpile: what Go has not' => [['transpile', '/a(?=b)/', '--to=go'], 1, ''];
+
+        yield 'transpile: no language' => [['transpile', '/a/'], 2, ''];
+
         yield 'lint' => [['lint', '/[A-z]+/'], 1, "warning class.suspiciousRange at A-z: the range A-z takes the punctuation between letters and digits too — write A-Za-z\n"];
 
         yield 'lint, nothing' => [['lint', '/^\\d+$/D'], 0, "nothing found\n"];

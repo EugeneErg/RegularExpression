@@ -12,6 +12,8 @@ use function chr;
 use function count;
 use function ord;
 
+use const SORT_REGULAR;
+
 /**
  * The characters in as few kinds as the programs can tell apart.
  *
@@ -51,14 +53,22 @@ final class Alphabet
 
     /**
      * @param list<Program> $programs
+     *
+     * @throws Unsupported
      */
     public function __construct(array $programs, private readonly bool $utf)
     {
         $max = $utf ? CodePoints::MAX : 0xFF;
         $words = array_filter($programs, static fn (Program $program): bool => array_intersect_key($program->asserts, [
             Program::BOUNDARY => true, Program::NOT_BOUNDARY => true, Program::WORD_START => true, Program::WORD_END => true,
-        ]) !== []) !== [];
-        $all = [-1 => [0 => [[0x0A, 0x0A]], 1 => $words ? CodePoints::of('\\w', $utf, '') : []]];
+        ]) !== []);
+        $ucp = array_unique(array_map(static fn (Program $program): bool => $program->ucp, $words), SORT_REGULAR);
+
+        if (count($ucp) > 1) {
+            throw new Unsupported('\\b of Unicode words in one and of ASCII words in the other');
+        }
+
+        $all = [-1 => [0 => [[0x0A, 0x0A]], 1 => $words === [] ? [] : CodePoints::of('\\w', $utf, '', $ucp !== [false])]];
 
         foreach ($programs as $index => $program) {
             $all[$index] = $program->sets;

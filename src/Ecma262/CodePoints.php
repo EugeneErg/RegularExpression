@@ -10,20 +10,15 @@ use EugeneErg\RegularExpression\RegularExpressionException;
 use function array_map;
 use function chr;
 use function count;
-use function dechex;
 use function implode;
 use function max;
 use function mb_chr;
 use function mb_strlen;
 use function min;
 use function preg_last_error_msg;
-use function preg_match;
 use function preg_match_all;
 use function range;
-use function sprintf;
-use function str_contains;
 use function strlen;
-use function strtoupper;
 use function substr;
 use function substr_count;
 use function usort;
@@ -83,18 +78,19 @@ final class CodePoints
      *
      * @param string $construct PCRE syntax that takes one character: a class, \w, ., a letter
      * @param string $flags i and s as they hold where the construct stands
+     * @param bool $ucp \d, \w and \s are Unicode ones, as PHP's u makes them; false: ASCII, as with (*UTF) alone
      *
      * @return list<array{int, int}>
      */
-    public static function of(string $construct, bool $utf, string $flags): array
+    public static function of(string $construct, bool $utf, string $flags, bool $ucp = true): array
     {
-        $key = ($utf ? 'u' : '') . $flags . "\0" . $construct;
+        $key = ($utf ? ($ucp ? 'u' : 'c') : '') . $flags . "\0" . $construct;
 
         if (isset(self::$cache[$key])) {
             return self::$cache[$key];
         }
 
-        $pattern = (string) new RegularExpression('(?:' . $construct . ')++', ($utf ? 'u' : '') . $flags);
+        $pattern = (string) new RegularExpression(($utf && !$ucp ? '(*UTF)' : '') . '(?:' . $construct . ')++', ($utf && $ucp ? 'u' : '') . $flags);
         $set = [];
 
         foreach ($utf ? self::chunks() : [0 => self::bytes()] as $start => $subject) {
@@ -208,45 +204,43 @@ final class CodePoints
     }
 
     /**
-     * The set as ECMA-262 with the u flag, as short as it goes: a Unicode property and what is left
-     * beside it, \d or \w where it is exactly that, one character, or the shorter of a class and a
-     * negated class.
+     * The set as short as it goes: a Unicode property and what is left beside it, \d or \w where it is
+     * exactly that, one character, or the shorter of a class and a negated class.
      *
      * @param list<array{int, int}> $set
      * @param bool $properties a property may be used: the pattern is UTF-8
+     * @param Notation $notation the syntax: ECMA-262 with the u flag, unless told
      */
-    public static function write(array $set, bool $properties = true): string
+    public static function write(array $set, bool $properties = true, Notation $notation = new EcmaNotation()): string
     {
-        $digits = [[0x30, 0x39]];
-        $word = [[0x30, 0x39], [0x41, 0x5A], [0x5F, 0x5F], [0x61, 0x7A]];
-
         if ($set === []) {
-            return '[]';
+            return $notation->none();
         }
 
         if ($set === [[0, self::MAX]]) {
             return '[\\s\\S]';
         }
 
-        foreach (['\\d' => $digits, '\\w' => $word, '\\D' => self::complement($digits), '\\W' => self::complement($word)] as $escape => $same) {
+        foreach ($notation->escapes() as $escape => $same) {
             if ($set === $same) {
                 return $escape;
             }
         }
 
         if (count($set) === 1 && $set[0][0] === $set[0][1]) {
-            return self::character($set[0][0], false);
+            return $notation->character($set[0][0], false);
         }
 
         $complement = self::complement($set);
         $written = [
-            '[' . self::body($set) . ']',
-            '[^' . self::body($complement) . ']',
+            '[' . self::body($set, $notation) . ']',
+            '[^' . self::body($complement, $notation) . ']',
         ];
 
         if ($properties) {
-            $written[] = self::withCategories($set, '');
-            $written[] = self::withCategories($complement, '^');
+            $members = $notation->members();
+            $written[] = $members === null ? self::withCategories($set, '', $notation) : self::withMembers($set, '', $members, $notation);
+            $written[] = $members === null ? self::withCategories($complement, '^', $notation) : self::withMembers($complement, '^', $members, $notation);
         }
 
         // the shortest; of two alike, the one with fewer ranges
@@ -262,19 +256,19 @@ final class CodePoints
     }
 
     /**
-     * The ranges as the inside of an ECMA-262 class.
+     * The ranges as the inside of a class.
      *
      * @param list<array{int, int}> $set
      */
-    public static function body(array $set): string
+    public static function body(array $set, Notation $notation = new EcmaNotation()): string
     {
         $parts = [];
 
         foreach ($set as [$first, $last]) {
             $parts[] = match (true) {
-                $first === $last => self::character($first, true),
-                $first + 1 === $last => self::character($first, true) . self::character($last, true),
-                default => self::character($first, true) . '-' . self::character($last, true),
+                $first === $last => $notation->character($first, true),
+                $first + 1 === $last => $notation->character($first, true) . $notation->character($last, true),
+                default => $notation->character($first, true) . '-' . $notation->character($last, true),
             };
         }
 
@@ -282,41 +276,28 @@ final class CodePoints
     }
 
     /**
-     * One code point, escaped where ECMA-262 with u needs it or where it is not seen.
+     * The set as the named sets it holds whole and the ranges left beside them.
+     *
+     * @param list<array{int, int}> $set
+     * @param array<string, list<array{int, int}>> $members
      */
-    public static function character(int $codePoint, bool $inClass): string
+    private static function withMembers(array $set, string $negation, array $members, Notation $notation): string|null
     {
-        $escapes = [0x09 => '\\t', 0x0A => '\\n', 0x0B => '\\v', 0x0C => '\\f', 0x0D => '\\r'];
+        $written = '';
+        $rest = $set;
 
-        if (isset($escapes[$codePoint])) {
-            return $escapes[$codePoint];
+        foreach ($members as $name => $characters) {
+            if (self::contains($set, $characters)) {
+                $left = self::minus($rest, $characters);
+
+                if ($left !== $rest) {
+                    $written .= $name;
+                    $rest = $left;
+                }
+            }
         }
 
-        if ($codePoint < 0x20 || $codePoint === 0x7F) {
-            return sprintf('\\x%02X', $codePoint);
-        }
-
-        if ($codePoint < 0x7F) {
-            $character = chr($codePoint);
-            $special = $inClass ? '\\]^-[' : '\\^$.*+?()[]{}|/';
-
-            return str_contains($special, $character) ? '\\' . $character : $character;
-        }
-
-        if ($codePoint > 0xFFFF) {
-            return '\\u{' . strtoupper(dechex($codePoint)) . '}';
-        }
-
-        if ($codePoint >= self::SURROGATES[0] && $codePoint <= self::SURROGATES[1]) {
-            return sprintf('\\u%04X', $codePoint);
-        }
-
-        $character = mb_chr($codePoint, 'UTF-8');
-
-        // letters, digits, punctuation and symbols as they are; spaces, marks and the invisible escaped
-        return preg_match('{^[\\p{L}\\p{N}\\p{P}\\p{S}]$}u', $character) === 1
-            ? $character
-            : sprintf('\\u%04X', $codePoint);
+        return $written === '' ? null : '[' . $negation . $written . self::body($rest, $notation) . ']';
     }
 
     /**
@@ -324,7 +305,7 @@ final class CodePoints
      *
      * @param list<array{int, int}> $set
      */
-    private static function withCategories(array $set, string $negation): string|null
+    private static function withCategories(array $set, string $negation, Notation $notation): string|null
     {
         $written = [];
         $rest = $set;
@@ -355,7 +336,7 @@ final class CodePoints
             return $negation === '' ? $properties : '\\P' . substr($properties, 2);
         }
 
-        return '[' . $negation . $properties . self::body($rest) . ']';
+        return '[' . $negation . $properties . self::body($rest, $notation) . ']';
     }
 
     /**
