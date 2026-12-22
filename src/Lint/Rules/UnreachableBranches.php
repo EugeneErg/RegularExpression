@@ -63,6 +63,7 @@ final class UnreachableBranches implements NodeRule
                         Finding::WARNING,
                         'an earlier branch matches the start of this one, and nothing follows: this branch never matches; put the longer one first',
                         (string) $branch,
+                        place: $check->at($branch),
                     );
 
                     break;

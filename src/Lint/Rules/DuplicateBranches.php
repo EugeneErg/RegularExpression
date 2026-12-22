@@ -45,6 +45,7 @@ final class DuplicateBranches implements NodeRule
                     Finding::WARNING,
                     'the same branch twice: the second one never matches what the first did not',
                     $text === '' ? '(empty branch)' : $text,
+                    place: $check->at($branch),
                 );
             }
 

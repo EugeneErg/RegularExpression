@@ -35,6 +35,7 @@ final class ReDoS implements PatternRule
                 sprintf('can backtrack without end (%s ReDoS): %s; PCRE gives up on "%s"', $vulnerability->kind, $vulnerability->reason, $vulnerability->attack),
                 $vulnerability->part,
                 $vulnerability->fix,
+                $vulnerability->length > 0 ? [$vulnerability->offset, $vulnerability->length] : null,
             );
         }
     }
