@@ -117,7 +117,17 @@ final class ServerTest extends TestCase
 
         yield 'in double quotes' => ['preg_match("/^a$/", $x);', 'Replace $ with \\z', 'preg_match("/^a\\\\z/", $x);'];
 
+        yield 'after an escaped delimiter' => ['preg_match(\'/^é\\/\\/[A-z]+/u\', $x);', 'Replace A-z with A-Za-z', 'preg_match(\'/^é\\/\\/[A-Za-z]+/u\', $x);'];
+
+        yield 'after letters, without u' => ['preg_match(\'/^é[A-z]+/\', $x);', 'Replace A-z with A-Za-z', 'preg_match(\'/^é[A-Za-z]+/\', $x);'];
+
         yield 'the whole pattern' => ['preg_match(\'/(?:a|b)[.]/\', $x);', 'Simplify, proven to match the same: /[ab]\\./', 'preg_match(\'/[ab]\\./\', $x);'];
+
+        yield 'over lines' => [
+            'preg_match(\'/^https?:\\/\\/(?<host>[a-z0-9.-]+)\\/(?<rest>.*)$/D\', $x);',
+            'Lay the pattern out over lines, with comments',
+            "preg_match('/\n    ^                     # the start of the string\n    http\n    s?                    # \"s\" — optional\n    :\\/\\/\n    (?<host>[a-z0-9.-]+)  # group 1 \"host\": a character from \"a\"–\"z\", \"0\"–\"9\", \".\" or \"-\" — one or more times\n    \\/\n    (?<rest>.*)           # group 2 \"rest\": any character except a line break — any number of times\n    \$                     # the end of the string, or before a line break at its end\n/Dx', \$x);",
+        ];
     }
 
     #[Test]

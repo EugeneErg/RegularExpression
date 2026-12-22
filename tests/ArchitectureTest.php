@@ -56,6 +56,7 @@ final class ArchitectureTest extends TestCase
         'Ecma262' => 3,
         'Automata' => 4,
         'Diagram' => 4,
+        'Format' => 4,
         'ReDoS' => 4,
         'Lint' => 5,
         'Transpile' => 5,

@@ -52,11 +52,30 @@ final readonly class Occurrence
     }
 
     /**
-     * Code points of the pattern, as a finding counts them, in bytes.
+     * Characters of the pattern, as a finding counts them, in bytes of what is written.
      */
     public function bytes(int $characters): int
     {
-        return preg_match('//u', $this->source) === 1
-            && preg_match('{^.{' . $characters . '}}su', $this->source, $before) === 1 ? strlen($before[0]) : $characters;
+        if (!$this->regex instanceof RegularExpression) {
+            return $characters;
+        }
+
+        // a route's part is compiled between delimiters of its own, with u
+        $pattern = $this->fragment ? $this->source : $this->regex->pattern;
+        $bytes = $this->regex->isUtf() && preg_match('{^.{' . $characters . '}}su', $pattern, $before) === 1 ? strlen($before[0]) : $characters;
+
+        if ($pattern === $this->source) {
+            return $bytes;
+        }
+
+        // the delimiter is escaped where it is written, and not in the pattern
+        $escaped = '\\' . $this->regex->openDelimiter;
+        $at = 0;
+
+        for ($done = 0; $done < $bytes; ++$done) {
+            $at += substr($this->source, $at, 2) === $escaped && $pattern[$done] !== '\\' ? 2 : 1;
+        }
+
+        return $at;
     }
 }

@@ -10,6 +10,7 @@ use EugeneErg\RegularExpression\Ecma262\Issue;
 use EugeneErg\RegularExpression\Ecma262\Translator;
 use EugeneErg\RegularExpression\Ecma262\UntranslatableException;
 use EugeneErg\RegularExpression\Explain\Explainer;
+use EugeneErg\RegularExpression\Format\Formatter;
 use EugeneErg\RegularExpression\Generation\StringGenerator;
 use EugeneErg\RegularExpression\InvalidPatternException;
 use EugeneErg\RegularExpression\Lint\Finding;
@@ -112,6 +113,15 @@ final class Tools
                 'properties' => ['pattern' => self::PATTERN],
                 'required' => ['pattern'],
             ],
+            'regex_format' => [
+                'title' => 'Lay a long pattern out over lines',
+                'description' => 'The same pattern with the x modifier, groups and branches one under another; each line says what it is. Write patterns that are hard to read so.',
+                'properties' => [
+                    'pattern' => self::PATTERN,
+                    'comments' => ['type' => 'boolean', 'default' => true, 'description' => 'Each line in words'],
+                ],
+                'required' => ['pattern'],
+            ],
             'regex_transpile' => [
                 'title' => 'Write a PHP pattern for another language',
                 'description' => 'A PCRE pattern for JavaScript, Python, Go or Rust with the same matches, or the constructs the language has no equivalent of. Call it instead of copying a pattern.',
@@ -175,6 +185,7 @@ final class Tools
             'regex_examples' => $this->examples($arguments),
             'regex_explain' => $this->explain($arguments),
             'regex_simplify' => $this->simplify($arguments),
+            'regex_format' => ['pattern' => self::text((string) (new Formatter(comments: $arguments->boolean('comments', true)))->format($arguments->pattern('pattern')))],
             'regex_transpile' => $this->transpile($arguments),
             'regex_from_javascript' => $this->fromJavaScript($arguments),
             default => throw new InvalidArguments('no tool ' . $name),

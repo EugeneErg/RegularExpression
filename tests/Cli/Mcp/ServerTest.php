@@ -139,6 +139,8 @@ final class ServerTest extends TestCase
 
         yield 'explain' => ['regex_explain', ['pattern' => '/a/'], ['explanation' => '- "a"', 'needs_pcre2' => '10.30']];
 
+        yield 'format' => ['regex_format', ['pattern' => '/^a+$/'], ['pattern' => "/\n    ^   # the start of the string\n    a+  # \"a\" — one or more times\n    \$   # the end of the string, or before a line break at its end\n/x"]];
+
         yield 'simplify' => ['regex_simplify', ['pattern' => '/[0-9]/'], ['pattern' => '/\\d/', 'changes' => ['[0-9] becomes \\d'], 'proven' => true]];
 
         yield 'transpile' => ['regex_transpile', ['pattern' => '/^a++$/D', 'to' => 'go'], [

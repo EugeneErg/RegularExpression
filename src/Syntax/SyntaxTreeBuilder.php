@@ -127,7 +127,7 @@ final class SyntaxTreeBuilder
 
     public function build(Node $root): Pattern
     {
-        $this->positions = new Positions($root->text);
+        $this->positions = new Positions($root->text, $this->utf);
         $options = [];
         $body = [];
 
@@ -272,7 +272,7 @@ final class SyntaxTreeBuilder
         // a quantifier repeats the last character of \Q…\E or of an octal code with digits after it
         $last = array_pop($atom);
         // the repeat starts where its atom does: the last character of \Q…\E starts after the first
-        $start = $this->positions->of($last)->byteOffset ?? $item->offset;
+        $start = $this->positions->parsed($last)[0] ?? $item->offset;
         $atom[] = $repeat = $this->quantified($last, $quantifier->text);
         $this->positions->record($repeat, max(0, $start), max(0, $item->offset + strlen($item->text) - $start));
 
@@ -582,11 +582,11 @@ final class SyntaxTreeBuilder
                     $from = array_pop($items);
                     assert($from instanceof Literal);
                     $new[0] = $range = new Range($from, $first);
-                    $start = $this->positions->of($from)?->byteOffset;
-                    $end = $this->positions->of($first);
+                    $start = $this->positions->parsed($from);
+                    $end = $this->positions->parsed($first);
 
                     if ($start !== null && $end !== null) {
-                        $this->positions->record($range, $start, max(0, $end->byteOffset + $end->byteLength - $start));
+                        $this->positions->record($range, $start[0], max(0, $end[0] + $end[1] - $start[0]));
                     }
                 } else {
                     $items[] = $this->at(new Literal(ord('-'), $this->utf), $dashToken);

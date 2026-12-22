@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace EugeneErg\RegularExpression\Cli\Lsp;
 
 use EugeneErg\RegularExpression\Explain\Explainer;
+use EugeneErg\RegularExpression\Format\Formatter;
 use EugeneErg\RegularExpression\Generation\StringGenerator;
 use EugeneErg\RegularExpression\Lint\Finding;
 use EugeneErg\RegularExpression\Lint\Linter;
@@ -40,6 +41,11 @@ final class Adviser
     private const WARNING = 2;
 
     private const HINT = 4;
+
+    /**
+     * the shortest pattern worth more than a line.
+     */
+    private const LONG = 40;
 
     /**
      * the route around a part of its pattern is not the part's: its modifiers and anchors.
@@ -232,6 +238,35 @@ final class Adviser
                         $edit,
                     );
                 }
+            }
+
+            $actions = [...$actions, ...$pattern->whole ? $this->layouts($document, $pattern, $pattern->literal, $pattern->regex) : []];
+        }
+
+        return $actions;
+    }
+
+    /**
+     * A pattern long enough, over lines, indented as the code is.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function layouts(Document $document, Occurrence $pattern, Literal $literal, RegularExpression $regex): array
+    {
+        if (strlen($regex->pattern) < self::LONG && !str_contains($regex->pattern, "\n")) {
+            return [];
+        }
+
+        $line = strrchr("\n" . substr($document->text->source, 0, $pattern->from), "\n");
+        $margin = $line === false ? 0 : strspn($line, ' ', 1);
+        $actions = [];
+
+        foreach (['Lay the pattern out over lines' => false, 'Lay the pattern out over lines, with comments' => true] as $title => $comments) {
+            $formatted = (new Formatter(comments: $comments, margin: $margin))->format($regex);
+            $edit = (string) $formatted === (string) $regex ? null : $literal->write(0, strlen($literal->value), (string) $formatted, true);
+
+            if ($edit !== null) {
+                $actions[] = self::action($document, $title, 'refactor.rewrite', $literal->place(0, strlen($literal->value)), $edit);
             }
         }
 

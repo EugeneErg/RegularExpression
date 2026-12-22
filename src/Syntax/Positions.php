@@ -7,6 +7,7 @@ namespace EugeneErg\RegularExpression\Syntax;
 use EugeneErg\RegularExpression\Syntax\Nodes\ClassItem;
 use EugeneErg\RegularExpression\Syntax\Nodes\StartOption;
 use EugeneErg\RegularExpression\Syntax\Nodes\SyntaxNode;
+use EugeneErg\RegularExpression\Text\Utf8;
 use WeakMap;
 
 use function max;
@@ -33,9 +34,10 @@ final class Positions
     private bool|null $utf8 = null;
 
     /**
-     * @param string $source the pattern without its delimiters
+     * @param string $source the pattern without its delimiters, as it was parsed: UTF-8
+     * @param bool $utf false: the pattern is bytes, read as one character each
      */
-    public function __construct(private string $source = '')
+    public function __construct(private string $source = '', private bool $utf = true)
     {
         $this->bytes = new WeakMap();
     }
@@ -49,6 +51,14 @@ final class Positions
         [$byteOffset, $byteLength] = $this->bytes[$node];
         $text = substr($this->source, $byteOffset, $byteLength);
 
+        if (!$this->utf) {
+            // a character parsed is a byte written
+            $offset = $this->characters(substr($this->source, 0, $byteOffset));
+            $length = $this->characters($text);
+
+            return new Position($offset, $length, $offset, $length, preg_match('{[\\x80-\\xFF]}', $text) === 1 ? Utf8::toLatin1($text) : $text);
+        }
+
         return new Position(
             $this->characters(substr($this->source, 0, $byteOffset)),
             $this->characters($text),
@@ -56,6 +66,16 @@ final class Positions
             $byteLength,
             $text,
         );
+    }
+
+    /**
+     * @internal the parser's: the byte offset and length in what it read
+     *
+     * @return array{int<0, max>, int<0, max>}|null
+     */
+    public function parsed(SyntaxNode|ClassItem|StartOption $node): array|null
+    {
+        return $this->bytes[$node] ?? null;
     }
 
     /**
@@ -77,6 +97,7 @@ final class Positions
     public function copy(self $from): void
     {
         $this->source = $from->source;
+        $this->utf = $from->utf;
         $this->utf8 = null;
 
         foreach ($from->bytes as $node => $position) {
