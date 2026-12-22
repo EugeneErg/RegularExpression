@@ -92,6 +92,8 @@ final class ApplicationTest extends TestCase
 
         yield 'transpile: no language' => [['transpile', '/a/'], 2, ''];
 
+        yield 'format' => [['format', '/^a{2}b{2}c{2}$/', '--width=10'], 0, "/\n    ^a{2}\n    b{2}\n    c{2}$\n/x\n"];
+
         yield 'lint for versions of PHP' => [['lint', '/(a)/n', '--php=^8.1'], 1, "error php.refused at n: PHP 8.1 refuses it: the modifier n came with PHP 8.2\n"];
 
         yield 'lint for the versions of composer.json' => [['lint', '/(a)/n', '--php'], 0, "nothing found\n"];

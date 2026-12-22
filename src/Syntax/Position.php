@@ -6,7 +6,7 @@ namespace EugeneErg\RegularExpression\Syntax;
 
 /**
  * Where a node was written in the pattern, without its delimiters: in characters (code points of
- * a UTF-8 pattern; bytes of one that is not UTF-8) and in bytes, and as it was written.
+ * a pattern with the u modifier or (*UTF); bytes of one without) and in bytes, and as it was written.
  */
 final readonly class Position
 {

@@ -158,6 +158,15 @@ final class Document
         $strings = (new NodeFinder())->findInstanceOf([$node], String_::class);
 
         foreach ($strings as $string) {
+            if ($regex instanceof RegularExpression && !$fragment && self::reads($string->value, $regex)) {
+                // as it is written: with the delimiter escaped, https?:\/\/, which the pattern does not have so
+                $start = strspn($string->value, " \t\n\r\v\f") + 1;
+                $body = substr($string->value, $start, (int) strrpos($string->value, $regex->closeDelimiter) - $start);
+                $this->put(new Occurrence($regex, $string->getStartFilePos(), $string->getEndFilePos() + 1, Literal::of($string), $start, $body, true, false, $note));
+
+                return;
+            }
+
             $offset = match (true) {
                 $written === null || $written === '' => false,
                 $string->value === $written => 0,
@@ -178,7 +187,7 @@ final class Document
                 Literal::of($string),
                 (int) $inside,
                 $bare,
-                $regex instanceof RegularExpression && !$fragment && self::reads($string->value, $regex),
+                false,
                 $fragment,
                 $note,
             ));

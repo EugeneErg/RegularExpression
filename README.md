@@ -598,6 +598,7 @@ use EugeneErg\RegularExpression\Laravel\ValidPattern;
 
 ```bash
 vendor/bin/regex lint '/^[A-z]+$/'           # errors and likely mistakes; --all adds the notes, --json
+vendor/bin/regex format '/^(?:a+|b+)$/' --comments   # laid out over lines, each in words
 vendor/bin/regex explain '/^(?<y>\d{4})$/'   # in plain English
 vendor/bin/regex diagram '/a|b+/' > pattern.svg   # a railroad diagram
 vendor/bin/regex optimize '/[0-9][0-9]+/'    # /\d\d+/ and what changed
@@ -732,6 +733,7 @@ writes PHP asks it instead of guessing what a pattern does.
 | `regex_examples` | strings it matches and near misses, for understanding it or for a test |
 | `regex_explain` | the pattern in plain English |
 | `regex_simplify` | the same pattern shorter |
+| `regex_format` | a long pattern over lines, each in words |
 | `regex_transpile` | the pattern [for JavaScript, Python, Go or Rust](#python-go-rust-and-javascript) |
 | `regex_from_javascript` | a pattern of JavaScript, JSON Schema or OpenAPI for PHP |
 
@@ -919,6 +921,40 @@ vendor/bin/regex diagram '/^(?<year>\d{4})-(\d\d)?$/D' > date.svg
 One SVG file with no scripts, for a page, a README or a review; dark where the reader's system is. Every construct
 of PCRE2 has a shape; a box says in words what it takes when it is pointed at. A long pattern goes on in the
 next row, `new Diagram(width: 700)` sooner.
+
+## Laying a pattern out
+
+A long pattern over lines, with the `x` modifier, and in words beside it if asked:
+
+```php
+use EugeneErg\RegularExpression\Format\Formatter;
+
+echo (new Formatter(comments: true))->format(RegularExpression::fromPattern('/^(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)(?:\.(?!$)|$)){4}$/D'));
+```
+
+```
+/
+    ^                   # the start of the string
+    (?:                 # group — 4 times
+        (?:             # group
+              25[0-5]   # "25", a character from "0"–"5"
+            | 2[0-4]\d  # "2", a character from "0"–"4", a digit
+            | 1?\d?\d   # "1" — optional, a digit — optional, a digit
+        )
+        (?:             # group
+                \.
+                (?!$)   # not followed by: the end of the string, or before a line break at its end
+            | $         # the end of the string, or before a line break at its end
+        )
+    ){4}
+    $                   # the end of the string, or before a line break at its end
+/Dx
+```
+
+What is laid out is read again and has to give the same syntax tree, or the pattern is given back as it was. Its own
+comments are kept, and none are added to them; `\x41` and `(?P<n>` stay as they are written. `width: 60`, `indent: 4` and
+`margin: 0`, for a pattern inside code. On the command line `vendor/bin/regex format '/…/' --comments`; in an editor, an
+action on the pattern.
 
 ## Upgrading from 2.x
 

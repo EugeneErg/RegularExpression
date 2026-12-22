@@ -104,12 +104,14 @@ final class Literal
 
     /**
      * What to write in the file for a part of the value to become another: null when it would not read back so.
+     *
+     * @param bool $lines line breaks are written as such, not as \n
      */
-    public function write(int $offset, int $length, string $new): string|null
+    public function write(int $offset, int $length, string $new, bool $lines = false): string|null
     {
         $after = substr($this->value, $offset + $length, 1);
         $written = $this->quote === '"'
-            ? addcslashes($new, "\\\"\$\n\r\t")
+            ? addcslashes($new, $lines ? '\\"$' : "\\\"\$\n\r\t")
             // a backslash is itself before anything but a backslash, a quote and the end
             : (string) preg_replace(['{\\\\(?=\\\\|\'|$)}D', '{\'}'], ['\\\\\\\\', '\\\\\''], $new);
 

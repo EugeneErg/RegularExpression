@@ -9,6 +9,7 @@ use EugeneErg\RegularExpression\Cli\Lsp\Server;
 use EugeneErg\RegularExpression\Diagram\Diagram;
 use EugeneErg\RegularExpression\Ecma262\UntranslatableException;
 use EugeneErg\RegularExpression\Explain\Explainer;
+use EugeneErg\RegularExpression\Format\Formatter;
 use EugeneErg\RegularExpression\Generation\StringGenerator;
 use EugeneErg\RegularExpression\Integration\Checks;
 use EugeneErg\RegularExpression\Lint\Finding;
@@ -74,6 +75,7 @@ final class Application
         'explain' => 'the pattern in plain English',
         'diagram' => 'the pattern as a railroad diagram, SVG: regex diagram \'/a|b/\' > pattern.svg',
         'optimize' => 'the same pattern shorter, and what changed',
+        'format' => 'the same pattern laid out over lines, with the x modifier; --comments says each line in words, --width=60',
         'compare' => 'whether two patterns match the same, proven, or the shortest string that tells them apart; --no-groups compares the whole match only',
         'generate' => 'strings it matches; --count=5 --min=3 --max=10, --not for near misses, --containing for search patterns, --seed=1',
         'redos' => 'inputs PCRE gives up on; --seconds=5',
@@ -161,7 +163,7 @@ final class Application
         $patterns = [];
 
         foreach ($arguments as $argument) {
-            if (preg_match('{^--(all|json|github|no-redos|no-groups|without|not|containing|count|min|max|seed|seconds|to|code|php|call|unread|format|baseline|write-baseline)(?:=(.*))?$}s', $argument, $match) === 1) {
+            if (preg_match('{^--(all|json|github|no-redos|no-groups|without|not|containing|count|min|max|seed|seconds|to|code|php|call|unread|format|comments|width|baseline|write-baseline)(?:=(.*))?$}s', $argument, $match) === 1) {
                 $options[$match[1]] = $match[2] ?? true;
             } elseif ($argument === '--') {
                 continue;
@@ -260,6 +262,7 @@ final class Application
                 'explain' => $this->write((new Explainer())->explain($regex)),
                 'diagram' => $this->write(rtrim((new Diagram())->svg($regex))),
                 'optimize' => $this->optimize($regex),
+                'format' => $this->write((string) (new Formatter(max(10, self::number($options, 'width') ?? 60), isset($options['comments'])))->format($regex)),
                 'generate' => $this->generate($regex, $options),
                 'redos' => $this->redos($regex, $options),
                 'transpile' => $this->transpile($regex, $options),

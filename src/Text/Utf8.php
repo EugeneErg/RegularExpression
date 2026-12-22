@@ -117,6 +117,20 @@ final class Utf8
     }
 
     /**
+     * The bytes fromLatin1() was given.
+     */
+    public static function toLatin1(string $text): string
+    {
+        $bytes = '';
+
+        foreach (self::characters($text) as $character) {
+            $bytes .= chr(self::ord($character));
+        }
+
+        return $bytes;
+    }
+
+    /**
      * A letter of either case, as Unicode says: what a caseless pattern can match in another case.
      */
     public static function isCased(string $character): bool

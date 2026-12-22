@@ -111,6 +111,6 @@ final readonly class Check
 
         $before = substr($source, 0, (int) strpos($source, $part));
 
-        return preg_match('//u', $source) === 1 ? [Utf8::length($before), Utf8::length($part)] : [strlen($before), strlen($part)];
+        return $this->scope->utf ? [Utf8::length($before), Utf8::length($part)] : [strlen($before), strlen($part)];
     }
 }

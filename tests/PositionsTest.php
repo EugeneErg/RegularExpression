@@ -66,6 +66,19 @@ final class PositionsTest extends TestCase
     }
 
     #[Test]
+    public function placesWhatFollowsLettersInAPatternWithoutU(): void
+    {
+        $regex = RegularExpression::fromPattern('/é[a-z]é/');
+        $items = $regex->syntaxTree()->body->branches[0]->items;
+        $class = $regex->syntaxTree()->positions->of($items[2]);
+        $last = $regex->syntaxTree()->positions->of($items[4]);
+
+        $this->assertInstanceOf(Position::class, $class);
+        $this->assertSame([2, 5, 2, 5, '[a-z]'], [$class->offset, $class->length, $class->byteOffset, $class->byteLength, $class->text]);
+        $this->assertSame("\xA9", $last?->text);
+    }
+
+    #[Test]
     public function placesTheCharactersOfQuotesNumbersAndRanges(): void
     {
         $regex = RegularExpression::fromPattern('/\\Qab\\E{2}[x-z\\d-]\\1234/');
