@@ -73,7 +73,9 @@ final class PythonWriter extends Writer
     {
         $this->atomic = true;
 
-        return [$repeat . '+', false];
+        // not a++: before 3.11.5 Python runs past the end of one inside another, and before 3.12.8 it loses the
+        // group in (a|b)++
+        return ['(?>' . $repeat . ')', true];
     }
 
     protected function maybe(Quantified $quantified, string $assertion, array $set): array

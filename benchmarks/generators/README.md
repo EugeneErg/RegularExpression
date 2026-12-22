@@ -53,11 +53,17 @@ of one string once the pattern is known, as in `generateMany()` or a data provid
 
 | | median | 90th percentile |
 |---|---:|---:|
-| eugene-erg/regular-expression | 17 µs | 47 µs |
-| php-regex/regex-generator | 73 µs | 116 µs |
+| eugene-erg/regular-expression | 8 µs | 25 µs |
+| php-regex/regex-generator | 89 µs | 138 µs |
 
 The first string of a pattern costs more: reading it, and here the time PHP takes to load the classes
-(the median in a fresh process is 25 ms for this library, 82 ms for PHPRegex). ReverseRegex, RegRev and
-`regexify()` are faster still (1–6 ms in a fresh process) on what they support.
+(the median in a fresh process is 36 ms for this library, 116 ms for PHPRegex). ReverseRegex, RegRev and
+`regexify()` are faster still (1–11 ms in a fresh process) on what they support.
+
+## PHPRegex in development
+
+2.0.0-RC1 of 14 November 2026 is the newest release. Its repository on 22 December 2026 (43acded) does better: 655 whole,
+16 partial and no errors on the first set, 1 359 whole, 9 partial and 10 errors on the second, and 11 µs a string at the median,
+26 µs at the 90th percentile.
 
 PHP 8.3.6, PCRE2 10.42.
