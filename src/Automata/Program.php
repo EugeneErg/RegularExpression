@@ -77,6 +77,11 @@ final class Program
     public const WORD_END = 9;
 
     /**
+     * \w and \b are Unicode ones: the u modifier, not (*UTF) alone.
+     */
+    public bool $ucp = true;
+
+    /**
      * @var list<Instruction>
      */
     public array $code = [];

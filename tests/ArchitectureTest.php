@@ -57,6 +57,7 @@ final class ArchitectureTest extends TestCase
         'Automata' => 4,
         'ReDoS' => 4,
         'Lint' => 5,
+        'Transpile' => 5,
         'Optimize' => 6,
         'Integration' => 7,
         'Faker' => 7,

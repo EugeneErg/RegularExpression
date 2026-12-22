@@ -108,7 +108,7 @@ final readonly class Translator
             }
         }
 
-        $writer = new Writer($regex, $this->modifiers && $regex->isUtf());
+        $writer = new EcmaWriter($regex, $this->modifiers && $regex->isUtf());
         $pattern = $writer->write();
 
         if ($writer->issues !== []) {

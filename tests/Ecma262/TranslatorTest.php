@@ -158,11 +158,27 @@ final class TranslatorTest extends TestCase
     }
 
     #[Test]
+    public function readsUtfWithoutUnicodeClasses(): void
+    {
+        $translate = static fn (string $pattern): string => (new Translator())->fromPcre(RegularExpression::fromPattern($pattern))->pattern;
+
+        // (*UTF) alone reads characters, but \\d, \\w and \\b stay ASCII; u is (*UTF)(*UCP)
+        $this->assertSame('^\\d\\b$', $translate('/(*UTF)^\\d\\b$/D'));
+        $this->assertSame($translate('/^\\d\\b$/Du'), $translate('/(*UTF)(*UCP)^\\d\\b$/D'));
+    }
+
+    #[Test]
+    public function translatesACaselessBackreferenceToWhatHasNoCase(): void
+    {
+        $this->assertSame('(["\'])[Aa]\\1', (new Translator())->fromPcre(RegularExpression::fromPattern('/(["\'])a\\1/i'))->pattern);
+    }
+
+    #[Test]
     public function refusesStartOptionsThatChangeTheMatch(): void
     {
         $this->assertSame([IssueKind::StartOption, IssueKind::StartOption], array_map(
             static fn (Issue $issue): IssueKind => $issue->kind,
-            $this->issues('/(*UTF)(*CRLF)(*NO_JIT)(*UCP)a/'),
+            $this->issues('/(*UTF)(*CRLF)(*NO_JIT)(*NOTEMPTY)a/'),
         ));
         $this->assertSame('(?:\\r\\n|(?!\\r\\n)[\\n\\r])', (new Translator())->fromPcre(RegularExpression::fromPattern('/(*BSR_ANYCRLF)\\R/'))->pattern);
     }

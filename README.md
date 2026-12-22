@@ -471,9 +471,9 @@ try {
 ```
 
 `IssueKind` is stable, to decide on; `reason` is for people. Recursion, conditionals, backtracking verbs, `\G`,
-`\K`, `\X`, `\C`, callouts, branch resets, duplicate names, a backreference under `i` or to a group that may not
+`\K`, `\X`, `\C`, callouts, branch resets, duplicate names, a backreference under `i` to letters or to a group that may not
 be set, and atomic groups, possessive repeats or backreferences inside a lookbehind (ECMA-262 reads it
-backwards) are refused. Without `u` PCRE reads bytes, so whatever can take one byte of a character (`.`, `[^a]`,
+backwards) are refused. `(?a:…)` and `(?r:…)` are refused too. Without `u` PCRE reads bytes, so whatever can take one byte of a character (`.`, `[^a]`,
 `\W`, a byte above 0x7F) is refused too: add `u`, or pass `assumeUtf8: true` to read the pattern as if it had it.
 `modifiers: true` writes letters under `i` as ES2025 `(?i:…)` groups.
 
@@ -499,6 +499,39 @@ The other way, the same patterns read as ECMA-262 with and without `u`: 6 500 tr
 every pattern `RegExp` refuses refused too; the only differences are characters of a newer Unicode version.
 Unicode properties written as `\p{…}` use the engine's Unicode version, which may be newer than PCRE's.
 
+## Python, Go, Rust and JavaScript
+
+A pattern written for the regular expressions of another language, matching the same strings at the same places:
+
+```php
+use EugeneErg\RegularExpression\Transpile\{Dialect, Transpiler};
+
+$transpilation = (new Transpiler())->transpile(RegularExpression::fromPattern('/^(?<id>\d++)-\w+$/D'), Dialect::Python);
+$transpilation->pattern;   // ^(?P<id>[0-9]++)-[0-9A-Z_a-z]+\Z
+$transpilation->code;      // re.compile(r'^(?P<id>[0-9]++)-[0-9A-Z_a-z]+\Z')
+$transpilation->notes;     // ['Find with search(): …', 'Python 3.11 or later: …']
+
+(new Transpiler())->transpile(RegularExpression::fromPattern('/^\d++$/D'), Dialect::Go)->code;   // regexp.MustCompile(`^\d+\z`)
+```
+
+What the languages read otherwise is written out: `\d` and `\w` are Unicode in Python and Rust and ASCII in Go, `$`
+is the very end in Go and Rust, `(?i)` folds other letters, `\B` does not match an empty string in Python before 3.14.
+What a language does not have is refused, all of it at once, with an `UntranslatableException` as for
+[ECMA-262](#ecmascript-javascript-and-json-schema):
+
+- **Python** has nearly all of PCRE but recursion, verbs, `\G` and `\K`; a lookbehind of several widths becomes several,
+  `(?(?=a)…|…)` two branches.
+- **Go** and **Rust** have no lookarounds and no backreferences. They have nothing atomic either: `a++b` is written `a+b`
+  where that is [proven](#comparing-patterns) to match the same, and refused where it is not (`a++ab`).
+  `$` without `D` is `\n?\z` at the end of a pattern, and the match takes the line break; `$notes` says so.
+
+A pattern without `u` that takes parts of characters, as `.` does, is read as one of characters, `\d`, `\w` and `\s`
+staying ASCII; `$assumedUtf8` says so, and `new Transpiler(assumeUtf8: false)` refuses it.
+
+Checked by running the engines: `Transpile\DifferentialTest` translates the patterns of both corpora and has Python, Go
+and Rust find each in the subjects of the PCRE2 test suite and in generated strings: the same matches, places and
+groups. `vendor/bin/regex transpile '/^\d++$/D' --to=go --code` does it from the command line.
+
 ## Command line
 
 `vendor/bin/regex` does it for one pattern, with no analyser:
@@ -508,6 +541,7 @@ vendor/bin/regex lint '/^[A-z]+$/'           # errors and likely mistakes; --all
 vendor/bin/regex explain '/^(?<y>\d{4})$/'   # in plain English
 vendor/bin/regex optimize '/[0-9][0-9]+/'    # /\d\d+/ and what changed
 vendor/bin/regex compare '/^\d+$/' '/^\d+$/D'   # not the same: "0\n"; --no-groups
+vendor/bin/regex transpile '/^\d+$/D' --to=go  # javascript, python, go or rust; --code
 vendor/bin/regex lsp                         # the language server for editors
 vendor/bin/regex generate '/[A-Z]{2}\d{3}/' --count=5 --seed=1   # --not, --containing, --min, --max
 vendor/bin/regex redos '/^(a+)+$/'           # the input PCRE gives up on
