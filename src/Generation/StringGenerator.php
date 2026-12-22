@@ -11,7 +11,10 @@ use EugeneErg\RegularExpression\Syntax\Nodes\Alternation;
 use EugeneErg\RegularExpression\Syntax\Nodes\Assertion;
 use EugeneErg\RegularExpression\Syntax\Nodes\Backreference;
 use EugeneErg\RegularExpression\Syntax\Nodes\Callout;
+use EugeneErg\RegularExpression\Syntax\Nodes\CharacterClass;
+use EugeneErg\RegularExpression\Syntax\Nodes\CharacterType;
 use EugeneErg\RegularExpression\Syntax\Nodes\Conditional;
+use EugeneErg\RegularExpression\Syntax\Nodes\ExtendedCharacterClass;
 use EugeneErg\RegularExpression\Syntax\Nodes\Group;
 use EugeneErg\RegularExpression\Syntax\Nodes\Literal;
 use EugeneErg\RegularExpression\Syntax\Nodes\OptionSetting;
@@ -20,6 +23,7 @@ use EugeneErg\RegularExpression\Syntax\Nodes\Quantified;
 use EugeneErg\RegularExpression\Syntax\Nodes\Sequence;
 use EugeneErg\RegularExpression\Syntax\Nodes\Subroutine;
 use EugeneErg\RegularExpression\Syntax\Nodes\SyntaxNode;
+use EugeneErg\RegularExpression\Syntax\Nodes\UnicodeProperty;
 use EugeneErg\RegularExpression\Syntax\Nodes\Verb;
 use EugeneErg\RegularExpression\Text\Utf8;
 use LogicException;
@@ -90,8 +94,8 @@ final class StringGenerator
     private bool $simplest = false;
 
     /**
-     * @var WeakMap<Pattern, array{bool, list<string>, array<int|string, Group>, array<string, list<int>>, array<int, non-empty-list<Group>>, Lengths}>
-     *                                                                                                                                                  what is worked out once for each pattern seen
+     * @var WeakMap<Pattern, array{bool, list<string>, array<int|string, Group>, array<string, list<int>>, array<int, non-empty-list<Group>>, Plan}>
+     *                                                                                                                                               what is worked out once for each pattern seen
      */
     private WeakMap $prepared;
 
@@ -105,7 +109,7 @@ final class StringGenerator
      */
     private WeakMap $wholes;
 
-    private Lengths|null $lengths = null;
+    private Plan|null $plan = null;
 
     // the state of one walk
     private bool $utf = false;
@@ -384,6 +388,14 @@ final class StringGenerator
     }
 
     /**
+     * Whether a part makes one character: classes, types, properties, the dot.
+     */
+    private static function isCharacter(SyntaxNode $node): bool
+    {
+        return $node instanceof CharacterClass || $node instanceof CharacterType || $node instanceof UnicodeProperty || $node instanceof ExtendedCharacterClass;
+    }
+
+    /**
      * A string the whole pattern matches.
      *
      *     $generator->generate(RegularExpression::fromPattern('/\w+/'), minLength: 8, maxLength: 12);
@@ -401,14 +413,19 @@ final class StringGenerator
     {
         self::checkLengths($minLength, $maxLength);
         $whole = $this->wholeMatch($regex);
-        [$lowest, $highest] = $this->lengths($regex, $minLength, $maxLength);
+        $body = $regex->syntaxTree()->body;
         $aim = $minLength !== null || $maxLength !== null;
+        $this->start($regex);
+        [$lowest, $highest] = !$aim && $this->plan()->checked ? [0, 0] : $this->lengths($regex, $minLength, $maxLength);
+        $this->plan()->checked = $this->plan()->checked || !$aim;
 
         for ($attempt = 0; $attempt < $this->attempts; ++$attempt) {
-            $this->start($regex);
+            if ($attempt > 0) {
+                $this->start($regex);
+            }
 
             try {
-                $result = $this->node($regex->syntaxTree()->body, $aim ? $this->randomizer->getInt($lowest, $highest) : null);
+                $result = $this->node($body, $aim ? $this->randomizer->getInt($lowest, $highest) : null);
             } catch (Unsatisfiable) {
                 continue;
             } catch (Accepted $accepted) {
@@ -416,7 +433,7 @@ final class StringGenerator
                 $result = $accepted->text;
             }
 
-            if ($this->fits($result, $minLength, $maxLength) && preg_match($whole, $result) === 1) {
+            if ((!$aim || $this->fits($result, $minLength, $maxLength)) && preg_match($whole, $result) === 1) {
                 return $result;
             }
         }
@@ -603,7 +620,6 @@ final class StringGenerator
      */
     private function lengths(RegularExpression $regex, int|null $minLength, int|null $maxLength): array
     {
-        $this->start($regex);
         $patternMin = $this->partLengths()->min($regex->syntaxTree()->body);
         // a pattern that never ends is left to the attempts to find out
         $patternMin = $patternMin === Lengths::IMPOSSIBLE ? $regex->minLength() : $patternMin;
@@ -630,9 +646,14 @@ final class StringGenerator
         return [$lowest, $highest];
     }
 
+    private function plan(): Plan
+    {
+        return $this->plan ?? throw new LogicException('The generator has not started on a pattern.');
+    }
+
     private function partLengths(): Lengths
     {
-        return $this->lengths ?? throw new LogicException('The generator has not started on a pattern.');
+        return $this->plan()->lengths;
     }
 
     private function fits(string $string, int|null $minLength, int|null $maxLength): bool
@@ -775,7 +796,7 @@ final class StringGenerator
         $tree = $regex->syntaxTree();
         // what depends on the pattern only is worked out once for it
         $prepared = $this->prepared[$tree] ??= $this->prepare($regex);
-        [$this->utf, $this->alphabet, $this->groups, $this->names, $this->numbered, $this->lengths] = $prepared;
+        [$this->utf, $this->alphabet, $this->groups, $this->names, $this->numbered, $this->plan] = $prepared;
         $modifiers = $regex->modifiers;
         $this->caseless = str_contains($modifiers, 'i');
         $this->dotAll = str_contains($modifiers, 's');
@@ -793,7 +814,7 @@ final class StringGenerator
     }
 
     /**
-     * @return array{bool, list<string>, array<int|string, Group>, array<string, list<int>>, array<int, non-empty-list<Group>>, Lengths}
+     * @return array{bool, list<string>, array<int|string, Group>, array<string, list<int>>, array<int, non-empty-list<Group>>, Plan}
      */
     private function prepare(RegularExpression $regex): array
     {
@@ -811,7 +832,7 @@ final class StringGenerator
             $this->groups,
             $this->names,
             $this->numbered,
-            new Lengths($regex->syntaxTree()->body, $this->groups, $this->names, $this->numbered),
+            new Plan(new Lengths($regex->syntaxTree()->body, $this->groups, $this->names, $this->numbered)),
         ];
     }
 
@@ -855,8 +876,16 @@ final class StringGenerator
     private function alternation(Alternation $alternation, int|null $aim): string
     {
         $branches = $alternation->branches;
+
+        if (count($branches) === 1) {
+            // a choice of one takes a random number too: with the same seed the strings stay as they were
+            $this->randomizer->getInt(0, 0);
+
+            return $this->sequence($branches[0], $aim);
+        }
+
         // a branch with an end anchor that more text must follow can never match: (\s|$)x
-        $open = array_values(array_filter($branches, fn (Sequence $branch): bool => !$this->ended($branch)));
+        $open = array_values(array_filter($branches, fn (Sequence $branch): bool => !$this->plan()->hasEnd($branch) || !$this->ended($branch)));
         $branches = $open === [] ? $branches : $open;
 
         if ($aim !== null) {
@@ -942,18 +971,10 @@ final class StringGenerator
         $captures = $this->captures;
         $options = [$this->caseless, $this->dotAll, $this->multiline];
         $items = $sequence->items;
-        // the fewest and the most characters of the items after each one
-        $restMin = [];
-        $restMax = [];
-        $min = 0;
-        $max = 0;
+        [$restMin, $restMax, $plain] = $this->plan()->sequence($sequence);
 
-        for ($i = count($items) - 1; $i >= 0; --$i) {
-            $restMin[$i] = $min;
-            $restMax[$i] = $max;
-            $min = min(Lengths::IMPOSSIBLE, $min + $this->partLengths()->min($items[$i]));
-            $itemMax = $this->partLengths()->max($items[$i]);
-            $max = $max === null || $itemMax === null ? null : $max + $itemMax;
+        if ($plain && $aim === null) {
+            return $this->plain($items, $restMin);
         }
 
         ++$this->depth;
@@ -1012,6 +1033,47 @@ final class StringGenerator
             $this->before = $outer;
             $this->following = $following;
         }
+    }
+
+    /**
+     * Parts that only follow one another, with no length to aim at: there is nothing to check between them.
+     *
+     * @param list<SyntaxNode> $items
+     * @param list<int> $restMin the fewest characters after each
+     *
+     * @throws Accepted (*ACCEPT) was reached
+     * @throws Unsatisfiable
+     */
+    private function plain(array $items, array $restMin): string
+    {
+        $outer = $this->before;
+        $following = $this->following;
+        $result = '';
+        ++$this->depth;
+
+        try {
+            foreach ($items as $i => $item) {
+                if ($item instanceof Literal) {
+                    $result .= $this->literal($item);
+
+                    continue;
+                }
+
+                $this->before = $outer . $result;
+                $this->following = min(Lengths::IMPOSSIBLE, $following + $restMin[$i]);
+                $result .= $this->node($item);
+            }
+        } catch (Accepted $accepted) {
+            $accepted->text = $result . $accepted->text;
+
+            throw $accepted;
+        } finally {
+            --$this->depth;
+            $this->before = $outer;
+            $this->following = $following;
+        }
+
+        return $result;
     }
 
     /**
@@ -1120,6 +1182,10 @@ final class StringGenerator
             $times = $this->randomizer->getInt($quantified->min, max($quantified->min, $quantified->max ?? $quantified->min + $this->maxRepetition));
         } else {
             $times = $this->times($quantified, $aim, $min, $max);
+        }
+
+        if ($aim === null && !$this->simplest && self::isCharacter($node)) {
+            return $times === 0 ? '' : $this->several($node, $times);
         }
 
         $result = '';
@@ -1328,14 +1394,62 @@ final class StringGenerator
     }
 
     /**
-     * One character the part allows: classes, types, properties, the dot.
+     * One character the part allows.
      *
-     * @throws Accepted (*ACCEPT) was reached
      * @throws Unsatisfiable
      */
     private function character(SyntaxNode $node): string
     {
-        $regex = "\x01\\A(?:" . $node . ")\\z\x01" . $this->flags();
+        $characters = $this->allowed($node);
+
+        return $this->simplest ? self::plainest($characters) : $characters[$this->randomizer->getInt(0, count($characters) - 1)];
+    }
+
+    /**
+     * Several characters the part allows.
+     *
+     * @throws Unsatisfiable
+     */
+    private function several(SyntaxNode $node, int $times): string
+    {
+        $this->steps += $times;
+
+        if ($this->steps > self::STEPS || $times > $this->maxLength) {
+            throw new Unsatisfiable();
+        }
+
+        $characters = $this->allowed($node);
+        $last = count($characters) - 1;
+        $result = '';
+
+        while (--$times >= 0) {
+            $result .= $characters[$this->randomizer->getInt(0, $last)];
+        }
+
+        if (strlen($result) > $this->maxLength) {
+            throw new Unsatisfiable();
+        }
+
+        return $result;
+    }
+
+    /**
+     * The characters the part allows, from printable ASCII first.
+     *
+     * @return non-empty-list<string>
+     *
+     * @throws Unsatisfiable there are none
+     */
+    private function allowed(SyntaxNode $node): array
+    {
+        $flags = $this->flags();
+        $known = $this->plan()->characters[spl_object_id($node)][$flags] ?? null;
+
+        if ($known !== null) {
+            return $known;
+        }
+
+        $regex = "\x01\\A(?:" . $node . ")\\z\x01" . $flags;
 
         if (!isset(self::$characters[$regex])) {
             if (count(self::$characters) >= self::CACHE) {
@@ -1359,7 +1473,7 @@ final class StringGenerator
             throw new Unsatisfiable();
         }
 
-        return $this->simplest ? self::plainest($characters) : $characters[$this->randomizer->getInt(0, count($characters) - 1)];
+        return $this->plan()->characters[spl_object_id($node)][$flags] = $characters;
     }
 
     private function setOptions(string $on, string $off, bool $reset): string

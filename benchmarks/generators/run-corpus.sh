@@ -3,7 +3,7 @@
 # and prints the outcomes and the median time of a string that the pattern matches.
 set -e
 cd "$(dirname "$0")"
-composer install --quiet
+[ -d vendor ] || composer install --quiet
 seq 0 $(($(wc -l < corpus/corpus.jsonl) - 1)) > corpus-lines.txt
 
 for generator in ours phpregex reverse regrev faker; do

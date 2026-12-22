@@ -507,8 +507,8 @@ A pattern written for the regular expressions of another language, matching the 
 use EugeneErg\RegularExpression\Transpile\{Dialect, Transpiler};
 
 $transpilation = (new Transpiler())->transpile(RegularExpression::fromPattern('/^(?<id>\d++)-\w+$/D'), Dialect::Python);
-$transpilation->pattern;   // ^(?P<id>[0-9]++)-[0-9A-Z_a-z]+\Z
-$transpilation->code;      // re.compile(r'^(?P<id>[0-9]++)-[0-9A-Z_a-z]+\Z')
+$transpilation->pattern;   // ^(?P<id>(?>[0-9]+))-[0-9A-Z_a-z]+\Z
+$transpilation->code;      // re.compile(r'^(?P<id>(?>[0-9]+))-[0-9A-Z_a-z]+\Z')
 $transpilation->notes;     // ['Find with search(): …', 'Python 3.11 or later: …']
 
 (new Transpiler())->transpile(RegularExpression::fromPattern('/^\d++$/D'), Dialect::Go)->code;   // regexp.MustCompile(`^\d+\z`)

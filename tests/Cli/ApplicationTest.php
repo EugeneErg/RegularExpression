@@ -86,7 +86,7 @@ final class ApplicationTest extends TestCase
 
         yield 'transpile' => [['transpile', '/^\\d++$/D', '--to=go'], 0, "^\\d+\\z\n"];
 
-        yield 'transpile: the code' => [['transpile', '/^\\d++$/D', '--to=python', '--code'], 0, "re.compile(r'^[0-9]++\\Z')\n"];
+        yield 'transpile: the code' => [['transpile', '/^\\d++$/D', '--to=python', '--code'], 0, "re.compile(r'^(?>[0-9]+)\\Z')\n"];
 
         yield 'transpile: what Go has not' => [['transpile', '/a(?=b)/', '--to=go'], 1, ''];
 

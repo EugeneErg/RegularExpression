@@ -3,7 +3,7 @@
 # pattern with a 10 s limit, and counts the outcomes.
 set -e
 cd "$(dirname "$0")"
-composer install --quiet
+[ -d vendor ] || composer install --quiet
 php feasible.php > feasible.txt
 echo "$(wc -l < feasible.txt) patterns"
 

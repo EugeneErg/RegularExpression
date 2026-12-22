@@ -49,7 +49,7 @@ final class TranspilerTest extends TestCase
 
         yield '$ at the end' => ['/a$|(b$)/', Dialect::Go, 'a\\n?\\z|(b\\n?\\z)'];
 
-        yield 'possessive in Python' => ['/a++b/', Dialect::Python, 'a++b'];
+        yield 'possessive in Python' => ['/a++b/', Dialect::Python, '(?>a+)b'];
 
         yield 'possessive, proven greedy' => ['/a++b/', Dialect::Go, 'a+b'];
 

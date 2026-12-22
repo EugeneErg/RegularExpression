@@ -24,7 +24,7 @@ use function strlen;
  * A PCRE pattern written for another language, matching the same strings:
  *
  *     $python = (new Transpiler())->transpile(RegularExpression::fromPattern('/^\w++$/D'), Dialect::Python);
- *     $python->code;   // re.compile(r'^[0-9A-Z_a-z]++\Z')
+ *     $python->code;   // re.compile(r'^(?>[0-9A-Z_a-z]+)\Z')
  *
  * What the languages read otherwise is written out. What a language does not have is refused, all of
  * it at once; an atomic group or a possessive repeat for Go and Rust, which have none, only unless
