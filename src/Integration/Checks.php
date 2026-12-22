@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace EugeneErg\RegularExpression\Integration;
 
+use EugeneErg\RegularExpression\Automata\Comparer;
 use EugeneErg\RegularExpression\Lint\Finding;
 use EugeneErg\RegularExpression\Lint\Linter;
 use EugeneErg\RegularExpression\Pcre\PhpRange;
@@ -13,10 +14,12 @@ use EugeneErg\RegularExpression\RegularExpression;
 use EugeneErg\RegularExpression\RegularExpressionException;
 use EugeneErg\RegularExpression\Text\Utf8;
 use InvalidArgumentException;
-use PhpParser\Node\Expr\FuncCall;
+use PhpParser\Node;
 
+use function count;
 use function in_array;
 use function json_encode;
+use function ord;
 use function preg_replace;
 use function sprintf;
 
@@ -39,17 +42,25 @@ final class Checks
     private const NOT_FOR_FRAGMENTS = ['modifier.unused', 'anchor.dollarNewline'];
 
     /**
+     * the steps given to the proof that a fix matches the same.
+     */
+    private const STEPS = 20_000;
+
+    /**
      * @var array<string, list<array{string, string}>> the reports for each pattern checked
      */
     private array $checked = [];
 
     private readonly Linter $linter;
 
+    private readonly PatternCalls $calls;
+
     /**
      * @param list<string> $without the codes of the findings not reported, such as "class.single"
      * @param string|null $php the PHP versions the project runs on, as in composer.json: ">=8.1"; null: not judged
+     * @param list<string> $calls the calls of the project's own that are given a pattern: "App\Str::matches#1"
      *
-     * @throws InvalidArgumentException $php is no constraint
+     * @throws InvalidArgumentException $php is no constraint, or one of $calls names no call
      */
     public function __construct(
         public readonly bool $lint = true,
@@ -58,7 +69,9 @@ final class Checks
         public readonly float $reDoSSeconds = 1.0,
         public readonly array $without = [],
         string|null $php = null,
+        array $calls = [],
     ) {
+        $this->calls = new PatternCalls($calls);
         $linter = Linter::default()->without(...$without);
         $this->linter = $php === null || $php === '' ? $linter : $linter->forPhp(PhpRange::of($php));
     }
@@ -68,18 +81,59 @@ final class Checks
         return 'Invalid regular expression: ' . preg_replace('{^preg_match\\(\\): }', '', $exception->getMessage()) . '.';
     }
 
+    /**
+     * A pattern as it is said in a message: on one line, not longer than reads, bytes that are no text as \xHH.
+     */
+    public static function shown(string $pattern): string
+    {
+        $shown = (string) preg_replace('{[ \\t]*+[\\r\\n]\\s*+}', ' ', $pattern);
+
+        if (preg_match('{^.*+$}Dsu', $shown) !== 1) {
+            $shown = (string) preg_replace_callback('{[\\x80-\\xFF]}', static fn (array $byte): string => sprintf('\\x%02X', ord($byte[0])), $shown);
+        }
+
+        return Utf8::length($shown) > 120 ? Utf8::substring($shown, 0, 100) . '…' . Utf8::substring($shown, -15) : $shown;
+    }
+
     private static function finding(Finding $finding): string
     {
-        $message = sprintf('%s, at %s.', $finding->message, $finding->part);
+        $message = sprintf('%s, at %s.', $finding->message, self::shown($finding->part));
 
         if ($finding->fix !== null) {
-            $message .= $finding->fix === '' ? ' It can be left out.' : sprintf(' Write %s instead.', $finding->fix);
+            $message .= $finding->fix === '' ? ' It can be left out.' : sprintf(' Write %s instead.', self::shown($finding->fix));
         }
 
         return $message;
     }
 
-    private static function vulnerability(string $source, Vulnerability $vulnerability): string
+    /**
+     * The repeat made possessive avoids it: whether the pattern then matches the same is proven where it can be.
+     */
+    private static function remedy(RegularExpression $regex, Vulnerability $vulnerability): string
+    {
+        $utf8 = str_contains($regex->modifiers, 'u');
+        $before = $utf8 ? Utf8::substring($regex->pattern, 0, $vulnerability->offset) : substr($regex->pattern, 0, $vulnerability->offset);
+        $after = $utf8
+            ? Utf8::substring($regex->pattern, $vulnerability->offset + $vulnerability->length)
+            : substr($regex->pattern, $vulnerability->offset + $vulnerability->length);
+
+        try {
+            $same = (new Comparer(self::STEPS))->same($regex, new RegularExpression($before . $vulnerability->fix . $after, $regex->modifiers))->holds;
+        } catch (RegularExpressionException) {
+            $same = null;
+        }
+
+        return match ($same) {
+            true => sprintf('Write %s: it avoids that and matches the same.', self::shown($vulnerability->fix)),
+            false => 'The repeat has to give characters back, so a possessive one would not match the same: write the pattern another way.',
+            null => sprintf('%s avoids it, if the repeat never has to give characters back.', self::shown($vulnerability->fix)),
+        };
+    }
+
+    /**
+     * @param int $more the other parts of the pattern found
+     */
+    private static function vulnerability(RegularExpression $regex, Vulnerability $vulnerability, int $more): string
     {
         $length = Utf8::length($vulnerability->attack);
         $attack = $length > 40
@@ -87,14 +141,15 @@ final class Checks
             : $vulnerability->attack;
 
         return sprintf(
-            '%s can backtrack without end (%s ReDoS) at %s: %s. An input of %d characters exhausts the backtrack limit: %s. %s avoids it, if the repeat never has to give characters back.',
-            $source,
+            '%s can backtrack without end (%s ReDoS) at %s: %s. An input of %d characters exhausts the backtrack limit: %s. %s%s',
+            self::shown((string) $regex),
             $vulnerability->kind,
-            $vulnerability->part,
+            self::shown($vulnerability->part),
             $vulnerability->reason,
             $length,
             json_encode($attack, JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES|JSON_INVALID_UTF8_SUBSTITUTE|JSON_THROW_ON_ERROR),
-            $vulnerability->fix,
+            self::remedy($regex, $vulnerability),
+            $more === 0 ? '' : sprintf(' So can %d more of its parts.', $more),
         );
     }
 
@@ -109,14 +164,11 @@ final class Checks
             return [];
         }
 
-        $source = (string) $regex;
-        $messages = [];
+        $found = (new Detector())->find($regex, $this->reDoSSeconds);
+        // one report for a pattern: the worst of its parts
+        usort($found, static fn (Vulnerability $one, Vulnerability $other): int => ($other->kind === Vulnerability::EXPONENTIAL) <=> ($one->kind === Vulnerability::EXPONENTIAL));
 
-        foreach ((new Detector())->find($regex, $this->reDoSSeconds) as $vulnerability) {
-            $messages[] = self::vulnerability($source, $vulnerability);
-        }
-
-        return $messages;
+        return $found === [] ? [] : [self::vulnerability($regex, $found[0], count($found) - 1)];
     }
 
     /**
@@ -132,7 +184,7 @@ final class Checks
             return [];
         }
 
-        $source = (string) $regex;
+        $source = self::shown((string) $regex);
         $found = [];
 
         foreach ($this->linter->lint($regex, 0) as $finding) {
@@ -145,20 +197,34 @@ final class Checks
     }
 
     /**
-     * A preg_*() call: whether its patterns compile, the linter, ReDoS, the references in its replacements.
-     *
-     * @return list<array{string, string}> message and kind: "invalid", "redos", "replacement" or the linter's rule
+     * The call the node is, when it is one that is given a pattern.
      */
-    public function preg(FuncCall $call, Values $values): array
+    public function call(Node $node, Values $values): PatternCall|null
+    {
+        return $this->calls->of($node, $values);
+    }
+
+    /**
+     * A call given patterns: whether they compile, the linter, ReDoS, the references in its replacements.
+     *
+     * @return list<array{string, string}> message and kind: "invalid", "redos", "replacement", "quote.delimiter" or the linter's rule
+     */
+    public function patterns(PatternCall $call, Values $values): array
     {
         $found = [];
 
-        foreach (PregCalls::patterns($call, $values) as $pattern) {
+        foreach (PatternCalls::patterns($call, $values) as $pattern) {
             $found = [...$found, ...$this->checked["preg\0" . $pattern] ??= $this->checkPreg($pattern)];
         }
 
+        if ($this->lint && !in_array('quote.delimiter', $this->without, true)) {
+            foreach (PatternCalls::quoting($call, $values) as $message) {
+                $found[] = [$message, 'quote.delimiter'];
+            }
+        }
+
         if ($this->lint && !in_array('replacement', $this->without, true)) {
-            foreach (PregCalls::replacements($call, $values) as $message) {
+            foreach (PatternCalls::replacements($call, $values) as $message) {
                 $found[] = [$message, 'replacement'];
             }
         }
@@ -188,7 +254,7 @@ final class Checks
 
             return [...$this->lint($regex), ...array_map(static fn (string $message): array => [$message, 'redos'], $this->reDoS($regex))];
         } catch (RegularExpressionException $exception) {
-            return [[$pattern . ': ' . self::invalid($exception), 'invalid']];
+            return [[self::shown($pattern) . ': ' . self::invalid($exception), 'invalid']];
         }
     }
 
@@ -197,7 +263,7 @@ final class Checks
      */
     private function checkFramework(FrameworkPattern $pattern): array
     {
-        $prefix = sprintf('%s %s: ', $pattern->where, $pattern->source);
+        $prefix = sprintf('%s %s: ', $pattern->where, self::shown($pattern->source));
 
         try {
             // a route's part is compiled by Symfony's router as {^…(?P<name>part)…$}sDu, its ^ and $ taken off;

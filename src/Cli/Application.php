@@ -82,7 +82,7 @@ final class Application
         'transpile' => 'the pattern for another language: --to=javascript, python, go or rust; --code for the expression that compiles it',
         'lsp' => 'a language server for editors: findings as you write, a pattern in words, fixes',
         'mcp' => 'a server for coding agents (Model Context Protocol): check, run, compare, explain and write patterns',
-        'scan' => 'the patterns in PHP files and directories, checked by lint and redos; --all, --json, --github, --no-redos, --without=code,code, --seconds=1, --php=">=8.1"',
+        'scan' => 'the patterns in PHP files and directories, checked by lint and redos; --all, --json, --github, --no-redos, --without=code,code, --seconds=1, --php=">=8.1", --call="App\\Str::matches#1" for a call of your own given a pattern, --unread for those known only at run time',
     ];
 
     /**
@@ -162,7 +162,7 @@ final class Application
         $patterns = [];
 
         foreach ($arguments as $argument) {
-            if (preg_match('{^--(all|json|github|no-redos|no-groups|without|not|containing|count|min|max|seed|seconds|to|code|php)(?:=(.*))?$}s', $argument, $match) === 1) {
+            if (preg_match('{^--(all|json|github|no-redos|no-groups|without|not|containing|count|min|max|seed|seconds|to|code|php|call|unread)(?:=(.*))?$}s', $argument, $match) === 1) {
                 $options[$match[1]] = $match[2] ?? true;
             } elseif ($argument === '--') {
                 continue;
@@ -358,28 +358,38 @@ final class Application
         try {
             $php = self::php($options);
 
-            if ($php !== null) {
-                PhpRange::of($php);
-            }
+            $scanner = new Scanner(new Checks(
+                simplifications: isset($options['all']),
+                reDoS: !isset($options['no-redos']),
+                reDoSSeconds: (float) ($options['seconds'] ?? 1.0),
+                without: self::without($options),
+                php: $php,
+                calls: is_string($options['call'] ?? null) ? explode(',', $options['call']) : [],
+            ));
         } catch (InvalidArgumentException $exception) {
             fwrite($this->errors, 'regex scan: ' . $exception->getMessage() . PHP_EOL);
 
             return 2;
         }
 
-        $scanner = new Scanner(new Checks(
-            simplifications: isset($options['all']),
-            reDoS: !isset($options['no-redos']),
-            reDoSSeconds: (float) ($options['seconds'] ?? 1.0),
-            without: self::without($options),
-            php: $php,
-        ));
         $reports = [];
         $unread = false;
+        $dynamic = 0;
+        $files = Scanner::files($paths);
 
-        foreach (Scanner::files($paths) as $file) {
+        foreach ($files as $file) {
+            $scanner->learn((string) file_get_contents($file));
+        }
+
+        foreach ($files as $file) {
             try {
                 foreach ($scanner->scan((string) file_get_contents($file)) as [$line, $message, $kind]) {
+                    if ($kind === 'unread' && !isset($options['unread'])) {
+                        ++$dynamic;
+
+                        continue;
+                    }
+
                     $reports[] = ['file' => $file, 'line' => $line, 'kind' => $kind, 'message' => $message];
                 }
             } catch (Error $error) {
@@ -405,6 +415,10 @@ final class Application
 
             if ($reports === [] && !isset($options['github'])) {
                 $this->write('nothing found');
+            }
+
+            if ($dynamic > 0 && !isset($options['github'])) {
+                $this->write(sprintf('%d %s a pattern known only at run time, not checked; --unread lists them', $dynamic, $dynamic === 1 ? 'call is given' : 'calls are given'));
             }
         }
 

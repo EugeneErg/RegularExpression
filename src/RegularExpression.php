@@ -80,13 +80,15 @@ final class RegularExpression implements JsonSerializable, Stringable
     public static function fromPattern(string $pattern): self
     {
         self::compile($pattern);
+        // PHP passes over white space before the delimiter, and spaces and line breaks among the modifiers
+        $pattern = ltrim($pattern, " \t\n\r\v\f");
         $open = $pattern[0];
         $close = self::MIRROR_DELIMITERS[$open] ?? $open;
         // \A…\z and "s": the pattern may hold line breaks (x mode comments)
-        preg_match('{\\A' . preg_quote($open, '{') . '(?<pattern>.*)' . preg_quote($close, '{') . '(?<modifiers>[a-zA-Z]*)\\z}s', $pattern, $match);
+        preg_match('{\\A' . preg_quote($open, '{') . '(?<pattern>.*)' . preg_quote($close, '{') . '(?<modifiers>[a-zA-Z \\n\\r]*)\\z}s', $pattern, $match);
         $body = $match['pattern'] ?? '';
 
-        return new self($open === $close ? str_replace('\\' . $open, $open, $body) : $body, $match['modifiers'] ?? '', $open);
+        return new self($open === $close ? str_replace('\\' . $open, $open, $body) : $body, str_replace([' ', "\n", "\r"], '', $match['modifiers'] ?? ''), $open);
     }
 
     /**

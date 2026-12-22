@@ -63,7 +63,7 @@ final class PluginTest extends TestCase
     {
         $this->assertSame([
             [15, 'InvalidRegularExpression', 'Invalid regular expression: Compilation failed: missing closing parenthesis at offset 1.'],
-            [16, 'RegularExpressionReDoS', '/^(a+)+$/ can backtrack without end (exponential ReDoS) at (a+)+: it repeats a part that repeats itself: a run of text can be split between the two in very many ways. An input of 33 characters exhausts the backtrack limit: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa!". (a+)++ avoids it, if the repeat never has to give characters back.'],
+            [16, 'RegularExpressionReDoS', '/^(a+)+$/ can backtrack without end (exponential ReDoS) at (a+)+: it repeats a part that repeats itself: a run of text can be split between the two in very many ways. An input of 33 characters exhausts the backtrack limit: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa!". Write (a+)++: it avoids that and matches the same.'],
             [17, 'RegularExpressionLint', '/[A-z]+/: the range A-z takes the punctuation between letters and digits too, at A-z. Write A-Za-z instead.'],
             [18, 'InvalidRegularExpression', 'Invalid regular expression: Unknown modifier \'Q\'.'],
             [27, 'RegularExpressionLint', 'Laravel route where() for {code} [A-z]+: the range A-z takes the punctuation between letters and digits too, at A-z. Write A-Za-z instead.'],

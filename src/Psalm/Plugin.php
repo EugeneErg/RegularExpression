@@ -31,7 +31,8 @@ use const PREG_SPLIT_NO_EMPTY;
  * those of the PHPStan extension: reDoS, reDoSSeconds, lint, lintSimplifications, preg, frameworks, and
  * lintWithout, the codes to leave out, separated by commas or spaces:
  * <lintWithout>class.single, alternation.characters</lintWithout>; and php, the versions the project runs on,
- * to be told what of a pattern some of them refuse: <php>^8.1</php>.
+ * to be told what of a pattern some of them refuse: <php>^8.1</php>; and calls, those of the
+ * project's own that are given a pattern: <calls>App\Str::matches#1</calls>.
  */
 final class Plugin implements PluginEntryPointInterface
 {
@@ -44,6 +45,7 @@ final class Plugin implements PluginEntryPointInterface
             self::number($config, 'reDoSSeconds', 1.0),
             self::codes($config, 'lintWithout'),
             self::setting($config, 'php'),
+            self::codes($config, 'calls'),
         );
         Hooks::$preg = self::flag($config, 'preg', true);
         Hooks::$frameworks = self::flag($config, 'frameworks', true);

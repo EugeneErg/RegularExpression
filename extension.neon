@@ -11,7 +11,9 @@
 # callback of replace() get types that know the groups.
 #
 # The likely mistakes and ReDoS are looked for in the patterns of preg_*() calls too, and $2 in a replacement
-# for a pattern without a second group (preg: false to switch it off).
+# for a pattern without a second group (preg: false to switch it off); and in those of composer/pcre, nette/utils,
+# spatie/regex, Laravel's and Symfony's strings, Symfony's Finder, PHPUnit, Pest, webmozart/assert, beberlei/assert
+# and Respect\Validation. Calls of your own are named: calls: ['App\Str::matches#1'], the pattern being the second argument.
 #
 # php: '>=8.1' tells what of a pattern some of these versions refuse, by the PCRE each brings.
 #
@@ -27,6 +29,7 @@ parameters:
         lintSimplifications: false
         lintWithout: []
         php: null
+        calls: []
         preg: true
         frameworks: true
 
@@ -38,6 +41,7 @@ parametersSchema:
         lintSimplifications: bool()
         lintWithout: listOf(string())
         php: schema(string(), nullable())
+        calls: listOf(string())
         preg: bool()
         frameworks: bool()
     ])
@@ -91,6 +95,7 @@ services:
             reDoSSeconds: %regularExpression.reDoSSeconds%
             without: %regularExpression.lintWithout%
             php: %regularExpression.php%
+            calls: %regularExpression.calls%
         tags: [phpstan.rules.rule]
 
 rules:

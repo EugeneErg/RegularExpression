@@ -11,6 +11,7 @@ use EugeneErg\RegularExpression\Syntax\Nodes\Alternation;
 use EugeneErg\RegularExpression\Syntax\Nodes\Assertion;
 use EugeneErg\RegularExpression\Syntax\Nodes\ClassItem;
 use EugeneErg\RegularExpression\Syntax\Nodes\Conditional;
+use EugeneErg\RegularExpression\Syntax\Nodes\Literal;
 use EugeneErg\RegularExpression\Syntax\Nodes\Sequence;
 use EugeneErg\RegularExpression\Syntax\Nodes\SyntaxNode;
 use EugeneErg\RegularExpression\Syntax\Walker;
@@ -58,18 +59,29 @@ final class AnchoredBranches implements NodeRule
             return;
         }
 
-        $loose = false;
+        $words = false;
 
         foreach (array_slice($branches, 1, -1) as $branch) {
-            $loose = $loose || !Walker::any($branch, static fn (SyntaxNode|ClassItem $node): bool => $node instanceof Assertion);
+            // ^a_|_b_|^c$|_d$: each branch is anchored as it is meant
+            if (Walker::any($branch, static fn (SyntaxNode|ClassItem $node): bool => $node instanceof Assertion)) {
+                return;
+            }
+
+            $words = $words || array_filter($branch->items, static fn (SyntaxNode $node): bool => $node instanceof Literal) !== [];
         }
 
-        if (!$loose) {
+        // ^[-_]+|[^a-z]+|[-_]+$: characters taken out, at the ends and between; a list of values has words
+        if (!$words) {
             return;
         }
 
         $branches[0] = new Sequence(...array_slice($branches[0]->items, 1));
         $branches[$count - 1] = new Sequence(...array_slice($branches[$count - 1]->items, 0, -1));
+
+        // ^x|…|x$: the same at either end, as a check of the ends is written
+        if ((string) $branches[0] === (string) $branches[$count - 1]) {
+            return;
+        }
 
         $check->report(
             'anchor.alternation',

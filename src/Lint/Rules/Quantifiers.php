@@ -74,9 +74,11 @@ final class Quantifiers implements NodeRule
         }
 
         if ($many && Facts::canBeEmpty($node)) {
+            // (?:[^"\\\\]*+|\\\\.)*: a run in a branch, which PCRE stops by itself; ReDoS is looked for on its own
+            $run = $node instanceof Group && (count($node->body->branches) > 1 || count($node->body->branches[0]->items) > 1);
             $check->report(
                 'quantifier.emptyRepeat',
-                Finding::WARNING,
+                $run ? Finding::INFO : Finding::WARNING,
                 'repeats a part that can match nothing: the repeat adds nothing, and can make matching slow',
                 (string) $quantified,
             );

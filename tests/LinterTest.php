@@ -277,6 +277,12 @@ final class LinterTest extends TestCase
      */
     public static function provideKeepsQuietCases(): iterable
     {
+        yield 'branches anchored as meant' => ['/^a_|_b_|_c$|^d$/'];
+
+        yield 'the same at either end' => ['/^[_ ]|[\\r\\n]|[_ ]$/'];
+
+        yield 'characters taken out at the ends and between' => ['/^[0-9_-]+|[^a-z0-9_-]+|[_-]+$/'];
+
         yield 'never, on purpose' => ['/(?!)/'];
 
         yield 'an invisible class' => ['/[\\x{200B}\\x{200D}]/u'];
