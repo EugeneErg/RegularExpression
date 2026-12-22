@@ -432,6 +432,21 @@ The versions come from PCRE2's ChangeLog, from 10.23 on. They are checked agains
 PCRE2 test suite: every pattern 10.42 compiles needs nothing newer, and every one it rejects that a newer PCRE
 compiles needs something newer. `syntaxTree('10.42')` reads a pattern as a given version does.
 
+A project that runs on several versions of PHP says so, and is told what of its patterns some of them refuse:
+
+```bash
+vendor/bin/regex scan src --php='>=8.1'   # --php alone: the versions composer.json here requires
+```
+
+```
+src/Name.php:12: /^\p{Kawi}$/u: PHP 8.1 to 8.3 refuses it with its own PCRE: scripts of a newer Unicode: \p{Kawi} came with PCRE2 10.43 … [php.refused]
+```
+
+`php: '>=8.1'` does it in PHPStan's `regularExpression` parameters, `<php>` in the Psalm plugin, `php` in the options of the
+language server, `Linter::default()->forPhp(PhpRange::of('>=8.1'))` in code. Each version is judged by the PCRE2 it brings
+(`PhpRange::PCRE`: 10.39 in PHP 8.1, 10.44 in 8.4 and 8.5); a PHP built with the system's library has that one. The PHP
+that runs the check must take the pattern itself: run it on the newest.
+
 ## ECMAScript: JavaScript and JSON Schema
 
 A PCRE pattern written in ECMA-262, matching the same strings — for a JSON Schema `pattern`, an OpenAPI
@@ -531,6 +546,45 @@ staying ASCII; `$assumedUtf8` says so, and `new Transpiler(assumeUtf8: false)` r
 Checked by running the engines: `Transpile\DifferentialTest` translates the patterns of both corpora and has Python, Go
 and Rust find each in the subjects of the PCRE2 test suite and in generated strings: the same matches, places and
 groups. `vendor/bin/regex transpile '/^\d++$/D' --to=go --code` does it from the command line.
+
+## Patterns from users
+
+A filter in an admin panel, a rule of an alert: a pattern somebody typed may be mistaken, and may be made to keep the
+server busy. `Guard\PatternGuard` takes it or says what is wrong:
+
+```php
+use EugeneErg\RegularExpression\Guard\{PatternGuard, RejectedPatternException};
+
+$guard = new PatternGuard(delimited: false, modifiers: 'iu', maxLength: 200);
+
+try {
+    $regex = $guard->accept($filter);      // a RegularExpression
+} catch (RejectedPatternException $exception) {
+    $exception->rejection->reason;         // Reason::ReDoS, Reason::Invalid …: stable, to decide on
+    $exception->getMessage();              // The pattern can take too long on some texts because of (a+)+; (a+)++ avoids it.
+}
+
+$guard->check($filter);                    // the Rejection, or null
+```
+
+It refuses what PCRE does not compile, what is too long, modifiers not allowed, a pattern an input was found for that
+PCRE gives up on, and, unless `advanced: true`, recursion, verbs, callouts, start options and `\C`. No check finds
+every slow pattern: match with `$regex->matches()`, which throws where PCRE gives up, and texts of a bounded length.
+
+In a form, as a constraint of Symfony's validator or a rule of Laravel's:
+
+```php
+use EugeneErg\RegularExpression\Symfony\ValidPattern;
+
+#[ValidPattern(delimited: false, maxLength: 200)]
+public string $filter;
+```
+
+```php
+use EugeneErg\RegularExpression\Laravel\ValidPattern;
+
+'filter' => ['required', new ValidPattern(new PatternGuard(delimited: false))],
+```
 
 ## Command line
 

@@ -18,6 +18,7 @@ use EugeneErg\RegularExpression\Lint\Rules\Graphemes;
 use EugeneErg\RegularExpression\Lint\Rules\MultibyteWithoutU;
 use EugeneErg\RegularExpression\Lint\Rules\Neighbours;
 use EugeneErg\RegularExpression\Lint\Rules\PcreVersions;
+use EugeneErg\RegularExpression\Lint\Rules\PhpVersions;
 use EugeneErg\RegularExpression\Lint\Rules\PlainGroup;
 use EugeneErg\RegularExpression\Lint\Rules\Proofs;
 use EugeneErg\RegularExpression\Lint\Rules\Quantifiers;
@@ -28,6 +29,7 @@ use EugeneErg\RegularExpression\Lint\Rules\SourceText;
 use EugeneErg\RegularExpression\Lint\Rules\SuspiciousRanges;
 use EugeneErg\RegularExpression\Lint\Rules\UnreachableBranches;
 use EugeneErg\RegularExpression\Lint\Rules\UnusedModifiers;
+use EugeneErg\RegularExpression\Pcre\PhpRange;
 use EugeneErg\RegularExpression\RegularExpression;
 use EugeneErg\RegularExpression\RegularExpressionException;
 use EugeneErg\RegularExpression\Syntax\Context;
@@ -134,6 +136,17 @@ final class Linter implements Visitor
         $linter->rules = [...$this->rules, ...array_values($rules)];
 
         return $linter;
+    }
+
+    /**
+     * The linter for a project that runs on these versions of PHP: it tells what of a pattern some of them
+     * refuse or read otherwise, and not of a change between versions that are not among them.
+     */
+    public function forPhp(PhpRange $range): self
+    {
+        $linter = $this->with(new PhpVersions($range));
+
+        return $range->crosses('10.43') ? $linter : $linter->without('pcre.meaningChanges');
     }
 
     /**

@@ -6,11 +6,13 @@ namespace EugeneErg\RegularExpression\Integration;
 
 use EugeneErg\RegularExpression\Lint\Finding;
 use EugeneErg\RegularExpression\Lint\Linter;
+use EugeneErg\RegularExpression\Pcre\PhpRange;
 use EugeneErg\RegularExpression\ReDoS\Detector;
 use EugeneErg\RegularExpression\ReDoS\Vulnerability;
 use EugeneErg\RegularExpression\RegularExpression;
 use EugeneErg\RegularExpression\RegularExpressionException;
 use EugeneErg\RegularExpression\Text\Utf8;
+use InvalidArgumentException;
 use PhpParser\Node\Expr\FuncCall;
 
 use function in_array;
@@ -41,8 +43,13 @@ final class Checks
      */
     private array $checked = [];
 
+    private readonly Linter $linter;
+
     /**
      * @param list<string> $without the codes of the findings not reported, such as "class.single"
+     * @param string|null $php the PHP versions the project runs on, as in composer.json: ">=8.1"; null: not judged
+     *
+     * @throws InvalidArgumentException $php is no constraint
      */
     public function __construct(
         public readonly bool $lint = true,
@@ -50,7 +57,10 @@ final class Checks
         public readonly bool $reDoS = true,
         public readonly float $reDoSSeconds = 1.0,
         public readonly array $without = [],
+        string|null $php = null,
     ) {
+        $linter = Linter::default()->without(...$without);
+        $this->linter = $php === null || $php === '' ? $linter : $linter->forPhp(PhpRange::of($php));
     }
 
     public static function invalid(RegularExpressionException $exception): string
@@ -125,7 +135,7 @@ final class Checks
         $source = (string) $regex;
         $found = [];
 
-        foreach (Linter::default()->without(...$this->without)->lint($regex, 0) as $finding) {
+        foreach ($this->linter->lint($regex, 0) as $finding) {
             if ($finding->severity !== Finding::INFO || $this->simplifications) {
                 $found[] = [sprintf('%s: %s', $source, self::finding($finding)), $finding->rule];
             }
@@ -195,7 +205,7 @@ final class Checks
             $regex = $pattern->fragment
                 ? new RegularExpression('^(?:' . preg_replace(['{^(?:\\^|\\\\A)}', '{(?<!\\\\)(?:\\$|\\\\[zZ])$}'], '', $pattern->source) . ')$', 'sDu', '#')
                 : RegularExpression::fromPattern($pattern->source);
-            $findings = Linter::default()->without(...$this->without)->lint($regex, $this->reDoS ? $this->reDoSSeconds : 0);
+            $findings = $this->linter->lint($regex, $this->reDoS ? $this->reDoSSeconds : 0);
         } catch (RegularExpressionException $exception) {
             // an offset in the route's pattern is not one in the part
             $message = $pattern->note ?? 'invalid regular expression: ' . preg_replace(['{^preg_match\\(\\): }', $pattern->fragment ? '{ at offset \\d+$}' : '{(?!)}'], '', $exception->getMessage());

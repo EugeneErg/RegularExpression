@@ -10,8 +10,10 @@ use EugeneErg\RegularExpression\Lint\Finding;
 use EugeneErg\RegularExpression\Lint\Linter;
 use EugeneErg\RegularExpression\Optimize\Optimization;
 use EugeneErg\RegularExpression\Optimize\Optimizer;
+use EugeneErg\RegularExpression\Pcre\PhpRange;
 use EugeneErg\RegularExpression\RegularExpression;
 use EugeneErg\RegularExpression\RegularExpressionException;
+use InvalidArgumentException;
 use Random\Engine\Mt19937;
 use Random\Randomizer;
 
@@ -54,13 +56,24 @@ final class Adviser
      */
     private array $shorter = [];
 
+    private readonly Linter $linter;
+
     /**
      * @param bool $notes show what can be written plainer too, as hints
      * @param float $reDoSSeconds for each pattern; 0 leaves the search out
      * @param list<string> $without the codes not shown
+     * @param string|null $php the versions the project runs on: ">=8.1"
      */
-    public function __construct(private readonly bool $notes = true, private readonly float $reDoSSeconds = 0.3, private readonly array $without = [])
+    public function __construct(private readonly bool $notes = true, private readonly float $reDoSSeconds = 0.3, array $without = [], string|null $php = null)
     {
+        $linter = Linter::default()->without(...$without);
+
+        try {
+            $this->linter = $php === null ? $linter : $linter->forPhp(PhpRange::of($php));
+        } catch (InvalidArgumentException) {
+            // a mistyped setting does not take the editor's checks away
+            $this->linter = $linter;
+        }
     }
 
     /**
@@ -256,7 +269,7 @@ final class Adviser
         }
 
         $regex = $pattern->regex;
-        $this->findings[(string) $regex] ??= Linter::default()->without(...$this->without)->lint($regex, $this->reDoSSeconds);
+        $this->findings[(string) $regex] ??= $this->linter->lint($regex, $this->reDoSSeconds);
 
         return array_values(array_filter(
             $this->findings[(string) $regex],
