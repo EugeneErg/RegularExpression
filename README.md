@@ -261,7 +261,7 @@ use EugeneErg\RegularExpression\ReDoS\Detector;
 $v = (new Detector())->find(RegularExpression::fromPattern('/^(\w+\s?)*$/'))[0];
 
 $v->kind;     // "exponential", or "polynomial": as a power of the length
-$v->shortest; // 33: the bytes of the shortest input that is too much; $v->isLikely(): not more than 1,000
+$v->shortest; // 20: the bytes of the shortest input that is too much; $v->isLikely(): not more than 1,000
 $v->jit;      // true: also with PCRE's JIT, which PHP has on where it can
 $v->part;     // "(\w+\s?)*"
 $v->offset;   // 1, and $v->length 9: where it is, in characters of the pattern without its delimiters
