@@ -500,7 +500,8 @@ final class PatternCalls
         $method = strtolower(ltrim((string) strrchr(':' . $name, ':'), ':'));
 
         return preg_match('{^(?:is|to)match$|^test$}D', $method) === 1 && $arguments < 3
-            || preg_match('{^assert(?:not|matches|doesnotmatch)?reg|regex$}', $method) === 1 && $method !== 'expectoutputregex';
+            || preg_match('{^assert(?:not|matches|doesnotmatch)?reg}', $method) === 1
+            || str_ends_with($method, 'regex') && $method !== 'expectoutputregex';
     }
 
     /**
