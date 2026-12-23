@@ -280,8 +280,8 @@ An empty list is not a proof of safety; the search stops after `find($regex, sec
 The linter, `regex scan` and the analysers warn when a text of 1,000 bytes or less is enough. `^(.+)\[(.+)\]$` takes 1,500 and
 more, and is a note: PHP gives up on such a text in milliseconds, and `preg_match()` returns `false`.
 
-On 10,403 patterns of 27 open-source projects, Symfony, Laravel, WordPress, Drupal and Moodle among them, it finds 600 that
-PCRE gives up on, 123 of them with 1,000 bytes or less.
+On 10,403 patterns of 27 open-source projects, Symfony, Laravel, WordPress, Drupal and Moodle among them, it finds 612 that
+PCRE gives up on, 135 of them with 1,000 bytes or less.
 
 ## Linting and optimizing
 
