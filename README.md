@@ -637,6 +637,7 @@ those given to
 ```bash
 vendor/bin/regex scan src config          # file:line: message [rule]; vendor/ and dot directories are skipped
 vendor/bin/regex scan src --all           # the notes too; --no-redos leaves out the ReDoS search
+vendor/bin/regex scan . --exclude=tests    # but the directories and files of that name; also src/Legacy or *Test.php
 vendor/bin/regex scan src --format=github # annotations on the lines of a pull request, in GitHub Actions
 ```
 
@@ -658,7 +659,8 @@ vendor/bin/regex scan src --baseline=regex-baseline.json         # lines may mov
 It exits with 1 when it finds an error or a likely mistake, not for notes, and with 2 when a file does not parse.
 
 A pattern is read where it is written: in the call, a constant of any file scanned, a private property never written, a variable written once, an array walked by
-`foreach`, and what is put together of these. The calls whose pattern is known only at run time are counted, and
+`foreach`, and what is put together of these. Of `'/^' . preg_quote($name, '/') . '[A-z]/'` all is read but the name, which
+is shown as `…`: only what holds whatever it is is reported. The calls whose pattern is known only at run time are counted, and
 `--unread` lists them; in those `preg_quote($value)` without the delimiter, which a value with a `/` breaks, is still
 found (`quote.delimiter`). PHPStan and Psalm, which know the types, read more.
 

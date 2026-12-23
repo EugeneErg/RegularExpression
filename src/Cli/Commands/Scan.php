@@ -77,12 +77,12 @@ final class Scan implements Command
 
     public function description(): string
     {
-        return 'the patterns in PHP files and directories, checked by lint and redos; --all, --format=text, json, github, sarif, gitlab, checkstyle or junit, --baseline=file to report only what is not in it, --write-baseline=file, --no-redos, --without=code,code, --seconds=1, --php=">=8.1", --call="App\\Str::matches#1" for a call of your own given a pattern, --unread for those known only at run time';
+        return 'the patterns in PHP files and directories, checked by lint and redos; --all, --format=text, json, github, sarif, gitlab, checkstyle or junit, --baseline=file to report only what is not in it, --write-baseline=file, --exclude=tests,src/Legacy for what is not scanned, --no-redos, --without=code,code, --seconds=1, --php=">=8.1", --call="App\\Str::matches#1" for a call of your own given a pattern, --unread for those known only at run time';
     }
 
     public function options(): array
     {
-        return ['all', 'json', 'github', 'format', 'baseline', 'write-baseline', 'no-redos', 'without', 'seconds', 'php', 'call', 'unread'];
+        return ['all', 'json', 'github', 'format', 'baseline', 'write-baseline', 'no-redos', 'without', 'seconds', 'php', 'call', 'unread', 'exclude'];
     }
 
     public function run(array $arguments, Options $options, Console $console): int
@@ -106,7 +106,14 @@ final class Scan implements Command
             return 2;
         }
 
-        [$reports, $dynamic, $unread] = $this->reports($scanner, Scanner::files($arguments), $options->has('unread'), $console);
+        // the constants of the files left out are read all the same: others may keep their patterns there
+        $files = Scanner::files($arguments);
+
+        foreach ($files as $file) {
+            $scanner->learn((string) file_get_contents($file));
+        }
+
+        [$reports, $dynamic, $unread] = $this->reports($scanner, Scanner::without($files, $options->list('exclude')), $options->has('unread'), $console);
         $path = $options->text('write-baseline');
 
         if ($path !== null) {
@@ -142,10 +149,6 @@ final class Scan implements Command
         $reports = [];
         $dynamic = 0;
         $unread = false;
-
-        foreach ($files as $file) {
-            $scanner->learn((string) file_get_contents($file));
-        }
 
         foreach ($files as $file) {
             try {

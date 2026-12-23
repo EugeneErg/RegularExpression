@@ -258,6 +258,38 @@ final class PatternCallsTest extends TestCase
     }
 
     #[Test]
+    #[DataProvider('provideReadsWhatIsAroundAQuotedTextCases')]
+    public function readsWhatIsAroundAQuotedText(string $code, string $messages): void
+    {
+        $this->assertSame($messages, implode(' ; ', array_map(
+            static fn (array $found): string => explode(': ', $found['message'])[0] . ' ' . $found['kind'],
+            self::scan(self::HEAD . $code),
+        )));
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function provideReadsWhatIsAroundAQuotedTextCases(): iterable
+    {
+        yield 'a mistake after it' => ['preg_match("/^" . preg_quote($a, "/") . "[A-z]/", $x);', '/^…[A-z]/ class.suspiciousRange'];
+
+        yield 'one kept in a variable' => ['$t = preg_quote($a, "~"); preg_match("~<$t>(1</$t>~", $x);', '~<…>(1</…>~ invalid'];
+
+        yield 'a list of them' => ['preg_match("/(?:" . implode("|", array_map(fn ($s) => preg_quote($s, "/"), $a)) . ")[A-z]/", $x);', '/(?:…|…)[A-z]/ class.suspiciousRange'];
+
+        yield 'two of them' => ['preg_match(sprintf("{%s:%s(ab|ab)}", preg_quote($a), preg_quote($b)), $x);', '{…:…(ab|ab)} alternation.duplicate'];
+
+        yield 'what depends on it' => ['preg_match("/^(?!" . preg_quote($a, "/") . ")\\\\w+/", $x);', ''];
+
+        yield 'nothing wrong' => ['preg_match("/\\\\b" . preg_quote($a, "/") . "\\\\b/i", $x);', ''];
+
+        yield 'a text not quoted beside it' => ['preg_match("/" . $b . preg_quote($a, "/") . "[A-z]/", $x);', 'the pattern given to preg_match() is known only at run time unread'];
+
+        yield 'a delimiter it could hold' => ['preg_match("@" . preg_quote($a, "@") . "[A-z]@", $x);', 'the pattern given to preg_match() is known only at run time unread'];
+    }
+
+    #[Test]
     #[DataProvider('provideFindsTestsThatAreNoneCases')]
     public function findsTestsThatAreNone(string $code, string $kinds): void
     {

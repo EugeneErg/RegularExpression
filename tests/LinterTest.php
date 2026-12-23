@@ -26,8 +26,6 @@ use function is_string;
 use function json_decode;
 use function json_encode;
 use function strlen;
-use function strpos;
-use function substr_count;
 use function substr_replace;
 
 use const JSON_INVALID_UTF8_SUBSTITUTE;
@@ -155,9 +153,9 @@ final class LinterTest extends TestCase
 
         yield '$ with D before a character' => ['/a$b/D', 'anchor.impossible', '$', null];
 
-        yield 'a reference before its group' => ['/\\1(a)/', 'backreference.unset', '\\g{1}', null];
+        yield 'a reference before its group' => ['/\\1(a)/', 'backreference.unset', '\\1', null];
 
-        yield 'a reference inside its group' => ['/(a\\1)/', 'backreference.unset', '\\g{1}', null];
+        yield 'a reference inside its group' => ['/(a\\1)/', 'backreference.unset', '\\1', null];
 
         yield 'a reference to a later name' => ['/\\k<n>(?<n>a)/', 'backreference.unset', '\\k<n>', null];
 
@@ -442,6 +440,17 @@ final class LinterTest extends TestCase
         $this->assertSame(Finding::ERROR, $finding->severity);
     }
 
+    #[Test]
+    public function saysThePartAsItIsWritten(): void
+    {
+        $find = static fn (string $pattern): Finding => Linter::default()->lint(RegularExpression::fromPattern($pattern))[0];
+
+        $this->assertSame('(?:[ \\t-])', $find('/a(?:[ \\t-])/')->part);
+        $this->assertSame('(\\w\\s?)*', $find('/^(\\w\\s?)*x/')->part);
+        // over lines, and what cannot be seen
+        $this->assertSame('(?:ab)', $find("/a(?:a # one\n b)c/x")->part);
+    }
+
     /**
      * The rules are tried on every pattern of the PCRE2 test suite and of the corpus of real
      * patterns, against the suite's subjects and strings made from each pattern:
@@ -459,7 +468,6 @@ final class LinterTest extends TestCase
 
         foreach (self::cases() as [$regex, $subjects]) {
             $findings = Linter::default()->lint($regex, 0);
-            $canonical = (string) $regex->syntaxTree();
             $strings = $subjects;
 
             for ($i = 0; $findings !== [] && $i < 8; ++$i) {
@@ -478,17 +486,18 @@ final class LinterTest extends TestCase
                 $same = $finding->fix !== null && ($finding->severity === Finding::INFO || $finding->rule === 'quantifier.zero')
                     && !in_array($finding->rule, ['modifier.unused', 'group.quantifiedCapture', 'anchor.dollarNewline'], true);
 
-                // a part written twice cannot be told apart in the text
-                if (!$never && !$same || substr_count($canonical, $finding->part) !== 1) {
+                if (!$never && !$same || $finding->offset === null || $finding->length === null) {
                     continue;
                 }
 
-                $changed = substr_replace($canonical, $never ? '(*FAIL)' : $finding->fix, (int) strpos($canonical, $finding->part), strlen($finding->part));
-                $before ??= self::results($canonical, $regex->modifiers, $strings);
+                $bytes = static fn (int $characters): int => $regex->isUtf() ? strlen(mb_substr($regex->pattern, 0, $characters)) : $characters;
+                $from = $bytes($finding->offset);
+                $changed = substr_replace($regex->pattern, $never ? '(*FAIL)' : $finding->fix, $from, $bytes($finding->offset + $finding->length) - $from);
+                $before ??= self::results($regex->pattern, $regex->modifiers, $strings);
                 ++$checked;
 
                 if (self::results($changed, $regex->modifiers, $strings) !== $before) {
-                    $problems[] = json_encode([$finding->rule, $canonical, $changed], JSON_INVALID_UTF8_SUBSTITUTE);
+                    $problems[] = json_encode([$finding->rule, $regex->pattern, $changed], JSON_INVALID_UTF8_SUBSTITUTE);
                 }
             }
         }

@@ -16,6 +16,7 @@ use function fopen;
 use function json_decode;
 use function rewind;
 use function stream_get_contents;
+use function strlen;
 
 use const JSON_THROW_ON_ERROR;
 
@@ -123,6 +124,39 @@ final class ScannerTest extends TestCase
 
         $this->assertSame([self::DIRECTORY . '/Patterns.php'], $files);
         $this->assertSame([self::DIRECTORY . '/vendor/Skipped.php'], array_column(self::reports([self::DIRECTORY . '/vendor/Skipped.php']), 'file'));
+    }
+
+    #[Test]
+    public function leavesOutWhatIsExcluded(): void
+    {
+        $root = sys_get_temp_dir() . '/' . uniqid('regex-scan-', true);
+        $files = ['src/A.php', 'src/Legacy/B.php', 'src/contests/C.php', 'src/tests/D.php', 'tests/E.php'];
+        $directories = ['src/Legacy', 'src/contests', 'src/tests', 'src', 'tests', ''];
+
+        foreach (array_reverse($directories) as $directory) {
+            mkdir($root . '/' . $directory);
+        }
+
+        foreach ($files as $file) {
+            file_put_contents($root . '/' . $file, '<?php preg_match("/(/", $x);');
+        }
+
+        $scanned = static fn (string $excluded): array => array_map(
+            static fn (string $file): string => substr($file, strlen($root) + 1),
+            array_column(self::reports([$root, '--no-redos', '--exclude=' . $excluded]), 'file'),
+        );
+
+        try {
+            $this->assertSame($files, $scanned('test'));
+            $this->assertSame(['src/A.php', 'src/Legacy/B.php', 'src/contests/C.php'], $scanned('tests'));
+            $this->assertSame(['src/A.php', 'src/contests/C.php', 'src/tests/D.php', 'tests/E.php'], $scanned($root . '/src/Legacy/'));
+            $this->assertSame(['src/Legacy/B.php'], $scanned('A.*,*tests'));
+        } finally {
+            array_map(static fn (string $file): bool => unlink($root . '/' . $file), $files);
+            array_map(static fn (string $directory): bool => rmdir($root . '/' . $directory), $directories);
+        }
+
+        $this->assertSame([], self::reports([self::DIRECTORY, '--no-redos', '--exclude=Patterns.php']));
     }
 
     #[Test]
