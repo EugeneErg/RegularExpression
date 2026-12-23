@@ -6,6 +6,7 @@ namespace EugeneErg\RegularExpression\Syntax;
 
 use EugeneErg\RegularExpression\Syntax\Nodes\Alternation;
 use EugeneErg\RegularExpression\Syntax\Nodes\Backreference;
+use EugeneErg\RegularExpression\Syntax\Nodes\ClassItem;
 use EugeneErg\RegularExpression\Syntax\Nodes\Conditional;
 use EugeneErg\RegularExpression\Syntax\Nodes\Group;
 use EugeneErg\RegularExpression\Syntax\Nodes\Pattern;
@@ -77,21 +78,13 @@ final class Lengths
      */
     private array $active = [];
 
-    /**
-     * @param array<int|string, Group> $groups groups by number and name
-     * @param array<string, list<int>> $names the numbers of the groups of each name
-     * @param array<int, non-empty-list<Group>> $numbered all the groups of each number: (?|(a)|(bb)) has two
-     */
-    public function __construct(
-        private readonly Alternation $pattern,
-        private readonly array $groups,
-        private readonly array $names,
-        private readonly array $numbered,
-    ) {
+    public function __construct(private readonly Alternation $pattern, private readonly GroupTable $groups)
+    {
+        $numbered = $groups->numbered;
         $this->minimums = new WeakMap();
         $this->maximums = new WeakMap();
-        $this->accepts = self::hasAccept($pattern);
-        $targets = [0, ...array_keys($groups)];
+        $this->accepts = Walker::any($pattern, static fn (SyntaxNode|ClassItem $node): bool => $node instanceof Verb && $node->name === 'ACCEPT');
+        $targets = [0, ...array_keys($groups->first)];
         $this->groupMin = array_fill_keys($targets, self::IMPOSSIBLE);
         $this->capturedMin = array_fill_keys(array_keys($numbered), self::IMPOSSIBLE);
 
@@ -131,56 +124,7 @@ final class Lengths
      */
     public static function of(Pattern $pattern): self
     {
-        $groups = [];
-        $names = [];
-        $numbered = [];
-        $collect = static function (SyntaxNode $node) use (&$collect, &$groups, &$names, &$numbered): void {
-            if ($node instanceof Group && $node->number !== null) {
-                $groups[$node->number] ??= $node;
-                $numbered[$node->number][] = $node;
-
-                if ($node->name !== null) {
-                    $groups[$node->name] ??= $node;
-                    $names[$node->name][] = $node->number;
-                }
-            }
-
-            $children = match (true) {
-                $node instanceof Alternation => $node->branches,
-                $node instanceof Sequence => $node->items,
-                $node instanceof Quantified => [$node->node],
-                $node instanceof Group => [$node->body],
-                $node instanceof Conditional => $node->condition instanceof Group ? [$node->condition, $node->body] : [$node->body],
-                default => [],
-            };
-
-            foreach ($children as $child) {
-                $collect($child);
-            }
-        };
-        $collect($pattern->body);
-
-        return new self($pattern->body, $groups, $names, $numbered);
-    }
-
-    private static function hasAccept(SyntaxNode $node): bool
-    {
-        $children = match (true) {
-            $node instanceof Alternation => $node->branches,
-            $node instanceof Sequence => $node->items,
-            $node instanceof Quantified => [$node->node],
-            $node instanceof Group => [$node->body],
-            $node instanceof Conditional => $node->condition instanceof Group ? [$node->condition, $node->body] : [$node->body],
-            default => [],
-        };
-
-        foreach ($children as $child) {
-            if (self::hasAccept($child)) {
-                return true;
-            }
-        }
-
-        return $node instanceof Verb && $node->name === 'ACCEPT';
+        return new self($pattern->body, GroupTable::of($pattern));
     }
 
     private static function add(int $a, int $b): int
@@ -249,7 +193,7 @@ final class Lengths
 
     private function body(int|string $target): SyntaxNode
     {
-        return $target === 0 ? $this->pattern : $this->groups[$target]->body;
+        return $target === 0 ? $this->pattern : $this->groups->first[$target]->body;
     }
 
     /**
@@ -257,7 +201,7 @@ final class Lengths
      */
     private function numbers(int|string $group): array
     {
-        return is_int($group) ? [$group] : ($this->names[$group] ?? []);
+        return is_int($group) ? [$group] : ($this->groups->names[$group] ?? []);
     }
 
     /**
@@ -265,7 +209,7 @@ final class Lengths
      */
     private function capturedMax(int $number): int|null
     {
-        if (!isset($this->numbered[$number])) {
+        if (!isset($this->groups->numbered[$number])) {
             return null;
         }
 
@@ -280,7 +224,7 @@ final class Lengths
         }
 
         $this->active[] = $key;
-        $result = $this->most(array_map(fn (Group $group): int|null => $this->max($group->body), $this->numbered[$number]));
+        $result = $this->most(array_map(fn (Group $group): int|null => $this->max($group->body), $this->groups->numbered[$number]));
         array_pop($this->active);
         $this->capturedMax[$number] = $result;
 
@@ -292,7 +236,7 @@ final class Lengths
      */
     private function groupMax(int|string $target): int|null
     {
-        if ($target !== 0 && !isset($this->groups[$target])) {
+        if ($target !== 0 && !isset($this->groups->first[$target])) {
             return null;
         }
 

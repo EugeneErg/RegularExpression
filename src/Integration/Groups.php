@@ -6,12 +6,14 @@ namespace EugeneErg\RegularExpression\Integration;
 
 use EugeneErg\RegularExpression\RegularExpression;
 use EugeneErg\RegularExpression\Syntax\Nodes\Alternation;
+use EugeneErg\RegularExpression\Syntax\Nodes\ClassItem;
 use EugeneErg\RegularExpression\Syntax\Nodes\Conditional;
 use EugeneErg\RegularExpression\Syntax\Nodes\Group;
 use EugeneErg\RegularExpression\Syntax\Nodes\Quantified;
 use EugeneErg\RegularExpression\Syntax\Nodes\Sequence;
 use EugeneErg\RegularExpression\Syntax\Nodes\SyntaxNode;
 use EugeneErg\RegularExpression\Syntax\Nodes\Verb;
+use EugeneErg\RegularExpression\Syntax\Walker;
 
 use function count;
 use function implode;
@@ -49,7 +51,7 @@ final class Groups
         if ($regex instanceof RegularExpression) {
             $tree = $regex->syntaxTree();
             // (*ACCEPT) can end a match before any group
-            $sure = !self::has($tree->body, static fn (SyntaxNode $node): bool => $node instanceof Verb && $node->name === 'ACCEPT');
+            $sure = !Walker::any($tree->body, static fn (SyntaxNode|ClassItem $node): bool => $node instanceof Verb && $node->name === 'ACCEPT');
             self::collect($tree->body, $sure, $groups);
         }
 
@@ -130,32 +132,5 @@ final class Groups
         foreach ($children as $child) {
             self::collect($child, $sure, $groups);
         }
-    }
-
-    /**
-     * @param callable(SyntaxNode): bool $test
-     */
-    private static function has(SyntaxNode $node, callable $test): bool
-    {
-        if ($test($node)) {
-            return true;
-        }
-
-        $children = match (true) {
-            $node instanceof Alternation => $node->branches,
-            $node instanceof Sequence => $node->items,
-            $node instanceof Quantified => [$node->node],
-            $node instanceof Group => [$node->body],
-            $node instanceof Conditional => [$node->body],
-            default => [],
-        };
-
-        foreach ($children as $child) {
-            if (self::has($child, $test)) {
-                return true;
-            }
-        }
-
-        return false;
     }
 }

@@ -7,6 +7,7 @@ namespace EugeneErg\RegularExpression\Integration;
 use ArgumentCountError;
 use EugeneErg\RegularExpression\RegularExpression;
 use EugeneErg\RegularExpression\RegularExpressionException;
+use PhpParser\Node;
 use PhpParser\Node\Arg;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Expr\Array_;
@@ -22,7 +23,6 @@ use function array_map;
 use function array_slice;
 use function count;
 use function implode;
-use function in_array;
 use function is_array;
 use function serialize;
 
@@ -50,39 +50,24 @@ final class LibraryPatterns
             return null;
         }
 
-        $class = RegularExpression::class;
-
-        if ($expr instanceof New_ && $expr->class instanceof Name && $values->resolve($expr->class) === $class) {
+        if ($expr instanceof New_ && self::isLibrary($expr->class, $values)) {
             return self::make('new', self::constants($expr->getArgs(), $values, 1));
         }
 
-        $method = $expr instanceof StaticCall || $expr instanceof MethodCall ? $expr->name : null;
-
-        if ($expr instanceof StaticCall && $expr->class instanceof Name && $method instanceof Identifier
-            && $values->resolve($expr->class) === $class && in_array($method->toLowerString(), ['frompattern', 'literal'], true)) {
-            return self::make($method->toLowerString(), self::constants($expr->getArgs(), $values, 1));
+        if ($expr instanceof StaticCall && $expr->name instanceof Identifier && self::isLibrary($expr->class, $values)) {
+            return match ($method = $expr->name->toLowerString()) {
+                'frompattern', 'literal' => self::make($method, self::constants($expr->getArgs(), $values, 1)),
+                'template' => self::template($expr->getArgs(), $values),
+                default => null,
+            };
         }
 
-        if ($expr instanceof StaticCall && $expr->class instanceof Name && $method instanceof Identifier
-            && $values->resolve($expr->class) === $class && $method->toLowerString() === 'template') {
-            return self::template($expr->getArgs(), $values);
-        }
-
-        if ($expr instanceof MethodCall && $method instanceof Identifier && $method->toLowerString() === 'prefixed') {
-            $made = self::known($expr->var, $values);
-            $prefix = self::constants($expr->getArgs(), $values, 1);
-
-            return $made === null || $prefix === null ? null : self::made('prefixed', [$made, ...$prefix], static fn (): RegularExpression => $made->prefixed($prefix[0]));
-        }
-
-        if ($expr instanceof MethodCall && $method instanceof Identifier && $method->toLowerString() === 'withmodifiers') {
-            $made = $values->pattern($expr->var) === null ? self::of($expr->var, $values) : null;
-            $source = $values->pattern($expr->var) ?? ($made instanceof RegularExpression ? (string) $made : null);
-            $modifiers = self::constants($expr->getArgs(), $values, 1);
-
-            if ($source !== null && $modifiers !== null) {
-                return self::make('with', [$source, ...$modifiers]);
-            }
+        if ($expr instanceof MethodCall && $expr->name instanceof Identifier) {
+            return match ($expr->name->toLowerString()) {
+                'prefixed' => self::prefixed($expr, $values),
+                'withmodifiers' => self::withModifiers($expr, $values),
+                default => null,
+            };
         }
 
         return null;
@@ -115,6 +100,33 @@ final class LibraryPatterns
         }
 
         return self::$made[$key];
+    }
+
+    private static function isLibrary(Node $class, Values $values): bool
+    {
+        return $class instanceof Name && $values->resolve($class) === RegularExpression::class;
+    }
+
+    private static function prefixed(MethodCall $call, Values $values): RegularExpression|RegularExpressionException|null
+    {
+        $made = self::known($call->var, $values);
+        $prefix = self::constants($call->getArgs(), $values, 1);
+
+        return $made === null || $prefix === null ? null : self::made('prefixed', [$made, ...$prefix], static fn (): RegularExpression => $made->prefixed($prefix[0]));
+    }
+
+    private static function withModifiers(MethodCall $call, Values $values): RegularExpression|RegularExpressionException|null
+    {
+        $source = $values->pattern($call->var);
+
+        if ($source === null) {
+            $made = self::of($call->var, $values);
+            $source = $made instanceof RegularExpression ? (string) $made : null;
+        }
+
+        $modifiers = self::constants($call->getArgs(), $values, 1);
+
+        return $source === null || $modifiers === null ? null : self::make('with', [$source, ...$modifiers]);
     }
 
     /**

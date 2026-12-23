@@ -4,19 +4,24 @@ declare(strict_types=1);
 
 namespace EugeneErg\RegularExpression\Generation;
 
+use EugeneErg\RegularExpression\RegularExpression;
+use EugeneErg\RegularExpression\Syntax\GroupTable;
 use EugeneErg\RegularExpression\Syntax\Lengths;
+use EugeneErg\RegularExpression\Syntax\Nodes\Alternation;
 use EugeneErg\RegularExpression\Syntax\Nodes\Assertion;
 use EugeneErg\RegularExpression\Syntax\Nodes\Group;
 use EugeneErg\RegularExpression\Syntax\Nodes\Sequence;
 use EugeneErg\RegularExpression\Syntax\Nodes\SyntaxNode;
+use EugeneErg\RegularExpression\Text\Utf8;
 
 use function count;
 use function in_array;
 use function min;
 use function spl_object_id;
+use function strlen;
 
 /**
- * What a walk needs to know of the parts of one tree, worked out once. Kept by the ids of the nodes: a
+ * What a walk needs to know of one pattern and its parts, worked out once. Kept by the ids of the nodes: a
  * plan lives no longer than its tree.
  *
  * @internal
@@ -43,8 +48,54 @@ final class Plan
      */
     private array $ends = [];
 
-    public function __construct(public readonly Lengths $lengths)
+    /**
+     * the capturing groups.
+     */
+    public readonly GroupTable $groups;
+
+    public readonly Lengths $lengths;
+
+    public readonly Alternation $body;
+
+    public readonly bool $utf;
+
+    /**
+     * the modifiers the pattern starts with.
+     */
+    public readonly Flags $flags;
+
+    /**
+     * @var list<string> the characters written in the pattern, whole: é is one even without UTF mode. Changing
+     *                   a string with them makes near misses
+     */
+    public readonly array $alphabet;
+
+    /**
+     * the pattern anchored at both ends, with delimiters. Built from the tree, which has no comments that
+     * could swallow the closing parenthesis in x mode.
+     */
+    public readonly string $whole;
+
+    public function __construct(RegularExpression $regex)
     {
+        $tree = $regex->syntaxTree();
+        $this->body = $tree->body;
+        $this->groups = GroupTable::of($tree);
+        $this->lengths = new Lengths($tree->body, $this->groups);
+        $this->utf = $regex->isUtf();
+        $this->flags = Flags::of($regex->modifiers, $this->utf);
+        $this->alphabet = array_values(array_unique(Utf8::characters($regex->pattern)));
+        $this->whole = "\x01" . implode('', array_map(strval(...), $tree->options)) . '\\A(?:' . $tree->body . ")\\z\x01" . $regex->modifiers;
+    }
+
+    /**
+     * Characters, not bytes, in UTF mode.
+     *
+     * @return int<0, max>
+     */
+    public function length(string $string): int
+    {
+        return $this->utf ? Utf8::length($string) : strlen($string);
     }
 
     /**
