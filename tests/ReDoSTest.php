@@ -91,7 +91,7 @@ final class ReDoSTest extends TestCase
 
         yield 'the last character met before the repeat' => ['/x{(.+?),(.+?)}/s', '.+?', Vulnerability::POLYNOMIAL];
 
-        yield 'all that follows can be repeated' => ['/^[a-z0-9_-]+--[a-z0-9]+-az\\d+--x-s3(?!.*(?:-s3alias|--ol-s3|\\.mrap))$/', '[a-z0-9_-]+', Vulnerability::POLYNOMIAL];
+        yield 'all that follows can be repeated' => ['/^[a-z0-9_\\-]+--[a-z0-9]+-az\\d+--x-s3(?!.*(?:-s3alias|--ol-s3|\\.mrap))$/', '[a-z0-9_\\-]+', Vulnerability::POLYNOMIAL];
 
         yield 'a word with edges between' => ['/<input[^>]*\\bchecked\\b[^>]*class/', '[^>]*', Vulnerability::POLYNOMIAL];
 
@@ -109,9 +109,10 @@ final class ReDoSTest extends TestCase
         $this->assertTrue($find('/^(a+)+$/')->isLikely());
         $this->assertTrue($find('/^(.+)a(.+)a(.+)a$/')->isLikely());
 
-        // the square of the length
         // the first input found takes 1,500 bytes, this one is shorter
         $this->assertTrue($find('/^(.*)\\[(.*)\\](.*)$/')->isLikely());
+
+        // the square of the length
         $square = $find('/^(.+)\\[(.+)\\]$/');
         $this->assertGreaterThan(1000, $square->shortest);
         $this->assertFalse($square->isLikely());
