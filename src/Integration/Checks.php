@@ -146,12 +146,13 @@ final class Checks
             : $vulnerability->attack;
 
         return sprintf(
-            '%s can backtrack without end (%s ReDoS) at %s: %s. An input of %d characters exhausts the backtrack limit: %s. %s%s',
+            '%s can backtrack without end (%s ReDoS) at %s: %s. An input of %d characters exhausts the backtrack limit%s: %s. %s%s',
             self::shown((string) $regex),
             $vulnerability->kind,
             self::shown($vulnerability->part),
             $vulnerability->reason,
             $length,
+            $vulnerability->jit ? '' : ', without the JIT',
             json_encode($attack, JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES|JSON_INVALID_UTF8_SUBSTITUTE|JSON_THROW_ON_ERROR),
             self::remedy($regex, $vulnerability),
             $more === 0 ? '' : sprintf(' So can %d more of its parts.', $more),
@@ -159,7 +160,10 @@ final class Checks
     }
 
     /**
-     * @return list<string>
+     * The worst of the repeats PCRE gives up on: one for which a text of ordinary length is enough, or, when the
+     * notes are asked for, one that takes thousands of characters.
+     *
+     * @return list<array{string, string, Finding::INFO|Finding::WARNING}> message, "redos" and severity
      *
      * @throws RegularExpressionException
      */
@@ -170,10 +174,13 @@ final class Checks
         }
 
         $found = (new Detector())->find($regex, $this->reDoSSeconds);
-        // one report for a pattern: the worst of its parts
-        usort($found, static fn (Vulnerability $one, Vulnerability $other): int => ($other->kind === Vulnerability::EXPONENTIAL) <=> ($one->kind === Vulnerability::EXPONENTIAL));
+        usort($found, static fn (Vulnerability $one, Vulnerability $other): int => $one->shortest <=> $other->shortest);
 
-        return $found === [] ? [] : [self::vulnerability($regex, $found[0], count($found) - 1)];
+        if ($found === [] || !$found[0]->isLikely() && !$this->simplifications) {
+            return [];
+        }
+
+        return [[self::vulnerability($regex, $found[0], count($found) - 1), 'redos', $found[0]->isLikely() ? Finding::WARNING : Finding::INFO]];
     }
 
     /**
@@ -267,7 +274,7 @@ final class Checks
         try {
             $regex = RegularExpression::fromPattern($pattern);
 
-            return [...$this->lint($regex), ...array_map(static fn (string $message): array => [$message, 'redos', Finding::WARNING], $this->reDoS($regex))];
+            return [...$this->lint($regex), ...$this->reDoS($regex)];
         } catch (RegularExpressionException $exception) {
             return [[self::shown($pattern) . ': ' . self::invalid($exception), 'invalid', Finding::ERROR]];
         }

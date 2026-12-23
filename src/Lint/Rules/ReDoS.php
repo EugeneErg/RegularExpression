@@ -31,8 +31,15 @@ final class ReDoS implements PatternRule
         foreach ((new Detector())->find($check->scope->regex, $check->scope->reDoSSeconds) as $vulnerability) {
             $check->report(
                 'redos',
-                Finding::WARNING,
-                sprintf('can backtrack without end (%s ReDoS): %s; PCRE gives up on "%s"', $vulnerability->kind, $vulnerability->reason, $vulnerability->attack),
+                // one that takes thousands of characters is a note
+                $vulnerability->isLikely() ? Finding::WARNING : Finding::INFO,
+                sprintf(
+                    'can backtrack without end (%s ReDoS): %s; PCRE gives up on "%s"%s',
+                    $vulnerability->kind,
+                    $vulnerability->reason,
+                    $vulnerability->attack,
+                    $vulnerability->jit ? '' : ' without its JIT',
+                ),
                 $vulnerability->part,
                 $vulnerability->fix,
                 $vulnerability->length > 0 ? [$vulnerability->offset, $vulnerability->length] : null,

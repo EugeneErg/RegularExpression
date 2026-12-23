@@ -39,12 +39,13 @@ final class ValidPattern extends Constraint
         public readonly string|null $message = null,
         array|null $groups = null,
         mixed $payload = null,
+        public readonly int $textLength = 1000,
     ) {
         parent::__construct(null, $groups, $payload);
     }
 
     public function guard(): PatternGuard
     {
-        return new PatternGuard($this->delimited, $this->modifiers, $this->maxLength, $this->advanced, $this->reDoSSeconds);
+        return new PatternGuard($this->delimited, $this->modifiers, $this->maxLength, $this->advanced, $this->reDoSSeconds, textLength: $this->textLength);
     }
 }

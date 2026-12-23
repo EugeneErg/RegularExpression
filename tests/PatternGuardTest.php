@@ -67,6 +67,8 @@ final class PatternGuardTest extends TestCase
 
         yield 'a byte' => ['/a\\Cb/', Reason::Construct];
 
+        yield 'the square of a long text' => ['/^(.+)\\[(.+)\\]$/', null];
+
         yield 'exponential' => ['/^(a+)+$/', Reason::ReDoS];
     }
 
@@ -79,6 +81,7 @@ final class PatternGuardTest extends TestCase
         $this->assertSame('/a.b/i', (string) (new PatternGuard(jit: true))->accept('/a.b/i'));
         $this->assertTrue((new PatternGuard(delimited: false, modifiers: 'iu'))->accept('^É$')->matches('é'));
         $this->assertNull((new PatternGuard(advanced: true))->check('/a(?R)?b/'));
+        $this->assertSame(Reason::ReDoS, (new PatternGuard(textLength: 5000))->check('/^(.+)\\[(.+)\\]$/')?->reason);
         $this->assertNull((new PatternGuard(reDoSSeconds: 0))->check('/^(a+)+$/'));
     }
 

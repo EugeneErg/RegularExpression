@@ -219,6 +219,7 @@ final class Tools
                 'reason' => $vulnerability->reason,
                 'attack' => self::text($vulnerability->attack),
                 'fix' => self::text($vulnerability->fix),
+                'shortest_input' => $vulnerability->shortest,
             ], (new Detector())->find($regex, self::SECONDS)),
             'pcre' => PCRE_VERSION,
         ];

@@ -232,11 +232,7 @@ final class Scanner
         try {
             $found = $this->checks->lint($regex);
 
-            foreach ($this->checks->reDoS($regex) as $message) {
-                $found[] = [$message, 'redos', Finding::WARNING];
-            }
-
-            return $found;
+            return [...$found, ...$this->checks->reDoS($regex)];
         } catch (RegularExpressionException $exception) {
             return [[Checks::invalid($exception), 'invalid', Finding::ERROR]];
         }
