@@ -13,9 +13,9 @@ On 22 December 2026, 10,403 different patterns, of which 10,375 compile here (PH
 
 | | This library | PHPRegex, commit 43acded |
 |---|---:|---:|
-| Reported with an input | 600 | 683 |
-| Of these PCRE gives up on the input | **600** | 503 |
+| Reported with an input | 612 | 683 |
+| Of these PCRE gives up on the input | **612** | 502 |
 
-490 patterns are in both. PHPRegex reads the pattern alone unless its confirmed mode is asked for, and its inputs were tried
+500 patterns are in both. PHPRegex reads the pattern alone unless its confirmed mode is asked for, and its inputs were tried
 with up to 4,096 repeats; the others can need more. It reports 275 patterns more without an input. No pattern reported
 by this library is one it calls safe.

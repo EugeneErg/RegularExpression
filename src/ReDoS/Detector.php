@@ -4,26 +4,20 @@ declare(strict_types=1);
 
 namespace EugeneErg\RegularExpression\ReDoS;
 
-use EugeneErg\RegularExpression\Generation\StringGenerator;
 use EugeneErg\RegularExpression\RegularExpression;
-use EugeneErg\RegularExpression\RegularExpressionException;
 use EugeneErg\RegularExpression\Syntax\Nodes\Alternation;
 use EugeneErg\RegularExpression\Syntax\Nodes\ClassItem;
-use EugeneErg\RegularExpression\Syntax\Nodes\Conditional;
 use EugeneErg\RegularExpression\Syntax\Nodes\Group;
 use EugeneErg\RegularExpression\Syntax\Nodes\Quantified;
 use EugeneErg\RegularExpression\Syntax\Nodes\Sequence;
 use EugeneErg\RegularExpression\Syntax\Nodes\SyntaxNode;
 use EugeneErg\RegularExpression\Syntax\Walker;
-use EugeneErg\RegularExpression\Text\Utf8;
-use Random\Engine\Mt19937;
-use Random\Randomizer;
 
-use function array_slice;
 use function count;
 use function ini_get;
 use function strlen;
 
+use const ARRAY_FILTER_USE_KEY;
 use const PREG_BACKTRACK_LIMIT_ERROR;
 
 /**
@@ -33,7 +27,8 @@ use const PREG_BACKTRACK_LIMIT_ERROR;
  * text that leads to the repeat, a short piece the repeat matches, many times, and an ending that
  * makes the match fail; then PCRE itself runs them, without its JIT, with the default backtrack limit.
  * A repeat is reported only when PCRE gives up — so PCRE's own optimisations (a required character
- * missing, auto-possessification) never cause a false alarm — and the input that did it is returned. Whether it gives up with the JIT too is tried on longer ones.
+ * missing, auto-possessification) never cause a false alarm — and the input that did it is returned. Whether it gives up with
+ * the JIT too is tried on longer ones.
  *
  * Not a proof of safety: an input of another shape may still be slow.
  *
@@ -72,19 +67,21 @@ final class Detector
     private const MANY = 512;
 
     /**
-     * pieces tried for one repeat, at most.
+     * bytes after which PCRE does not search the text for a character a match must have: REQ_CU_MAX, 5000.
      */
-    private const PUMPS = 12;
+    private const FAR = 5100;
 
     /**
-     * later repeats it is tried with.
+     * the pieces and the endings tried on every repeat first: nine of ten found are found with them.
      */
-    private const LATER = 3;
+    private const LIKELY_PUMPS = 7;
+
+    private const LIKELY_ENDINGS = 4;
 
     /**
-     * characters most classes have one of, those seldom an ending last.
+     * endings with which a piece is slow and yet not too slow, before the others are left out.
      */
-    private const CHARACTERS = ['a', 'A', '0', '-', '_', '.', '/', ':', ',', ';', '=', '"', "'", '<', '>', '(', ')', '[', ']', '{', '}', '#', '?', '&', '%', '@', '*', '+', '$', '\\', '|', "\t", "\n", ' '];
+    private const ENDURED = 2;
 
     /**
      * @var list<array{Quantified, list<array{Sequence, int}>}> the suspects, outermost first, with where they are
@@ -107,11 +104,6 @@ final class Detector
      * when the search stops, as hrtime(true) gives it.
      */
     private int $deadline = 0;
-
-    private static function generator(): StringGenerator
-    {
-        return new StringGenerator(maxRepetition: 2, attempts: 30, randomizer: new Randomizer(new Mt19937(1)));
-    }
 
     private static function reason(Quantified $quantified): string
     {
@@ -143,11 +135,6 @@ final class Detector
         };
     }
 
-    private static function edge(SyntaxNode $item): Quantified|null
-    {
-        return $item instanceof Quantified && ($item->max === null || $item->max >= 16) ? $item : null;
-    }
-
     /**
      * @param float $seconds the search stops after this time; what was not tried is not reported
      *
@@ -160,8 +147,8 @@ final class Detector
         $this->suspects = [];
         $this->visit($tree->body, []);
         $options = implode('', array_map(strval(...), $tree->options));
+        $inputs = new Inputs($regex, $options);
         $found = [];
-        $vulnerable = [];
         $jit = ini_get('pcre.jit');
         $limit = ini_get('pcre.backtrack_limit');
         // PHP keeps a pattern compiled before as it was, with the JIT: this is another one, and has none
@@ -172,23 +159,23 @@ final class Detector
         ini_set('pcre.backtrack_limit', (string) self::LIMIT);
 
         try {
-            foreach ($this->suspects as [$quantified, $path]) {
-                if (hrtime(true) > $this->deadline) {
-                    break;
-                }
+            $shapes = [];
 
-                // a repeat inside one already found adds nothing
-                foreach ($vulnerable as $outer) {
-                    if (Walker::any($outer, static fn (SyntaxNode|ClassItem $node): bool => $node === $quantified)) {
-                        continue 2;
+            // few repeats first, with all the inputs: what grows without measure is the worst
+            foreach ([[self::FEW, true], [self::FEW, false], [self::MANY, true], [self::MANY, false]] as [$repeats, $likely]) {
+                foreach ($this->suspects as $number => [$quantified, $path]) {
+                    if (hrtime(true) > $this->deadline) {
+                        break 2;
                     }
-                }
 
-                $vulnerability = $this->attack($regex, $options, $quantified, $path);
+                    if (!$this->isInside($quantified, array_keys($found))) {
+                        $shape = $shapes[$number] ??= $inputs->of($quantified, $path);
+                        $vulnerability = $this->attack($regex, $quantified, $shape, $repeats, $likely);
 
-                if ($vulnerability !== null) {
-                    $found[] = $vulnerability;
-                    $vulnerable[] = $quantified;
+                        if ($vulnerability !== null) {
+                            $found[$number] = $vulnerability;
+                        }
+                    }
                 }
             }
         } finally {
@@ -196,7 +183,29 @@ final class Detector
             ini_set('pcre.backtrack_limit', $limit === false ? (string) self::LIMIT : $limit);
         }
 
-        return $found;
+        // a repeat inside one found adds nothing
+        $outermost = array_filter(
+            $found,
+            fn (int $number): bool => !$this->isInside($this->suspects[$number][0], array_diff(array_keys($found), [$number])),
+            ARRAY_FILTER_USE_KEY,
+        );
+        ksort($outermost);
+
+        return array_values($outermost);
+    }
+
+    /**
+     * @param array<int> $numbers of suspects
+     */
+    private function isInside(Quantified $quantified, array $numbers): bool
+    {
+        foreach ($numbers as $number) {
+            if (Walker::any($this->suspects[$number][0], static fn (SyntaxNode|ClassItem $node): bool => $node === $quantified)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -208,91 +217,120 @@ final class Detector
             $this->suspects[] = [$node, $path];
         }
 
-        match (true) {
-            $node instanceof Alternation => array_map(fn (Sequence $branch) => $this->visit($branch, $path), $node->branches),
-            $node instanceof Sequence => array_map(fn (SyntaxNode $item, int $index) => $this->visit($item, [...$path, [$node, $index]]), $node->items, array_keys($node->items)),
-            $node instanceof Quantified => $this->visit($node->node, $path),
-            $node instanceof Group => $this->visit($node->body, $path),
-            $node instanceof Conditional => $this->visit($node->body, $path),
-            default => null,
-        };
+        foreach (Walker::children($node) as $index => $child) {
+            $this->visit($child, $node instanceof Sequence ? [...$path, [$node, $index]] : $path);
+        }
     }
 
     /**
-     * @param list<array{Sequence, int}> $path
+     * @param int $repeats FEW or MANY
+     * @param bool $likely only the likeliest pieces and endings; else all the others
      */
-    private function attack(RegularExpression $regex, string $options, Quantified $quantified, array $path): Vulnerability|null
+    private function attack(RegularExpression $regex, Quantified $quantified, Shape $shape, int $repeats, bool $likely): Vulnerability|null
     {
-        $before = '';
-        $after = '';
+        $best = null;
+        $failed = [];
 
-        foreach ($path as [$sequence, $index]) {
-            $before .= implode('', array_map(strval(...), array_slice($sequence->items, 0, $index)));
+        foreach ($this->trials($shape, $repeats, $likely) as [$prefix, $pump, $ending, $times]) {
+            if (hrtime(true) > $this->deadline) {
+                break;
+            }
+
+            // slow, but not enough so with other endings: this one will not be either
+            if (($failed[$prefix . "\x00" . $pump] ?? 0) >= self::ENDURED) {
+                continue;
+            }
+
+            // one that needs a long text was found: only a shorter one is of interest
+            $times = $best === null ? $times : min($times, intdiv(Vulnerability::TEXT, strlen($pump)));
+            $subject = $prefix . str_repeat($pump, $times) . $ending;
+
+            // few steps show which inputs are worth all of them; the whole search too, as PCRE can see at once
+            // that a match is not there
+            if (!$this->givesUp($this->anchored, $subject, self::SCREEN) || !$this->givesUp($this->plain, $subject, self::SCREEN)
+                || $best !== null && !$this->givesUp($this->anchored, $subject, self::LIMIT)) {
+                continue;
+            }
+
+            $least = $repeats === self::FEW ? 8 : min($times, self::MANY);
+            $enough = $this->shortest($prefix, $pump, $ending, $least, $repeats === self::FEW ? self::EXPONENTIAL_PUMPS : self::LONGEST);
+
+            if ($enough === null) {
+                $failed[$prefix . "\x00" . $pump] = ($failed[$prefix . "\x00" . $pump] ?? 0) + 1;
+
+                continue;
+            }
+
+            $length = strlen($prefix) + strlen($pump) * $enough + strlen($ending);
+
+            if ($best === null || $length < $best[4]) {
+                $best = [$prefix, $pump, $ending, $enough, $length];
+            }
+
+            // a much longer one will not become short with another piece
+            if ($best[4] <= Vulnerability::TEXT || $best[4] > 4 * Vulnerability::TEXT) {
+                break;
+            }
         }
 
-        foreach (array_reverse($path) as [$sequence, $index]) {
-            $after .= implode('', array_map(strval(...), array_slice($sequence->items, $index + 1)));
-        }
+        return $best === null ? null : $this->vulnerability($regex, $quantified, $best[0], $best[1], $best[2], $best[3]);
+    }
 
-        $lead = $this->sample($options . $before, $regex);
-        $rest = $this->sample($options . $after, $regex);
-        $pumps = array_slice(array_values(array_unique([
-            ...$this->shared($options, $quantified, $path, $regex),
-            ...$this->pumps($options, $quantified->node, $regex),
-        ])), 0, self::PUMPS);
-        $endings = $this->endings($options, $quantified, $rest, $path, $regex);
+    /**
+     * What leads to the repeat, the piece, the ending and how many times the piece is repeated at first.
+     *
+     * @return iterable<array{string, string, string, int}>
+     */
+    private function trials(Shape $shape, int $repeats, bool $likely): iterable
+    {
+        $rounds = $repeats === self::FEW ? [[$shape->lead, $shape->endings]] : [
+            [$shape->lead, $shape->endings],
+            [$shape->away, $shape->endings],
+            [$shape->met, ['', '!']],
+        ];
 
-        // ^\s*(.*?)\s*$: a repeat before this one would take the pieces, but for a character it does not
-        $own = array_values(array_filter($this->characters($options . $quantified->node, $regex), static fn (string $character): bool => trim($character) !== ''))[0] ?? null;
-        $away = $own === null || $lead . $own === $lead ? null : $lead . $own;
-
-        // few steps show which inputs are worth all of them: first those that need few repeats
-        foreach ([[self::FEW, $lead], [self::MANY, $lead], [self::MANY, $away]] as [$times, $prefix]) {
+        foreach ($rounds as [$prefix, $endings]) {
             if ($prefix === null) {
                 continue;
             }
 
-            $most = $times === self::FEW ? self::EXPONENTIAL_PUMPS : self::LONGEST;
+            foreach ($shape->pumps as $rank => $pump) {
+                $times = $repeats === self::FEW ? $repeats : min($repeats, max(self::FEW, intdiv(self::LONGEST, 4 * strlen($pump))));
 
-            foreach ($pumps as $pump) {
-                foreach ($endings as $ending) {
-                    if (hrtime(true) > $this->deadline) {
-                        return null;
-                    }
-
-                    $subject = $prefix . str_repeat($pump, $times) . $ending;
-
-                    // the whole search too: PCRE can see at once that a match is not there
-                    if (!$this->givesUp($this->anchored, $subject, self::SCREEN) || !$this->givesUp($this->plain, $subject, self::SCREEN)) {
-                        continue;
-                    }
-
-                    $attack = $this->shortest($prefix, $pump, $ending, $times === self::FEW ? 8 : $times, $most);
-
-                    if ($attack !== null) {
-                        $input = $prefix . str_repeat($pump, $attack) . $ending;
-                        $longer = $this->withJit($regex, $prefix, $pump, $ending);
-                        // half the repeats take a small part of the steps: more than any power that is met
-                        $kind = $this->givesUp($this->anchored, $prefix . str_repeat($pump, intdiv($attack, 2)) . $ending, intdiv(self::LIMIT, 64)) ? Vulnerability::POLYNOMIAL : Vulnerability::EXPONENTIAL;
-                        $position = $regex->syntaxTree()->positions->of($quantified);
-
-                        return new Vulnerability(
-                            $kind,
-                            (string) $quantified,
-                            self::reason($quantified),
-                            $longer === null || $longer === '' ? $input : $longer,
-                            (string) new Quantified($quantified->node, $quantified->min, $quantified->max, Quantified::POSSESSIVE),
-                            $position === null ? 0 : $position->offset,
-                            $position === null ? 0 : $position->length,
-                            $longer !== null,
-                            strlen($input),
-                        );
+                foreach ($endings as $place => $ending) {
+                    if ($likely === ($rank < self::LIKELY_PUMPS && $place < self::LIKELY_ENDINGS)) {
+                        yield [$prefix, $pump, $ending, $times];
                     }
                 }
             }
         }
 
-        return null;
+        // in a long text PCRE does not look first for the character a match must end with
+        foreach ($repeats === self::MANY && !$likely ? $shape->pumps : [] as $pump) {
+            yield [$shape->lead, $pump, '', intdiv(self::FAR, strlen($pump)) + 1];
+        }
+    }
+
+    private function vulnerability(RegularExpression $regex, Quantified $quantified, string $prefix, string $pump, string $ending, int $times): Vulnerability
+    {
+        $input = $prefix . str_repeat($pump, $times) . $ending;
+        $longer = $this->withJit($regex, $prefix, $pump, $ending);
+        // half the repeats take a small part of the steps: more than any power that is met
+        $exponential = strlen($input) < self::FAR
+            && !$this->givesUp($this->anchored, $prefix . str_repeat($pump, intdiv($times, 2)) . $ending, intdiv(self::LIMIT, 64));
+        $position = $regex->syntaxTree()->positions->of($quantified);
+
+        return new Vulnerability(
+            $exponential ? Vulnerability::EXPONENTIAL : Vulnerability::POLYNOMIAL,
+            (string) $quantified,
+            self::reason($quantified),
+            $longer === null || $longer === '' ? $input : $longer,
+            (string) new Quantified($quantified->node, $quantified->min, $quantified->max, Quantified::POSSESSIVE),
+            $position === null ? 0 : $position->offset,
+            $position === null ? 0 : $position->length,
+            $longer !== null,
+            strlen($input),
+        );
     }
 
     private function givesUp(string $pattern, string $subject, int $limit): bool
@@ -307,6 +345,11 @@ final class Detector
      */
     private function shortest(string $prefix, string $pump, string $ending, int $least, int $most): int|null
     {
+        // few repeats are tried up to a few more: the most says at once whether it is worth it
+        if ($most === self::EXPONENTIAL_PUMPS && !$this->givesUp($this->anchored, $prefix . str_repeat($pump, $most) . $ending, self::LIMIT)) {
+            return null;
+        }
+
         for ($times = $least; $times <= $most; $times *= 2) {
             $subject = $prefix . str_repeat($pump, $times) . $ending;
 
@@ -359,262 +402,5 @@ final class Detector
         }
 
         return null;
-    }
-
-    /**
-     * What makes the match fail after the repeats: a character none of them takes, and what the pattern ends
-     * with, or PCRE sees at once that it is not there.
-     *
-     * @param list<array{Sequence, int}> $path
-     *
-     * @return list<string>
-     */
-    private function endings(string $options, Quantified $quantified, string $rest, array $path, RegularExpression $regex): array
-    {
-        $breaks = ['!', "\n"];
-        $each = [];
-
-        foreach ([$quantified, ...$this->repeats($path)] as $repeat) {
-            // [^?]* takes a line break and goes on: a ? ends it
-            $other = array_values(array_diff(self::CHARACTERS, $this->characters($options . $repeat->node, $regex)))[0] ?? null;
-
-            if ($other !== null) {
-                $breaks[] = $other;
-                $each[] = $other;
-            }
-        }
-
-        $breaks[] = implode('', array_unique($each));
-        $breaks[] = implode('', array_unique($each)) . "\n";
-        $breaks[] = "\x00";
-        $last = $rest === '' ? '' : Utf8::substring($rest, -1);
-        $endings = [];
-
-        foreach (array_unique([$last, '!', $rest, '']) as $end) {
-            foreach (array_unique($breaks) as $break) {
-                $endings[] = $break . $end;
-            }
-        }
-
-        // what the pattern ends with, and not at the end
-        return array_values(array_unique([...$endings, '', $last . '!', $rest . '!', $rest . "\n\n!"]));
-    }
-
-    /**
-     * The long repeats after this one, a few.
-     *
-     * @param list<array{Sequence, int}> $path
-     *
-     * @return list<Quantified>
-     */
-    private function repeats(array $path): array
-    {
-        $found = [];
-
-        foreach ($this->following($path) as $item) {
-            $repeat = self::edge($item);
-
-            if ($repeat !== null) {
-                $found[] = $repeat;
-            }
-
-            if (count($found) === self::LATER) {
-                break;
-            }
-        }
-
-        return $found;
-    }
-
-    /**
-     * Strings that this repeat matches and a later one too, with what is between them: they can be shared out
-     * between the two at every place. For (.+)\[(.+) it is "[", for \w+\d+ a digit.
-     *
-     * @param list<array{Sequence, int}> $path
-     *
-     * @return list<string>
-     */
-    private function shared(string $options, Quantified $quantified, array $path, RegularExpression $regex): array
-    {
-        $own = $this->characters($options . $quantified->node, $regex);
-        $found = [];
-        $between = '';
-        $later = 0;
-
-        foreach ($this->following($path) as $item) {
-            $repeat = self::edge($item);
-
-            if ($repeat !== null) {
-                $middle = $this->sample($options . $between, $regex);
-                $common = array_values(array_intersect($own, $this->characters($options . $repeat->node, $regex)));
-
-                if ($middle !== '') {
-                    $found[] = $middle;
-                    $found[] = $middle . ($common[0] ?? $own[0] ?? '');
-                } else {
-                    $found = [...$found, ...array_slice($common, 0, 1), ...array_slice($common, -1)];
-                }
-
-                if (++$later === self::LATER) {
-                    break;
-                }
-            }
-
-            $between .= $item;
-        }
-
-        return $found;
-    }
-
-    /**
-     * What comes after the repeat in a match, in order.
-     *
-     * @param list<array{Sequence, int}> $path
-     *
-     * @return iterable<SyntaxNode>
-     */
-    private function following(array $path): iterable
-    {
-        foreach (array_reverse($path) as [$sequence, $index]) {
-            foreach (array_slice($sequence->items, $index + 1) as $item) {
-                yield from $this->opened($item);
-            }
-        }
-    }
-
-    /**
-     * An item, or what is in it when there is a long repeat inside: (\.(.*))? is a dot and a repeat.
-     *
-     * @return iterable<SyntaxNode>
-     */
-    private function opened(SyntaxNode $item): iterable
-    {
-        $group = $item instanceof Quantified && self::edge($item) === null ? $item->node : $item;
-
-        if ($group instanceof Group && !$group->isAssertion()) {
-            foreach ($group->body->branches as $branch) {
-                if (Walker::any($branch, static fn (SyntaxNode|ClassItem $node): bool => $node instanceof SyntaxNode && self::edge($node) !== null)) {
-                    foreach ($branch->items as $inner) {
-                        yield from $this->opened($inner);
-                    }
-
-                    return;
-                }
-            }
-        }
-
-        yield $item;
-    }
-
-    /**
-     * The characters of a few that a part matches alone.
-     *
-     * @return list<string>
-     */
-    private function characters(string $part, RegularExpression $regex): array
-    {
-        try {
-            $part = new RegularExpression('(?:' . $part . ')', str_replace('A', '', $regex->modifiers), $regex->openDelimiter);
-        } catch (RegularExpressionException) {
-            return [];
-        }
-
-        $found = [];
-
-        // each on its own: together they would be read as words
-        foreach (self::CHARACTERS as $character) {
-            if (@preg_match((string) $part, $character, $match) === 1 && $match[0] === $character) {
-                $found[] = $character;
-            }
-        }
-
-        return $found;
-    }
-
-    /**
-     * A string that a part of the pattern matches, '' if none is found.
-     */
-    private function sample(string $part, RegularExpression $regex): string
-    {
-        if ($part === '') {
-            return '';
-        }
-
-        try {
-            $regex = new RegularExpression($part, $regex->modifiers, $regex->openDelimiter);
-            $least = $regex->syntaxTree()->getMinLength();
-        } catch (RegularExpressionException) {
-            // a backreference to a group elsewhere …
-            return '';
-        }
-
-        // the shortest: the piece repeated is to be short, and nothing in it to stop at
-        foreach ([$least, $least + 2, max(40, 2 * $least)] as $most) {
-            try {
-                $sample = self::generator()->generate($regex, maxLength: $most);
-                $plain = (string) preg_replace('{\\s}', ' ', $sample);
-
-                return @preg_match((string) $regex, $plain, $match) === 1 && $match[0] === $plain ? $plain : $sample;
-            } catch (RegularExpressionException) {
-                // a lookbehind that needs more text …
-            }
-        }
-
-        return '';
-    }
-
-    /**
-     * Short strings the repeated part matches: the piece repeated in the input.
-     *
-     * @return list<string>
-     */
-    private function pumps(string $options, SyntaxNode $node, RegularExpression $regex): array
-    {
-        $part = $options . $node;
-
-        try {
-            $repeated = new RegularExpression($part, $regex->modifiers, $regex->openDelimiter);
-        } catch (RegularExpressionException) {
-            return [];
-        }
-
-        // one of each alternative, however long, then a few different strings, as many as there are: (a|aa) has two
-        $strings = $this->alternatives($options, $node, $regex);
-        $generator = self::generator();
-
-        for ($try = 0; $try < 8 && count($strings) < self::PUMPS / 2; ++$try) {
-            try {
-                $strings[] = $generator->generate($repeated, 1, 4);
-            } catch (RegularExpressionException) {
-                break;
-            }
-        }
-
-        // single characters first: the shortest pieces need the fewest repeats
-        $characters = [];
-
-        foreach ($strings as $string) {
-            $characters[] = Utf8::substring($string, 0, 1);
-        }
-
-        return array_values(array_unique([...$characters, ...$strings]));
-    }
-
-    /**
-     * @return list<string>
-     */
-    private function alternatives(string $options, SyntaxNode $node, RegularExpression $regex): array
-    {
-        while ($node instanceof Group && count($node->body->branches) === 1 && count($node->body->branches[0]->items) === 1) {
-            $node = $node->body->branches[0]->items[0];
-        }
-
-        $strings = [];
-
-        foreach ($node instanceof Group ? array_slice($node->body->branches, 0, 4) : [] as $branch) {
-            $strings[] = $this->sample($options . $branch, $regex);
-        }
-
-        return array_values(array_filter(array_unique($strings), static fn (string $string): bool => $string !== ''));
     }
 }
