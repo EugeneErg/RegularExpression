@@ -85,6 +85,38 @@ final class UnescapedDots implements NodeRule
         return true;
     }
 
+    /**
+     * example.com: a letter or a digit before the dot, the end of a host name after it.
+     *
+     * @param list<SyntaxNode> $items
+     */
+    private static function isHost(array $items, int $dot, string $word, int $length): bool
+    {
+        $before = $items[$dot - 1] ?? null;
+        $next = $items[$dot + $length + 1] ?? null;
+
+        return $dot > 1 && in_array($word, self::DOMAINS, true)
+            && $before instanceof Literal && preg_match('{^[a-z0-9]$}iD', $before->value()) === 1
+            && !$next instanceof CharacterClass && !$next instanceof CharacterType;
+    }
+
+    /**
+     * .php$ or .(jpg|png)$.
+     *
+     * @param list<SyntaxNode> $items
+     */
+    private static function isFile(array $items, int $dot, string $word, int $length, Check $check): bool
+    {
+        if ($length === 0) {
+            return self::extensions($items[$dot + 1] ?? null) && self::ends($items[$dot + 2] ?? null);
+        }
+
+        $next = $items[$dot + $length + 1] ?? null;
+
+        // an end of the sequence is not one of the pattern when it is in a group
+        return in_array($word, self::EXTENSIONS, true) && self::ends($next) && ($next !== null || $check->context->atEnd());
+    }
+
     public function codes(): array
     {
         return ['dot.unescaped'];
@@ -102,34 +134,27 @@ final class UnescapedDots implements NodeRule
             }
 
             [$word, $length] = self::word(array_slice($node->items, $index + 1));
-            $next = $node->items[$index + $length + 1] ?? null;
-            $before = $node->items[$index - 1] ?? null;
-            $named = $before instanceof Literal && preg_match('{^[a-z0-9]$}iD', $before->value()) === 1;
-            $host = $named && $index > 1 && in_array($word, self::DOMAINS, true) && !$next instanceof CharacterClass && !$next instanceof CharacterType;
-            // an end of the sequence is not one of the pattern when it is in a group
-            $end = $next !== null || $check->context->atEnd();
-            $file = $end && self::ends($next) && in_array($word, self::EXTENSIONS, true)
-                || $length === 0 && self::extensions($node->items[$index + 1] ?? null) && self::ends($node->items[$index + 2] ?? null);
 
-            if ($host || $file) {
-                // the dot with what it is before: .com
-                $last = $node->items[$index + max($length, 1)];
-                $part = '';
-
-                foreach (array_slice($node->items, $index, max($length, 1) + 1) as $piece) {
-                    $part .= $piece;
-                }
-
-                [$from, $to] = [$check->at($item), $check->at($last)];
-                $check->report(
-                    'dot.unescaped',
-                    Finding::WARNING,
-                    'its dot is any character: a dot is written \\.',
-                    $part,
-                    '\\' . $part,
-                    $from === null || $to === null ? null : [$from[0], $to[0] + $to[1] - $from[0]],
-                );
+            if (self::isHost($node->items, $index, $word, $length) || self::isFile($node->items, $index, $word, $length, $check)) {
+                $this->report([$item, ...array_slice($node->items, $index + 1, max($length, 1))], $check);
             }
         }
+    }
+
+    /**
+     * @param non-empty-list<SyntaxNode> $pieces the dot with what it is before: .com
+     */
+    private function report(array $pieces, Check $check): void
+    {
+        $part = implode('', array_map(strval(...), $pieces));
+        [$from, $to] = [$check->at($pieces[0]), $check->at($pieces[count($pieces) - 1])];
+        $check->report(
+            'dot.unescaped',
+            Finding::WARNING,
+            'its dot is any character: a dot is written \\.',
+            $part,
+            '\\' . $part,
+            $from === null || $to === null ? null : [$from[0], $to[0] + $to[1] - $from[0]],
+        );
     }
 }

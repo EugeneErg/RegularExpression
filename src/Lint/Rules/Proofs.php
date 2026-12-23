@@ -154,24 +154,7 @@ final readonly class Proofs implements PatternRule
         [$node, $context] = $found;
 
         if ($node instanceof Alternation && count($node->branches) > 1 && !$context->parent() instanceof Conditional) {
-            for ($index = count($node->branches) - 1; $index >= 0; --$index) {
-                $branch = $node->branches[$index];
-
-                if ($branch->items === [] || Facts::captures($branch) || array_filter($branch->items, static fn (SyntaxNode $item): bool => $item instanceof OptionSetting) !== []) {
-                    continue;
-                }
-
-                $rest = $node->branches;
-                array_splice($rest, $index, 1);
-
-                yield [
-                    'alternation.redundant',
-                    Finding::WARNING,
-                    'this branch changes nothing: without it the pattern matches the same',
-                    (string) $branch,
-                    self::replace($tree, $modifiers, $place, new Alternation($rest[0], ...array_slice($rest, 1))),
-                ];
-            }
+            yield from $this->fewerBranches($tree, $modifiers, $place, $node);
         } elseif ($node instanceof Group && $node->isAssertion() && $context->parent() instanceof Sequence && !Facts::captures($node->body)) {
             yield [
                 'lookaround.redundant',
@@ -194,6 +177,31 @@ final readonly class Proofs implements PatternRule
                 'what comes before it takes everything it could match: the group is always empty',
                 (string) $node,
                 self::replace($tree, $modifiers, $place, new Group(Group::CAPTURING, new Alternation(new Sequence()), $node->number, $node->name)),
+            ];
+        }
+    }
+
+    /**
+     * @return iterable<array{0: string, 1: Finding::WARNING, 2: string, 3: string, 4: Pattern}>
+     */
+    private function fewerBranches(Pattern $tree, string $modifiers, int $place, Alternation $node): iterable
+    {
+        for ($index = count($node->branches) - 1; $index >= 0; --$index) {
+            $branch = $node->branches[$index];
+
+            if ($branch->items === [] || Facts::captures($branch) || array_filter($branch->items, static fn (SyntaxNode $item): bool => $item instanceof OptionSetting) !== []) {
+                continue;
+            }
+
+            $rest = $node->branches;
+            array_splice($rest, $index, 1);
+
+            yield [
+                'alternation.redundant',
+                Finding::WARNING,
+                'this branch changes nothing: without it the pattern matches the same',
+                (string) $branch,
+                self::replace($tree, $modifiers, $place, new Alternation($rest[0], ...array_slice($rest, 1))),
             ];
         }
     }

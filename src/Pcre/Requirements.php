@@ -7,7 +7,6 @@ namespace EugeneErg\RegularExpression\Pcre;
 use EugeneErg\RegularExpression\RegularExpression;
 use EugeneErg\RegularExpression\RegularExpressionException;
 use EugeneErg\RegularExpression\Syntax\Lengths;
-use EugeneErg\RegularExpression\Syntax\Nodes\Alternation;
 use EugeneErg\RegularExpression\Syntax\Nodes\CharacterClass;
 use EugeneErg\RegularExpression\Syntax\Nodes\Conditional;
 use EugeneErg\RegularExpression\Syntax\Nodes\ExtendedCharacterClass;
@@ -19,6 +18,7 @@ use EugeneErg\RegularExpression\Syntax\Nodes\Subroutine;
 use EugeneErg\RegularExpression\Syntax\Nodes\SyntaxNode;
 use EugeneErg\RegularExpression\Syntax\Nodes\UnicodeProperty;
 use EugeneErg\RegularExpression\Syntax\Nodes\Verb;
+use EugeneErg\RegularExpression\Syntax\Walker;
 
 use function array_values;
 use function in_array;
@@ -87,15 +87,11 @@ final class Requirements
             return $node->node->getMinLength() !== $node->node->getMaxLength();
         }
 
-        $children = match (true) {
-            $node instanceof Alternation => $node->branches,
-            $node instanceof Sequence => $node->items,
-            $node instanceof Quantified => [$node->node],
-            $node instanceof Group => $node->isAssertion() ? [] : [$node->body],
-            default => [],
-        };
+        if ($node instanceof Conditional || $node instanceof Group && $node->isAssertion()) {
+            return false;
+        }
 
-        foreach ($children as $child) {
+        foreach (Walker::children($node) as $child) {
             if (self::variableNotRepeated($child)) {
                 return true;
             }
@@ -159,42 +155,46 @@ final class Requirements
     private function visit(SyntaxNode $node): void
     {
         match (true) {
-            $node instanceof Subroutine && $node->returns !== [] => $this->add('10.47', 'calls that return groups: (?1(2,3))'),
+            $node instanceof Group => $this->group($node),
+            $node instanceof OptionSetting => $this->options($node->on . $node->off, $node->reset),
+            $node instanceof Subroutine => $node->returns === [] ? null : $this->add('10.47', 'calls that return groups: (?1(2,3))'),
             $node instanceof ExtendedCharacterClass => $this->add('10.45', 'extended classes (?[…])'),
-            $node instanceof Group && $node->kind === Group::SCAN_SUBSTRING => $this->add('10.45', 'scan substrings (*scs:…)'),
-            $node instanceof Group && in_array($node->kind, [Group::NON_ATOMIC_LOOKAHEAD, Group::NON_ATOMIC_LOOKBEHIND], true) => $this->add('10.34', 'non-atomic assertions (*napla:…)'),
-            $node instanceof Group && in_array($node->kind, [Group::SCRIPT_RUN, Group::ATOMIC_SCRIPT_RUN], true) => $this->add('10.33', 'script runs (*sr:…)'),
-            $node instanceof Verb && $node->argument !== null && in_array($node->name, ['ACCEPT', 'FAIL', 'F', 'COMMIT'], true) => $this->add('10.32', 'names on (*ACCEPT), (*FAIL) and (*COMMIT)'),
+            $node instanceof Verb => $this->verb($node),
             $node instanceof UnicodeProperty => $this->property($node),
             $node instanceof CharacterClass => array_map(fn ($item) => $item instanceof UnicodeProperty ? $this->property($item) : null, $node->items),
             default => null,
         };
 
-        // apart from the match above: a non-atomic lookbehind can be of variable length too
-        if ($node instanceof Group && in_array($node->kind, [Group::LOOKBEHIND, Group::NEGATIVE_LOOKBEHIND, Group::NON_ATOMIC_LOOKBEHIND], true)
-            && array_filter($node->body->branches, $this->variable(...)) !== []) {
+        foreach (Walker::children($node) as $child) {
+            $this->visit($child);
+        }
+    }
+
+    private function group(Group $group): void
+    {
+        match ($group->kind) {
+            Group::SCAN_SUBSTRING => $this->add('10.45', 'scan substrings (*scs:…)'),
+            Group::NON_ATOMIC_LOOKAHEAD, Group::NON_ATOMIC_LOOKBEHIND => $this->add('10.34', 'non-atomic assertions (*napla:…)'),
+            Group::SCRIPT_RUN, Group::ATOMIC_SCRIPT_RUN => $this->add('10.33', 'script runs (*sr:…)'),
+            default => null,
+        };
+
+        if (in_array($group->kind, [Group::LOOKBEHIND, Group::NEGATIVE_LOOKBEHIND, Group::NON_ATOMIC_LOOKBEHIND], true)
+            && array_filter($group->body->branches, $this->variable(...)) !== []) {
             $this->add('10.43', 'lookbehinds of variable length: (?<=ab?)');
         }
 
-        if ($node instanceof Group && $node->name !== null && strlen($node->name) > 32) {
+        if ($group->name !== null && strlen($group->name) > 32) {
             $this->add('10.44', 'group names longer than 32 characters');
         }
 
-        if ($node instanceof OptionSetting || $node instanceof Group) {
-            $this->options($node->on . $node->off, $node->reset);
-        }
+        $this->options($group->on . $group->off, $group->reset);
+    }
 
-        $children = match (true) {
-            $node instanceof Alternation => $node->branches,
-            $node instanceof Sequence => $node->items,
-            $node instanceof Quantified => [$node->node],
-            $node instanceof Group => [$node->body],
-            $node instanceof Conditional => $node->condition instanceof Group ? [$node->condition, $node->body] : [$node->body],
-            default => [],
-        };
-
-        foreach ($children as $child) {
-            $this->visit($child);
+    private function verb(Verb $verb): void
+    {
+        if ($verb->argument !== null && in_array($verb->name, ['ACCEPT', 'FAIL', 'F', 'COMMIT'], true)) {
+            $this->add('10.32', 'names on (*ACCEPT), (*FAIL) and (*COMMIT)');
         }
     }
 

@@ -98,6 +98,16 @@ final class Server
     }
 
     /**
+     * @param array<string, mixed>|null $data
+     *
+     * @return array<string, mixed>
+     */
+    private static function failure(int|string|null $id, int $code, string $message, array|null $data = null): array
+    {
+        return ['id' => $id, 'error' => ['code' => $code, 'message' => $message, ...$data === null ? [] : ['data' => $data]]];
+    }
+
+    /**
      * @return int the exit code: 0, as a client ends by closing the input
      */
     public function run(): int
@@ -110,7 +120,7 @@ final class Server
             try {
                 $message = json_decode($line, true, flags: JSON_THROW_ON_ERROR);
             } catch (JsonException) {
-                $this->send(['id' => null, 'error' => ['code' => self::PARSE_ERROR, 'message' => 'Not JSON']]);
+                $this->send(self::failure(null, self::PARSE_ERROR, 'Not JSON'));
 
                 continue;
             }
@@ -131,7 +141,7 @@ final class Server
     private function handle(mixed $message): array|null
     {
         if (!is_array($message) || array_is_list($message)) {
-            return ['id' => null, 'error' => ['code' => self::INVALID_REQUEST, 'message' => 'Not a request']];
+            return self::failure(null, self::INVALID_REQUEST, 'Not a request');
         }
 
         if (!array_key_exists('id', $message)) {
@@ -141,44 +151,38 @@ final class Server
         $id = is_int($message['id']) || is_string($message['id']) ? $message['id'] : null;
         $method = $message['method'] ?? null;
 
-        if ($id === null || !is_string($method)) {
-            return ['id' => $id, 'error' => ['code' => self::INVALID_REQUEST, 'message' => 'Not a request']];
-        }
+        return $id === null || !is_string($method)
+            ? self::failure($id, self::INVALID_REQUEST, 'Not a request')
+            : $this->answer($id, $method, is_array($message['params'] ?? null) ? $message['params'] : []);
+    }
 
-        $parameters = is_array($message['params'] ?? null) ? $message['params'] : [];
-        $meta = is_array($parameters['_meta'] ?? null) ? $parameters['_meta'] : [];
-        $version = $meta[self::VERSION_KEY] ?? null;
+    /**
+     * @param array<mixed> $parameters
+     *
+     * @return array<string, mixed>
+     */
+    private function answer(int|string $id, string $method, array $parameters): array
+    {
+        $version = is_array($parameters['_meta'] ?? null) ? $parameters['_meta'][self::VERSION_KEY] ?? null : null;
 
         if ($version !== null && $version !== self::MODERN) {
-            return ['id' => $id, 'error' => ['code' => self::UNSUPPORTED_VERSION, 'message' => 'Unsupported protocol version', 'data' => [
+            return self::failure($id, self::UNSUPPORTED_VERSION, 'Unsupported protocol version', [
                 'supported' => [self::MODERN, ...self::LEGACY],
                 'requested' => $version,
-            ]]];
+            ]);
         }
 
         try {
-            $result = match ($method) {
-                'initialize' => $this->initialize($parameters),
-                'server/discover' => [
-                    'supportedVersions' => [self::MODERN],
-                    'capabilities' => ['tools' => new stdClass()],
-                    'instructions' => self::INSTRUCTIONS,
-                    ...self::cached(),
-                ],
-                'ping' => [],
-                'tools/list' => ['tools' => $this->list(), ...$version === null ? [] : self::cached()],
-                'tools/call' => $this->call($parameters),
-                default => null,
-            };
+            $result = $this->result($method, $parameters, $version !== null);
         } catch (Throwable $exception) {
             // one bad call does not take the server down
-            return ['id' => $id, 'error' => ['code' => self::INTERNAL_ERROR, 'message' => $exception->getMessage()]];
+            return self::failure($id, self::INTERNAL_ERROR, $exception->getMessage());
         }
 
         if ($result === null) {
             return $method === 'tools/call'
-                ? ['id' => $id, 'error' => ['code' => self::INVALID_PARAMETERS, 'message' => 'Unknown tool']]
-                : ['id' => $id, 'error' => ['code' => self::METHOD_NOT_FOUND, 'message' => 'Method not found: ' . $method]];
+                ? self::failure($id, self::INVALID_PARAMETERS, 'Unknown tool')
+                : self::failure($id, self::METHOD_NOT_FOUND, 'Method not found: ' . $method);
         }
 
         if ($version !== null || $method === 'server/discover') {
@@ -190,6 +194,29 @@ final class Server
         }
 
         return ['id' => $id, 'result' => $result === [] ? new stdClass() : $result];
+    }
+
+    /**
+     * @param array<mixed> $parameters
+     * @param bool $modern the client names the revision with each request
+     *
+     * @return array<string, mixed>|null null: no such method, or no such tool
+     */
+    private function result(string $method, array $parameters, bool $modern): array|null
+    {
+        return match ($method) {
+            'initialize' => $this->initialize($parameters),
+            'server/discover' => [
+                'supportedVersions' => [self::MODERN],
+                'capabilities' => ['tools' => new stdClass()],
+                'instructions' => self::INSTRUCTIONS,
+                ...self::cached(),
+            ],
+            'ping' => [],
+            'tools/list' => ['tools' => $this->list(), ...$modern ? self::cached() : []],
+            'tools/call' => $this->call($parameters),
+            default => null,
+        };
     }
 
     /**

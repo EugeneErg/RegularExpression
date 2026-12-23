@@ -66,14 +66,9 @@ final class Walker
         }
 
         $children = match (true) {
-            $node instanceof Alternation => $node->branches,
-            $node instanceof Sequence => $node->items,
-            $node instanceof Group => [$node->body],
-            $node instanceof Quantified => [$node->node],
-            $node instanceof Conditional => $node->condition instanceof Group ? [$node->condition, $node->body] : [$node->body],
             $node instanceof CharacterClass => $node->items,
             $node instanceof Range => [$node->from, $node->to],
-            $node instanceof Pattern => [$node->body],
+            $node instanceof SyntaxNode => self::children($node),
             default => [],
         };
 
@@ -84,6 +79,25 @@ final class Walker
         }
 
         return false;
+    }
+
+    /**
+     * The nodes right inside a node, in the order they are written: the branches, the items, the body, and
+     * the lookaround that is the condition of a conditional. The members of a character class are no nodes of
+     * the tree.
+     *
+     * @return list<SyntaxNode>
+     */
+    public static function children(SyntaxNode $node): array
+    {
+        return match (true) {
+            $node instanceof Alternation => $node->branches,
+            $node instanceof Sequence => $node->items,
+            $node instanceof Quantified => [$node->node],
+            $node instanceof Group, $node instanceof Pattern => [$node->body],
+            $node instanceof Conditional => $node->condition instanceof Group ? [$node->condition, $node->body] : [$node->body],
+            default => [],
+        };
     }
 
     /**

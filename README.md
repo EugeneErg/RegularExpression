@@ -229,6 +229,7 @@ use EugeneErg\RegularExpression\Syntax\{Context, Transformer, Walker};
 Walker::walk($re->syntaxTree(), function (SyntaxNode $node, Context $context): void {
     if ($node instanceof Literal && $context->has('i')) { /* … */ }
 }, $re->modifiers);
+Walker::children($node); // the nodes right inside one, whatever its kind
 
 // leaves first: the callable gets each node with the nodes inside it rebuilt; null leaves an item out
 $tree = Transformer::transform($re->syntaxTree(), fn (SyntaxNode $node, Context $context): ?SyntaxNode =>

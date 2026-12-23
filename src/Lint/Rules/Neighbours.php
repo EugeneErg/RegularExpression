@@ -51,45 +51,56 @@ final class Neighbours implements NodeRule
         $next = Facts::firstCharacter($items[$index + 1] ?? null);
         $previous = Facts::lastCharacter($items[$index - 1] ?? null);
 
+        if ($item instanceof Quantified && $next instanceof Literal) {
+            $this->possessive($item, $next, $check);
+        } elseif ($item instanceof Group) {
+            if (in_array($item->kind, [Group::LOOKAHEAD, Group::NEGATIVE_LOOKAHEAD], true) && $next instanceof Literal) {
+                $this->lookaheadAgainst($item, $next, $check);
+            } elseif (in_array($item->kind, [Group::LOOKBEHIND, Group::NEGATIVE_LOOKBEHIND], true) && $previous instanceof Literal) {
+                $this->lookbehindAgainst($item, $previous, $check);
+            }
+        } elseif ($item instanceof Assertion) {
+            if (in_array($item->text, ['\\b', '\\B'], true) && $previous instanceof Literal && $next instanceof Literal) {
+                $this->boundary($item, $previous, $next, $check);
+            } elseif (!$check->scope->newlines) {
+                $this->lineAnchor($item, $previous, $next, $check);
+            }
+        }
+    }
+
+    private function possessive(Quantified $repeat, Literal $next, Check $check): void
+    {
         // a*+a: the repeat takes every a and gives none back
-        if ($item instanceof Quantified && $item->mode === Quantified::POSSESSIVE && $item->max === null
-            && Facts::isCharacter($item->node) && $next instanceof Literal
-            && CharacterSets::surelyMatches($item->node, $next->codePoint, $check->context->has('i'), $check->context->has('s'))) {
+        if ($repeat->mode === Quantified::POSSESSIVE && $repeat->max === null
+            && Facts::isCharacter($repeat->node)
+            && CharacterSets::surelyMatches($repeat->node, $next->codePoint, $check->context->has('i'), $check->context->has('s'))) {
             $check->report(
                 'quantifier.possessiveImpossible',
                 Finding::WARNING,
-                sprintf('%s takes every %s and gives none back, so nothing is left for what follows: this never matches', $item, $next),
+                sprintf('%s takes every %s and gives none back, so nothing is left for what follows: this never matches', $repeat, $next),
+                (string) $repeat,
+            );
+        }
+    }
+
+    private function boundary(Assertion $item, Literal $previous, Literal $next, Check $check): void
+    {
+        $word = [CharacterSets::isWord($previous->codePoint), CharacterSets::isWord($next->codePoint)];
+        $known = (CharacterSets::isWord($previous->codePoint) || CharacterSets::isNonWord($previous->codePoint))
+            && (CharacterSets::isWord($next->codePoint) || CharacterSets::isNonWord($next->codePoint));
+
+        if ($known && ($item->text === '\\b') === ($word[0] === $word[1])) {
+            $check->report(
+                'anchor.impossibleBoundary',
+                Finding::WARNING,
+                sprintf('%s between %s and %s is never true: this never matches', $item->text, $previous, $next),
                 (string) $item,
             );
         }
+    }
 
-        if ($item instanceof Group && in_array($item->kind, [Group::LOOKAHEAD, Group::NEGATIVE_LOOKAHEAD], true) && $next instanceof Literal) {
-            $this->lookaheadAgainst($item, $next, $check);
-        }
-
-        if ($item instanceof Group && in_array($item->kind, [Group::LOOKBEHIND, Group::NEGATIVE_LOOKBEHIND], true) && $previous instanceof Literal) {
-            $this->lookbehindAgainst($item, $previous, $check);
-        }
-
-        if ($item instanceof Assertion && $previous instanceof Literal && $next instanceof Literal && in_array($item->text, ['\\b', '\\B'], true)) {
-            $word = [CharacterSets::isWord($previous->codePoint), CharacterSets::isWord($next->codePoint)];
-            $known = (CharacterSets::isWord($previous->codePoint) || CharacterSets::isNonWord($previous->codePoint))
-                && (CharacterSets::isWord($next->codePoint) || CharacterSets::isNonWord($next->codePoint));
-
-            if ($known && ($item->text === '\\b') === ($word[0] === $word[1])) {
-                $check->report(
-                    'anchor.impossibleBoundary',
-                    Finding::WARNING,
-                    sprintf('%s between %s and %s is never true: this never matches', $item->text, $previous, $next),
-                    (string) $item,
-                );
-            }
-        }
-
-        if ($check->scope->newlines || !$item instanceof Assertion) {
-            return;
-        }
-
+    private function lineAnchor(Assertion $item, SyntaxNode|null $previous, SyntaxNode|null $next, Check $check): void
+    {
         // without m, ^ and $ with D are the rule about the whole subject's
         if (in_array($item->text, ['$', '\\Z'], true) && !($item->text === '$' && $check->scope->dollarEndOnly && !$check->context->has('m'))
             && $next instanceof Literal && !CharacterSets::isLineBreak($next->codePoint)) {

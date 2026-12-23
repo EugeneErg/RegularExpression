@@ -108,30 +108,6 @@ final class Detector
      */
     private int $deadline = 0;
 
-    private static function contains(SyntaxNode $outer, SyntaxNode $inner): bool
-    {
-        if ($outer === $inner) {
-            return true;
-        }
-
-        $children = match (true) {
-            $outer instanceof Alternation => $outer->branches,
-            $outer instanceof Sequence => $outer->items,
-            $outer instanceof Quantified => [$outer->node],
-            $outer instanceof Group => [$outer->body],
-            $outer instanceof Conditional => [$outer->body],
-            default => [],
-        };
-
-        foreach ($children as $child) {
-            if (self::contains($child, $inner)) {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
     private static function generator(): StringGenerator
     {
         return new StringGenerator(maxRepetition: 2, attempts: 30, randomizer: new Randomizer(new Mt19937(1)));
@@ -203,7 +179,7 @@ final class Detector
 
                 // a repeat inside one already found adds nothing
                 foreach ($vulnerable as $outer) {
-                    if (self::contains($outer, $quantified)) {
+                    if (Walker::any($outer, static fn (SyntaxNode|ClassItem $node): bool => $node === $quantified)) {
                         continue 2;
                     }
                 }

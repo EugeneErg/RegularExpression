@@ -87,46 +87,55 @@ final readonly class PhpRange
     private static function allows(string $all, string $version, string $constraint): bool
     {
         $all = (string) preg_replace(['{^\\s*([\\d.]+)\\s+-\\s+([\\d.]+)\\s*$}', '{(?<=[<>=!~^])\\s+}'], ['>=$1 <=$2', ''], $all);
-        $first = $version . '.0';
-        $last = $version . '.99';
 
         if (preg_match_all('{[^\\s,]+}', $all, $parts) < 1) {
-            throw new InvalidArgumentException(sprintf('"%s" is not a constraint on versions of PHP.', $constraint));
+            throw self::unreadable($constraint);
         }
 
         foreach ($parts[0] as $part) {
-            if ($part === '*') {
-                continue;
-            }
-
-            if (preg_match('{^(>=|<=|>|<|!=|==?|\\^|~)?v?(\\d+)(?:\\.(\\d+|[*x]))?(?:\\.(\\d+|[*x]))?(?:\\.\\d+)?(?:[-@]\\w+)?$}D', $part, $found) !== 1) {
-                throw new InvalidArgumentException(sprintf('"%s" is not a constraint on versions of PHP.', $constraint));
-            }
-
-            [, $operator, $major] = $found;
-            $minor = isset($found[3]) && ctype_digit($found[3]) ? $found[3] : null;
-            $patch = isset($found[4]) && ctype_digit($found[4]) ? $found[4] : null;
-            $from = $major . '.' . ($minor ?? '0') . '.' . ($patch ?? '0');
-            $inMinor = $minor === null ? str_starts_with($version, $major . '.') : $version === $major . '.' . $minor;
-            $holds = match ($operator) {
-                '>=' => version_compare($last, $from, '>='),
-                '>' => version_compare($last, $from, '>'),
-                // <8.4 is up to 8.3, <=8.4 takes 8.4.0 only, which is one of 8.4
-                '<' => version_compare($first, $from, '<'),
-                '<=' => version_compare($first, $from, '<='),
-                // one release left out leaves the others
-                '!=' => $patch !== null || !$inMinor,
-                '^' => str_starts_with($version, $major . '.') && version_compare($last, $from, '>='),
-                '~' => $patch !== null ? $inMinor : str_starts_with($version, $major . '.') && version_compare($last, $from, '>='),
-                default => $inMinor,
-            };
-
-            if (!$holds) {
+            if ($part !== '*' && !self::meets($part, $version, $constraint)) {
                 return false;
             }
         }
 
         return true;
+    }
+
+    /**
+     * Whether some release of a minor version is in one part: >=8.1, ^8.2, 8.3.*.
+     */
+    private static function meets(string $part, string $version, string $constraint): bool
+    {
+        if (preg_match('{^(>=|<=|>|<|!=|==?|\\^|~)?v?(\\d+)(?:\\.(\\d+|[*x]))?(?:\\.(\\d+|[*x]))?(?:\\.\\d+)?(?:[-@]\\w+)?$}D', $part, $found) !== 1) {
+            throw self::unreadable($constraint);
+        }
+
+        [, $operator, $major] = $found;
+        $minor = isset($found[3]) && ctype_digit($found[3]) ? $found[3] : null;
+        $patch = isset($found[4]) && ctype_digit($found[4]) ? $found[4] : null;
+        $from = $major . '.' . ($minor ?? '0') . '.' . ($patch ?? '0');
+        $first = $version . '.0';
+        $last = $version . '.99';
+        $inMajor = str_starts_with($version, $major . '.');
+        $inMinor = $minor === null ? $inMajor : $version === $major . '.' . $minor;
+
+        return match ($operator) {
+            '>=' => version_compare($last, $from, '>='),
+            '>' => version_compare($last, $from, '>'),
+            // <8.4 is up to 8.3, <=8.4 takes 8.4.0 only, which is one of 8.4
+            '<' => version_compare($first, $from, '<'),
+            '<=' => version_compare($first, $from, '<='),
+            // one release left out leaves the others
+            '!=' => $patch !== null || !$inMinor,
+            '^' => $inMajor && version_compare($last, $from, '>='),
+            '~' => $patch !== null ? $inMinor : $inMajor && version_compare($last, $from, '>='),
+            default => $inMinor,
+        };
+    }
+
+    private static function unreadable(string $constraint): InvalidArgumentException
+    {
+        return new InvalidArgumentException(sprintf('"%s" is not a constraint on versions of PHP.', $constraint));
     }
 
     private static function pcre(string $version): string
