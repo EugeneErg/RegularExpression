@@ -169,7 +169,7 @@ final class Optimizer
         $even = '(?<!\\\\)((?:\\\\\\\\)*+)';
 
         if (!str_contains($modifiers, 'x') && preg_match('{\\(\\?[\\w^-]*x}', $pattern) !== 1) {
-            $pattern = (string) preg_replace('{' . $even . '\\\\( |' . ($delimiter === '#' ? '(?!)' : '\\#') . ')}', '$1$2', $pattern);
+            $pattern = (string) preg_replace('{' . $even . '\\\\([ ' . ($delimiter === '#' ? '' : '#') . '])}', '$1$2', $pattern);
         }
 
         $pattern = (string) preg_replace(

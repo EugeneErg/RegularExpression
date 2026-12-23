@@ -12,6 +12,7 @@ use SimpleXMLElement;
 use function array_column;
 use function array_unique;
 use function array_values;
+use function dirname;
 use function fopen;
 use function json_decode;
 use function rewind;
@@ -157,6 +158,17 @@ final class ScannerTest extends TestCase
         }
 
         $this->assertSame([], self::reports([self::DIRECTORY, '--no-redos', '--exclude=Patterns.php']));
+    }
+
+    /**
+     * The patterns of this library are held to what it says of those of others.
+     */
+    #[Test]
+    public function findsNothingInThisLibrary(): void
+    {
+        $root = dirname(__DIR__, 2);
+
+        $this->assertSame([], self::reports([$root . '/src', $root . '/bin/regex', $root . '/benchmarks', '--seconds=3']));
     }
 
     #[Test]

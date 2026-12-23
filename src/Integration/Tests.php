@@ -9,7 +9,9 @@ use EugeneErg\RegularExpression\Lint\Finding;
 use EugeneErg\RegularExpression\RegularExpression;
 use EugeneErg\RegularExpression\RegularExpressionException;
 use EugeneErg\RegularExpression\Syntax\Nodes\Assertion;
+use EugeneErg\RegularExpression\Syntax\Nodes\CharacterType;
 use EugeneErg\RegularExpression\Syntax\Nodes\Literal;
+use EugeneErg\RegularExpression\Syntax\Nodes\Quantified;
 use EugeneErg\RegularExpression\Syntax\Nodes\Sequence;
 use EugeneErg\RegularExpression\Syntax\Nodes\SyntaxNode;
 
@@ -33,11 +35,6 @@ final class Tests
     private const STEPS = 10_000;
 
     /**
-     * patterns that, with u, ask only whether a text is UTF-8.
-     */
-    private const VALIDITY = ['', '^', '.*', '^.*', '^.*$', '(?:)'];
-
-    /**
      * subjects a pattern that matches everything matches.
      */
     private const SUBJECTS = ['', 'a', "\n", '0 b', "!\n!"];
@@ -51,7 +48,7 @@ final class Tests
             $regex = RegularExpression::fromPattern($pattern);
 
             // preg_match('//u', $text): whether the text is UTF-8
-            if (!($regex->isUtf() && in_array($regex->pattern, self::VALIDITY, true)) && self::always($regex)) {
+            if (!self::asksForUtf8($regex) && self::always($regex)) {
                 return [[sprintf('%s: matches every string, so %s() tells nothing: it can match an empty part of any text.', Checks::shown($pattern), $call), 'test.always', Finding::WARNING]];
             }
 
@@ -63,6 +60,19 @@ final class Tests
         }
 
         return [];
+    }
+
+    /**
+     * With u, nothing or any characters: //u, /^.*$/su. The match fails when the text is not UTF-8, which is what is asked.
+     */
+    private static function asksForUtf8(RegularExpression $regex): bool
+    {
+        $branches = $regex->syntaxTree()->body->branches;
+        $items = array_filter($branches[0]->items, static fn (SyntaxNode $item): bool => !$item instanceof Assertion
+            && !($item instanceof Quantified && $item->node instanceof CharacterType && $item->node->type === CharacterType::DOT)
+            && (string) $item !== '(?:)');
+
+        return $regex->isUtf() && count($branches) === 1 && $items === [];
     }
 
     private static function always(RegularExpression $regex): bool

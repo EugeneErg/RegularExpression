@@ -234,7 +234,7 @@ final class Requirements
 
     private function property(UnicodeProperty $property): void
     {
-        if (preg_match('{[:=]|^(?:Bidi|bc\\b|bidi)}i', $property->name) === 1) {
+        if (preg_match('{[:=]|^(?:bidi|bc\\b)}i', $property->name) === 1) {
             $this->add('10.40', 'script and Bidi_Class properties: \\p{script:…}, \\p{scx:…}, \\p{Bidi_Class:…}');
         }
 
@@ -274,7 +274,7 @@ final class Requirements
             [
                 '{\\\\Q.*?(?:\\\\E|$)}s',
                 '{\\\\(?!g\\{\\+).}s',
-                '{\\[\\^?\\]?(?:\\[:\\^?\\w+:\\]|\\\\.|[^\\]])*\\]}s',
+                '{\\[\\^?\\]?(?:\\[:\\^?\\w+:\\]|[^\\]])*+\\]}',
                 ...($extended ? ['{#[^\\n]*}'] : []),
             ],
             ' ',

@@ -128,7 +128,8 @@ final class Adviser
         static $older = null;
 
         if ($older === null) {
-            @preg_match('/)/', ''); // @phpstan-ignore regexp.pattern (to see how it fails)
+            // broken to see how it fails: @regex-ignore
+            @preg_match('/)/', ''); // @phpstan-ignore regexp.pattern
             $older = str_ends_with(error_get_last()['message'] ?? '', ' at offset 0');
             error_clear_last();
         }

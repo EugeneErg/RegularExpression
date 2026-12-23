@@ -315,6 +315,10 @@ final class PatternCallsTest extends TestCase
 
         yield 'whether a text is UTF-8' => ['preg_match("//u", $x);', ''];
 
+        yield 'the same, anchored' => ['preg_match("{^.*+$}Dsu", $x); preg_match("/.*/u", $x);', ''];
+
+        yield 'words of UTF-8, or none' => ['preg_match("/\\\\w*/u", $x);', 'test.always'];
+
         yield 'words bound at one end' => ['preg_match("/^admin|root$/", $x);', 'anchor.alternation'];
 
         yield 'marks at the ends' => ['preg_match("/^\\\\s+|\\\\s+$/", $x); preg_match("/^a|a$/", $x);', ''];
