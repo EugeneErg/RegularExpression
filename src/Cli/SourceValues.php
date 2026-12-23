@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace EugeneErg\RegularExpression\Cli;
 
+use EugeneErg\RegularExpression\Integration\PatternCalls;
 use EugeneErg\RegularExpression\Integration\Values;
 use PhpParser\Node;
 use PhpParser\Node\Expr;
@@ -118,6 +119,11 @@ final class SourceValues implements Values
     private WeakMap $known;
 
     /**
+     * @var list<string> what values not known that preg_quote() is given are supposed to be; none: they are not known
+     */
+    private array $supposed = [];
+
+    /**
      * @param array<Node> $statements the file
      */
     public function __construct(private readonly SourceIndex $index, array $statements = [])
@@ -127,6 +133,24 @@ final class SourceValues implements Values
         /** @var WeakMap<Expr, array<string, array<mixed>|null>> $known */
         $known = new WeakMap();
         $this->known = $known;
+    }
+
+    /**
+     * The same values, where one not known that is given to preg_quote() is the next of these texts, which need
+     * no quoting: '/^' . preg_quote($name, '/') . ':/' is then known but for the name.
+     *
+     * @param list<string> $texts
+     */
+    public function supposing(array $texts): self
+    {
+        $values = clone $this;
+        $values->supposed = $texts;
+
+        /** @var WeakMap<Expr, array<string, array<mixed>|null>> $known */
+        $known = new WeakMap();
+        $values->known = $known;
+
+        return $values;
     }
 
     /**
@@ -427,12 +451,21 @@ final class SourceValues implements Values
                 $strings = $args === [] ? [] : $this->strings($args[0]->value);
                 $delimiters = isset($args[1]) ? $this->strings($args[1]->value) : [null];
 
+                if ($strings === [] && $this->supposed !== []) {
+                    return [array_shift($this->supposed)];
+                }
+
                 return count($delimiters) !== 1 ? [] : array_map(static fn (string $string): string => preg_quote($string, $delimiters[0]), $strings);
 
             case 'implode':
             case 'join':
                 $separators = count($args) === 2 ? $this->strings($args[0]->value) : [];
                 $list = count($args) === 2 ? $this->whole($args[1]->value) : null;
+
+                // implode('|', array_map(preg_quote(…), $names)): two of them
+                if ($list === null && count($this->supposed) > 1 && isset($args[1]) && PatternCalls::quotes($args[1]->value, $this) !== []) {
+                    $list = array_splice($this->supposed, 0, 2);
+                }
 
                 return count($separators) !== 1 || $list === null ? [] : [implode($separators[0], $list)];
 

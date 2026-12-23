@@ -42,6 +42,15 @@ final class Checks
     private const NOT_FOR_FRAGMENTS = ['modifier.unused', 'anchor.dollarNewline'];
 
     /**
+     * what a text not known is supposed to be, letters and signs: of one length, no two starting alike, none
+     * that preg_quote() would change.
+     */
+    private const SUPPOSED = [
+        ['Kjq', 'Wvx', 'Hgz', 'Yfb', 'Qdk', 'Zmp'],
+        [';%,', '@&;', ',;@', '&,%', '%@&', '`;&'],
+    ];
+
+    /**
      * the steps given to the proof that a fix matches the same.
      */
     private const STEPS = 20_000;
@@ -160,6 +169,20 @@ final class Checks
     }
 
     /**
+     * Whether a part is of the texts supposed: one of them, or a piece of one.
+     */
+    private static function cuts(string $pattern, string $part): bool
+    {
+        foreach (self::SUPPOSED[0] as $text) {
+            if (str_contains($pattern, $text) && str_contains($text, $part)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * The worst of the repeats PCRE gives up on: one for which a text of ordinary length is enough, or, when the
      * notes are asked for, one that takes thousands of characters.
      *
@@ -255,6 +278,38 @@ final class Checks
     }
 
     /**
+     * A call given a pattern known but for the texts preg_quote() makes safe: what is wrong with the rest of it,
+     * whatever they are. It is checked with two texts that have nothing in common, letters and signs, and only
+     * what is found with both is told.
+     *
+     * @param callable(list<string>): Values $supposing the values with these texts for those not known
+     *
+     * @return list<array{string, string, Finding::ERROR|Finding::INFO|Finding::WARNING}>|null null: more is not known
+     */
+    public function partly(PatternCall $call, callable $supposing): array|null
+    {
+        $signs = PatternCalls::patterns($call, $supposing(self::SUPPOSED[1]));
+        $letters = PatternCalls::patterns($call, $supposing(self::SUPPOSED[0]));
+
+        if ($letters === [] || count($letters) !== count($signs)) {
+            return null;
+        }
+
+        $found = [];
+
+        foreach ($letters as $index => $pattern) {
+            // a sign that is the delimiter would end the pattern
+            if (str_contains(implode('', self::SUPPOSED[1]), ltrim($pattern)[0] ?? '')) {
+                return null;
+            }
+
+            $found = [...$found, ...$this->checked["partly\0" . $pattern] ??= $this->checkPartly($pattern, $signs[$index])];
+        }
+
+        return $found;
+    }
+
+    /**
      * A pattern a framework keeps: whether it compiles, the linter, ReDoS.
      *
      * @return list<array{string, string, Finding::ERROR|Finding::INFO|Finding::WARNING}> message, with where the pattern is, kind and severity
@@ -264,6 +319,51 @@ final class Checks
         $key = ($pattern->fragment ? 'f' : 'p') . ($pattern->note === null ? '' : 'n') . $pattern->where . "\0" . $pattern->source;
 
         return $this->checked[$key] ??= $this->checkFramework($pattern);
+    }
+
+    /**
+     * @return list<array{string, string, Finding::ERROR|Finding::INFO|Finding::WARNING}>
+     */
+    private function checkPartly(string $letters, string $signs): array
+    {
+        $shown = static fn (string $message): string => str_replace(self::SUPPOSED[0], '…', $message);
+        $regexes = [];
+        $errors = [];
+
+        foreach ([$letters, $signs] as $pattern) {
+            try {
+                $regex = RegularExpression::fromPattern($pattern);
+                $regex->syntaxTree();
+                $regexes[] = $regex;
+            } catch (RegularExpressionException $exception) {
+                $errors[] = [$shown(self::shown($pattern) . ': ' . self::invalid($exception)), 'invalid', Finding::ERROR];
+            }
+        }
+
+        if (count($regexes) < 2) {
+            return count($errors) === 2 ? [$errors[0]] : [];
+        }
+
+        $same = [];
+
+        foreach ($this->lint ? $this->linter->lint($regexes[1], 0) : [] as $finding) {
+            $same[$finding->rule . ' ' . $finding->offset . ' ' . $finding->length] = true;
+        }
+
+        $found = [];
+
+        foreach ($this->lint ? $this->linter->lint($regexes[0], 0) : [] as $finding) {
+            // a modifier may matter to the texts not known
+            if ($finding->offset !== null && $finding->length !== null && isset($same[$finding->rule . ' ' . $finding->offset . ' ' . $finding->length])
+                && ($finding->severity !== Finding::INFO || $this->simplifications)
+                && !self::cuts($regexes[0]->pattern, $finding->part)) {
+                $found[] = [$shown(sprintf('%s: %s', self::shown((string) $regexes[0]), self::finding($finding))), $finding->rule, $finding->severity];
+            }
+        }
+
+        $slow = array_map($this->reDoS(...), $regexes);
+
+        return $slow[0] === [] || $slow[1] === [] ? $found : [...$found, [$shown($slow[0][0][0]), $slow[0][0][1], $slow[0][0][2]]];
     }
 
     /**
@@ -306,7 +406,7 @@ final class Checks
         foreach ($findings as $finding) {
             // the route's own ^(?:…)$ around a part is not the part's
             if (!$this->lint && $finding->rule !== 'redos'
-                || $pattern->fragment && $finding->rule === 'group.redundant' && $finding->part === (string) $regex->syntaxTree()->body->branches[0]->items[1]
+                || $pattern->fragment && $finding->rule === 'group.redundant' && $finding->offset === 1 && $finding->length === Utf8::length($regex->pattern) - 2
                 || $finding->severity === Finding::INFO && !$this->simplifications
                 || $pattern->fragment && in_array($finding->rule, self::NOT_FOR_FRAGMENTS, true)) {
                 continue;

@@ -39,6 +39,8 @@ use function sprintf;
 use function str_ends_with;
 use function str_starts_with;
 
+use const FNM_NOESCAPE;
+
 /**
  * The patterns of a codebase, found in its PHP files without running it, and what the linter and
  * the ReDoS check say of each: those given to calls, this library's, those Laravel and Symfony keep.
@@ -102,6 +104,37 @@ final class Scanner
         sort($found);
 
         return $found;
+    }
+
+    /**
+     * The files but those left out: "tests" is every directory or file of that name, "src/Legacy" that one,
+     * written as the reports write it, and * stands for any characters.
+     *
+     * @param list<string> $files
+     * @param list<string> $excluded
+     *
+     * @return list<string>
+     */
+    public static function without(array $files, array $excluded): array
+    {
+        $plain = static fn (string $path): string => (string) preg_replace('{^(?:\\./+)++}', '', str_replace('\\', '/', $path));
+        $excluded = array_map(static fn (string $path): string => rtrim($plain($path), '/'), $excluded);
+
+        return array_values(array_filter($files, static function (string $file) use ($plain, $excluded): bool {
+            $path = '';
+
+            foreach (explode('/', $plain($file)) as $index => $name) {
+                $path .= ($index === 0 ? '' : '/') . $name;
+
+                foreach ($excluded as $one) {
+                    if ($name !== '' && fnmatch($one, str_contains($one, '/') ? $path : $name, FNM_NOESCAPE)) {
+                        return false;
+                    }
+                }
+            }
+
+            return true;
+        }));
     }
 
     /**
@@ -199,7 +232,8 @@ final class Scanner
             $found = [...$found, ...$this->checks->patterns($call, $values)];
 
             if ($call->kind !== PatternCall::MAYBE && PatternCalls::patterns($call, $values) === []) {
-                $found[] = [sprintf('the pattern given to %s() is known only at run time', $call->name), 'unread', Finding::INFO];
+                $partly = $this->checks->partly($call, $values->supposing(...));
+                $found = [...$found, ...$partly ?? [[sprintf('the pattern given to %s() is known only at run time', $call->name), 'unread', Finding::INFO]]];
             }
         }
 

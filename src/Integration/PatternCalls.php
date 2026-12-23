@@ -252,29 +252,11 @@ final class PatternCalls
     }
 
     /**
-     * What a string is put together from, in order.
-     *
-     * @return non-empty-list<Expr>
-     */
-    private static function parts(Expr $expr): array
-    {
-        if ($expr instanceof Concat) {
-            return [...self::parts($expr->left), ...self::parts($expr->right)];
-        }
-
-        if (!$expr instanceof InterpolatedString || $expr->parts === []) {
-            return [$expr];
-        }
-
-        return array_map(static fn (Expr|InterpolatedStringPart $part): Expr => $part instanceof InterpolatedStringPart ? new String_($part->value) : $part, array_values($expr->parts));
-    }
-
-    /**
      * The calls of preg_quote() a part of a pattern is: itself, or for each value of implode('|', array_map(…)).
      *
      * @return list<FuncCall>
      */
-    private static function quotes(Expr $expr, Values $values): array
+    public static function quotes(Expr $expr, Values $values): array
     {
         if (!$expr instanceof FuncCall || !$expr->name instanceof Name) {
             return [];
@@ -303,6 +285,24 @@ final class PatternCalls
         }
 
         return $found;
+    }
+
+    /**
+     * What a string is put together from, in order.
+     *
+     * @return non-empty-list<Expr>
+     */
+    private static function parts(Expr $expr): array
+    {
+        if ($expr instanceof Concat) {
+            return [...self::parts($expr->left), ...self::parts($expr->right)];
+        }
+
+        if (!$expr instanceof InterpolatedString || $expr->parts === []) {
+            return [$expr];
+        }
+
+        return array_map(static fn (Expr|InterpolatedStringPart $part): Expr => $part instanceof InterpolatedStringPart ? new String_($part->value) : $part, array_values($expr->parts));
     }
 
     private static function compiles(string $pattern): bool

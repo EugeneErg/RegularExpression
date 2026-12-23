@@ -213,7 +213,7 @@ final class Linter implements Visitor
             }
         }
 
-        $findings = $this->findings;
+        $findings = array_map(static fn (Finding $finding): Finding => $finding->asWrittenIn($regex->pattern, $scope->utf), $this->findings);
         $this->findings = [];
         $this->scope = null;
 

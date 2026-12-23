@@ -319,13 +319,17 @@ final class Detector
         $exponential = strlen($input) < self::FAR
             && !$this->givesUp($this->anchored, $prefix . str_repeat($pump, intdiv($times, 2)) . $ending, intdiv(self::LIMIT, 64));
         $position = $regex->syntaxTree()->positions->of($quantified);
+        // as it is in the pattern: [ \t]+, where the tree writes [\ \t]+, unless it cannot be read
+        $written = $position === null || preg_match('{^(?: |[^\\p{C}\\p{Z}])++$}Du', $position->text) !== 1 ? null : $position->text;
 
         return new Vulnerability(
             $exponential ? Vulnerability::EXPONENTIAL : Vulnerability::POLYNOMIAL,
-            (string) $quantified,
+            $written ?? (string) $quantified,
             self::reason($quantified),
             $longer === null || $longer === '' ? $input : $longer,
-            (string) new Quantified($quantified->node, $quantified->min, $quantified->max, Quantified::POSSESSIVE),
+            $written === null
+                ? (string) new Quantified($quantified->node, $quantified->min, $quantified->max, Quantified::POSSESSIVE)
+                : ($quantified->mode === Quantified::LAZY ? substr($written, 0, -1) : $written) . Quantified::POSSESSIVE,
             $position === null ? 0 : $position->offset,
             $position === null ? 0 : $position->length,
             $longer !== null,
