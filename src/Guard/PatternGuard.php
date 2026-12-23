@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace EugeneErg\RegularExpression\Guard;
 
 use EugeneErg\RegularExpression\ReDoS\Detector;
+use EugeneErg\RegularExpression\ReDoS\Vulnerability;
 use EugeneErg\RegularExpression\RegularExpression;
 use EugeneErg\RegularExpression\RegularExpressionException;
 use EugeneErg\RegularExpression\Syntax\Nodes\Callout;
@@ -45,6 +46,8 @@ final readonly class PatternGuard
      * @param bool $jit let PCRE compile the pattern to machine code. Errors in its JIT let a pattern made for them write
      *                  past PCRE's memory, one of them in every release before PCRE2 10.49, and PHP brings 10.44 or older.
      *                  Without the JIT the pattern gets (*NO_JIT), and long texts are matched slower
+     * @param int $textLength the bytes of the texts it is to match: a pattern is refused when one so long can be too
+     *                        much for PCRE
      */
     public function __construct(
         private bool $delimited = true,
@@ -53,6 +56,7 @@ final readonly class PatternGuard
         private bool $advanced = false,
         private float $reDoSSeconds = 0.5,
         private bool $jit = false,
+        private int $textLength = Vulnerability::TEXT,
     ) {
     }
 
@@ -165,7 +169,10 @@ final readonly class PatternGuard
      */
     private function reDoS(RegularExpression $regex): Rejection|null
     {
-        $found = $this->reDoSSeconds > 0 ? (new Detector())->find($regex, $this->reDoSSeconds) : [];
+        $found = array_values(array_filter(
+            $this->reDoSSeconds > 0 ? (new Detector())->find($regex, $this->reDoSSeconds) : [],
+            fn (Vulnerability $vulnerability): bool => $vulnerability->isLikely($this->textLength),
+        ));
 
         return $found === [] ? null : new Rejection(
             Reason::ReDoS,

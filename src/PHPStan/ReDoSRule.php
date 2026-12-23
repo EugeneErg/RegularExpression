@@ -49,7 +49,7 @@ final class ReDoSRule implements Rule
             return [];
         }
 
-        $this->found[(string) $regex] ??= $this->checks->reDoS($regex);
+        $this->found[(string) $regex] ??= array_column($this->checks->reDoS($regex), 0);
 
         return array_map(
             static fn (string $message) => RuleErrorBuilder::message($message)->identifier('regularExpression.reDoS')->build(),

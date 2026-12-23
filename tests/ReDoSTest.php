@@ -34,12 +34,12 @@ final class ReDoSTest extends TestCase
         $body = RegularExpression::fromPattern($pattern)->pattern;
         $this->assertSame($part, mb_substr($body, $vulnerabilities[0]->offset, $vulnerabilities[0]->length));
 
-        // the input really makes PCRE give up, and the possessive repeat does not
+        // the input really makes PCRE give up, as PHP runs it or without the JIT, and the possessive repeat does not
         $jit = (string) ini_get('pcre.jit');
-        ini_set('pcre.jit', '0');
 
         try {
-            $this->assertFalse(@preg_match($pattern, $vulnerabilities[0]->attack));
+            $plain = '/(*NO_JIT)' . substr($pattern, 1);
+            $this->assertFalse(@preg_match($plain, $vulnerabilities[0]->attack));
             $this->assertSame(PREG_BACKTRACK_LIMIT_ERROR, preg_last_error());
             $fixed = str_replace($part, $vulnerabilities[0]->fix, $pattern);
             $this->assertNotFalse(@preg_match($fixed, $vulnerabilities[0]->attack), $fixed);
@@ -71,7 +71,46 @@ final class ReDoSTest extends TestCase
             Vulnerability::EXPONENTIAL,
         ];
 
+        yield 'a repeat inside two alternatives' => ['/^(?:<a>.*?<i>|<b>[^>]*>)+$/', '(?:<a>.*?<i>|<b>[^>]*>)+', Vulnerability::EXPONENTIAL];
+
+        yield 'two repeats and a mark between' => ['/^(.+)\\[(.+)\\]$/', '.+', Vulnerability::POLYNOMIAL];
+
+        yield 'a mark in a group' => ['/^(.*)(\\.[^,]*?)$/', '.*', Vulnerability::POLYNOMIAL];
+
+        yield 'a text that goes on after it' => ['/^([^?]*)?.*$/', '[^?]*', Vulnerability::POLYNOMIAL];
+
+        yield 'spaces before a word that is not there' => ['/a\\s*.*class/', '\\s*', Vulnerability::POLYNOMIAL];
+
+        yield 'a repeat before that takes the first' => ['/^(\\s*)(.*?)(\\s*)$/s', '.*?', Vulnerability::POLYNOMIAL];
+
+        yield 'words and a date' => ['/^\\w+\\d+\\w$/', '\\w+', Vulnerability::POLYNOMIAL];
+
         yield 'repeats next to each other' => ['/a.*.*.*=.*/', '.*', Vulnerability::POLYNOMIAL];
+    }
+
+    #[Test]
+    public function tellsHowLongATextHasToBe(): void
+    {
+        $find = static fn (string $pattern): Vulnerability => (new Detector())->find(RegularExpression::fromPattern($pattern))[0];
+
+        $this->assertLessThan(40, $find('/^(a+)+$/')->shortest);
+        $this->assertTrue($find('/^(a+)+$/')->isLikely());
+        $this->assertTrue($find('/^(.+)a(.+)a(.+)a$/')->isLikely());
+
+        // the square of the length
+        $square = $find('/^(.+)\\[(.+)\\]$/');
+        $this->assertGreaterThan(1000, $square->shortest);
+        $this->assertFalse($square->isLikely());
+        $this->assertTrue($square->isLikely(3000));
+    }
+
+    #[Test]
+    public function doesNotTakeThePatternCompiledBeforeWithTheJit(): void
+    {
+        // PHP keeps it with its JIT, which gives up on longer texts
+        $this->assertSame(0, preg_match('/^x(.+)\\[(.+)\\]$/', 'a'));
+
+        $this->assertLessThan(3000, (new Detector())->find(RegularExpression::fromPattern('/^x(.+)\\[(.+)\\]$/'))[0]->shortest);
     }
 
     #[Test]

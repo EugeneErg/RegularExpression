@@ -260,19 +260,27 @@ use EugeneErg\RegularExpression\ReDoS\Detector;
 
 $v = (new Detector())->find(RegularExpression::fromPattern('/^(\w+\s?)*$/'))[0];
 
-$v->kind;     // "exponential": a few dozen characters are enough ("polynomial": thousands are)
+$v->kind;     // "exponential", or "polynomial": as a power of the length
+$v->shortest; // 33: the bytes of the shortest input that is too much; $v->isLikely(): not more than 1,000
+$v->jit;      // true: also with PCRE's JIT, which PHP has on where it can
 $v->part;     // "(\w+\s?)*"
 $v->offset;   // 1, and $v->length 9: where it is, in characters of the pattern without its delimiters
 $v->reason;   // "it repeats a part that repeats itself: a run of text can be split between the two in very many ways"
-$v->attack;   // "5i5i5i…5i!": preg_match() on it exhausts the backtrack limit
+$v->attack;   // "sssss…s!": preg_match() on it exhausts the backtrack limit
 $v->fix;      // "(\w+\s?)*+": the repeat made possessive — check the pattern still matches what it should
 ```
 
-Every repeat that can run long is a suspect. For each, inputs are built the way ReDoS inputs are — text
-leading to the repeat, a piece it matches, many times, an ending that breaks the match — and PCRE itself
-runs them, with JIT off and the default backtrack limit. A repeat is reported only when PCRE gives up, so
-its own optimisations (a required character missing, auto-possessification) never raise a false alarm.
+Every repeat that can run long is a suspect. For each, inputs are built the way ReDoS inputs are — text leading to the
+repeat, a piece that it and a repeat after it can share, many times, an ending that breaks the match — and PCRE itself runs
+them, without its JIT and with the default backtrack limit; then longer ones with the JIT. A repeat is reported only when
+PCRE gives up, so its own optimisations (a required character missing, auto-possessification) never raise a false alarm.
 An empty list is not a proof of safety; the search stops after `find($regex, seconds: 5.0)`.
+
+The linter, `regex scan` and the analysers warn when a text of 1,000 bytes or less is enough. `^(.+)\[(.+)\]$` takes 1,500 and
+more, and is a note: PHP gives up on such a text in milliseconds, and `preg_match()` returns `false`.
+
+On 10,403 patterns of 27 open-source projects, Symfony, Laravel, WordPress, Drupal and Moodle among them, it finds 600 that
+PCRE gives up on, 123 of them with 1,000 bytes or less.
 
 ## Linting and optimizing
 
@@ -571,8 +579,8 @@ try {
 $guard->check($filter);                    // the Rejection, or null
 ```
 
-It refuses what PCRE does not compile, what is too long, modifiers not allowed, a pattern an input was found for that
-PCRE gives up on, and, unless `advanced: true`, recursion, verbs, callouts, start options and `\C`. The pattern it
+It refuses what PCRE does not compile, what is too long, modifiers not allowed, a pattern PCRE gives up on for a text of
+`textLength` bytes, 1,000 if not said, and, unless `advanced: true`, recursion, verbs, callouts, start options and `\C`. The pattern it
 gives is matched without PCRE's JIT, `(*NO_JIT)`: errors in it let a pattern made for them write past PCRE's memory, one of
 them in every release before PCRE2 10.49, and PHP brings 10.44 or older (`jit: true` keeps the JIT). No check finds
 every slow pattern: match with `$regex->matches()`, which throws where PCRE gives up, and texts of a bounded length.

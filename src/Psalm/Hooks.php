@@ -61,7 +61,7 @@ final class Hooks implements AfterExpressionAnalysisInterface
                     self::report(new RegularExpressionLint($message, new CodeLocation($source, $expr)), $source);
                 }
 
-                foreach ($checks->reDoS($regex) as $message) {
+                foreach ($checks->reDoS($regex) as [$message]) {
                     self::report(new RegularExpressionReDoS($message, new CodeLocation($source, $expr)), $source);
                 }
             } catch (RegularExpressionException) {

@@ -533,6 +533,7 @@ final class Application
 
         foreach ($found as $vulnerability) {
             $this->write(sprintf('%s ReDoS at %s: %s', $vulnerability->kind, $vulnerability->part, $vulnerability->reason));
+            $this->write(sprintf('  %s bytes are enough%s', number_format($vulnerability->shortest), $vulnerability->jit ? '' : ', without the JIT of PCRE; with it longer texts pass'));
             $this->write('  PCRE gives up on: ' . json_encode($vulnerability->attack, JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR));
             $this->write('  avoided with: ' . $vulnerability->fix);
         }
